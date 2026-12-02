@@ -16,6 +16,12 @@
 <form id="registration">
 <label for="name">पूरा नाम</label><input id="name" required maxlength="80" autocomplete="name">
 <label for="phone">मोबाइल नंबर</label><input id="phone" required inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" placeholder="10 अंकों का मोबाइल नंबर" autocomplete="tel">
+<label for="house">मकान नंबर (यदि उपलब्ध हो)</label><input id="house" maxlength="80" autocomplete="address-line1">
+<label for="area">मोहल्ला / कॉलोनी</label><input id="area" required maxlength="100">
+<label for="address">पूरा डिलीवरी पता</label><input id="address" required maxlength="300" autocomplete="street-address">
+<label for="landmark">नजदीकी पहचान (Landmark)</label><input id="landmark" maxlength="120">
+<label for="pin">पिन कोड</label><input id="pin" required inputmode="numeric" pattern="[1-9][0-9]{5}" maxlength="6" autocomplete="postal-code">
+<button type="button" id="gps">📍 Use My Current Location (वैकल्पिक)</button><p class="hint" id="gpsStatus" role="status">आपकी अनुमति से लोकेशन केवल डिलीवरी के लिए सेव होगी।</p><button type="button" id="clearGps" hidden>लोकेशन हटाएँ</button>
 <label for="email">ईमेल</label><input id="email" required type="email" autocomplete="email">
 <label for="password">पासवर्ड</label><input id="password" required type="password" minlength="8" autocomplete="new-password">
 <label for="referral">Referral Code (वैकल्पिक)</label><input id="referral" maxlength="32" placeholder="अगर किसी ने रेफर किया है">
@@ -32,8 +38,23 @@ const $=id=>document.getElementById(id);
 const form=$('registration'),status=$('status'),submit=$('submit');
 const prefill=new URLSearchParams(location.search).get('ref');
 if(prefill)$('referral').value=prefill.trim().slice(0,32).toUpperCase();
+let coordinates=null, gpsPending=false;
+$('gps').addEventListener('click',()=>{
+ if(!navigator.geolocation){$('gpsStatus').textContent='GPS उपलब्ध नहीं है। पूरा पता भरें।';return;}
+ gpsPending=true;$('gps').disabled=true;submit.disabled=true;
+ $('gpsStatus').textContent='लोकेशन प्राप्त हो रही है...';
+ navigator.geolocation.getCurrentPosition(pos=>{
+ coordinates={latitude:pos.coords.latitude,longitude:pos.coords.longitude};
+ $('gpsStatus').textContent='लोकेशन प्राप्त हुई।';$('clearGps').hidden=false;
+ gpsPending=false;$('gps').disabled=false;submit.disabled=false;
+ },()=>{ $('gpsStatus').textContent='लोकेशन नहीं मिली। पूरा पता भरकर आगे बढ़ें।';gpsPending=false;$('gps').disabled=false;submit.disabled=false; },{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+});
+$('clearGps').addEventListener('click',()=>{coordinates=null;$('clearGps').hidden=true;$('gpsStatus').textContent='लोकेशन हटा दी गई।';});
 form.addEventListener('submit',async e=>{
  e.preventDefault();if(!$('acceptTerms').checked){status.className='error';status.textContent='कृपया सेवा की शर्तें स्वीकार करें।';return;}submit.disabled=true;status.className='';status.textContent='Registration जारी है...';
+ if(gpsPending){submit.disabled=false;return;}
+ const deliveryAddress={house:$('house').value.trim(),area:$('area').value.trim(),address:$('address').value.trim(),landmark:$('landmark').value.trim(),pin:$('pin').value.trim()};
+ if(!deliveryAddress.area||!deliveryAddress.address||! /^[1-9][0-9]{5}$/.test(deliveryAddress.pin)){status.className='error';status.textContent='पूरा पता और पिन कोड जाँचें।';submit.disabled=false;return;}
  const name=$('name').value.trim();
  const mobile=$('phone').value.trim();
  const email=$('email').value.trim().toLowerCase();
@@ -50,10 +71,10 @@ form.addEventListener('submit',async e=>{
   // Only initial registration data; never activate a plan or credit a commission here.
   await setDoc(doc(db,'customers',user.uid),{
    name,mobile,email:user.email,referralCode:'MHS'+user.uid.toUpperCase(),referredBy,
-   subscriptionStatus:'inactive',createdAt:serverTimestamp()
+   subscriptionStatus:'inactive',createdAt:serverTimestamp(),deliveryAddress, ...(coordinates?{deliveryLocation:coordinates}:{}), termsAcceptedAt:serverTimestamp()
   });
   await signOut(auth);
-  form.reset();status.className='ok';
+  form.reset();coordinates=null;$('clearGps').hidden=true;$('gpsStatus').textContent='आपकी अनुमति से लोकेशन केवल डिलीवरी के लिए सेव होगी।';status.className='ok';
   status.textContent='Customer ID बन गई है। Subscription inactive है। Payment और Referral की पुष्टि के बाद ही Admin आगे की प्रक्रिया करेगा।';
  }catch(err){
   status.className='error';
