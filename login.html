@@ -29,11 +29,11 @@
 </section>
 <section class="card hide" id="accountPanel">
 <h2>👤 My Profile</h2><div class="dashboard-links"><a href="index.html">🏠 Home</a><a href="index.html#plans">📋 Plans</a><a href="payment-request.html">💳 Payment Request</a></div><div id="accountDetails"></div>
-<div class="dash-grid"><div class="dash-tile"><b>Subscription</b><span id="subSummary">लोड हो रहा है...</span></div><div class="dash-tile"><b>बची सर्विस</b><span id="serviceSummary">लोड हो रहा है...</span></div><div class="dash-tile"><b>Wallet</b><span id="walletSummary">अभी उपलब्ध नहीं</span></div><div class="dash-tile"><b>Referral Earnings</b><span id="earningsSummary">अभी उपलब्ध नहीं</span></div></div>
+<div class="dash-grid"><div class="dash-tile"><b>Subscription</b><span id="subSummary">लोड हो रहा है...</span></div><div class="dash-tile"><b>बची सर्विस</b><span id="serviceSummary">लोड हो रहा है...</span></div><div class="dash-tile"><b>कुल सर्विस</b><span id="totalServices">—</span></div><div class="dash-tile"><b>इस्तेमाल हुई सर्विस</b><span id="usedServices">—</span></div><div class="dash-tile"><b>Wallet</b><span id="walletSummary">अभी उपलब्ध नहीं</span></div><div class="dash-tile"><b>Referral Earnings</b><span id="earningsSummary">अभी उपलब्ध नहीं</span></div></div>
 <div class="dash-card"><h3>📅 Plan & Validity</h3><p id="validitySummary">लोड हो रहा है...</p><a href="payment-request.html">Plan लें / Renewal Request भेजें</a><p class="note">Upgrade की शेष रकम का समायोजन सुरक्षित Approval सिस्टम तैयार होने पर लागू होगा।</p></div>
 <div class="dash-card"><h3>💳 Payment History</h3><div id="paymentHistory">लोड हो रही है...</div><p class="note">Pending Request भुगतान की पुष्टि नहीं है।</p></div>
-<div class="dash-card"><h3>🛍️ Service History</h3><p>Service Booking और इस्तेमाल की गई सर्विस का रिकॉर्ड अगले चरण में सक्रिय होगा।</p></div><div id="referralPanel" class="refbox hide"><h3>🎁 Refer & Earn</h3><p class="muted">अपना Referral Code और लिंक दोस्तों को भेजें। कमीशन केवल सत्यापित भुगतान के बाद ही मिलेगा।</p><label for="myReferralCode">आपका Referral Code</label><input id="myReferralCode" readonly><label for="myReferralLink">आपका Referral Link</label><input id="myReferralLink" readonly><div class="refactions"><button id="copyReferral" type="button">Copy Link</button><button id="shareReferral" type="button" class="secondary">Share / WhatsApp</button></div></div>
-<p class="muted">Payment Verification और Plan Activation अभी उपलब्ध नहीं हैं।</p>
+<div class="dash-card"><h3>🛍️ Service History</h3><p>प्रति सर्विस अधिकतम 10 किलो, 2 दुकानें और 3 किलोमीटर।</p><div id="serviceHistory">लोड हो रही है...</div><p class="note">सर्विस पूरी होने पर ही कोटा घटेगा।</p></div><div id="referralPanel" class="refbox hide"><h3>🎁 Refer & Earn</h3><p class="muted">अपना Referral Code और लिंक दोस्तों को भेजें। कमीशन केवल सत्यापित भुगतान के बाद ही मिलेगा।</p><label for="myReferralCode">आपका Referral Code</label><input id="myReferralCode" readonly><label for="myReferralLink">आपका Referral Link</label><input id="myReferralLink" readonly><div class="refactions"><button id="copyReferral" type="button">Copy Link</button><button id="shareReferral" type="button" class="secondary">Share / WhatsApp</button></div></div>
+<p class="muted">Payment की पुष्टि Admin से होने के बाद ही Plan सक्रिय होगा। <button type="button" id="refreshProfile" class="secondary">Refresh Account</button></p>
 <button id="showChange" type="button">Change Password</button> <button id="logoutButton" type="button" class="secondary">Logout</button>
 </section>
 <section class="card hide" id="changePanel">
@@ -74,7 +74,12 @@ function showSubscription(d){
  $('subSummary').textContent=active?'Active':'Inactive / Expired';
  $('serviceSummary').textContent=active&&Number.isInteger(d.remainingServices)?String(d.remainingServices):'कोई सक्रिय सर्विस नहीं';
  $('validitySummary').textContent=active?`Plan: ${d.subscriptionPlanId||'—'} • समाप्ति: ${end.toLocaleDateString('hi-IN')}`:'अभी कोई सक्रिय Subscription नहीं है। केवल Payment Request भेजने से Plan शुरू नहीं होता।';
- $('walletSummary').textContent='Ledger शुरू होने पर दिखेगा';$('earningsSummary').textContent='Verified Commission के बाद दिखेगा';
+ const total=d.subscriptionTotalServices, remaining=d.remainingServices;
+ const valid=Number.isSafeInteger(total)&&Number.isSafeInteger(remaining)&&remaining>=0&&total>=remaining;
+ $('totalServices').textContent=valid?String(total):'—';
+ $('usedServices').textContent=valid?String(total-remaining):'—';
+ if(active) $('validitySummary').textContent+=' • बाकी '+Math.ceil((end.getTime()-Date.now())/86400000)+' दिन';
+ $('walletSummary').textContent='लोड हो रहा है...';$('earningsSummary').textContent='लोड हो रहा है...';
 }
 async function showPaymentHistory(uid,current){
  const root=$('paymentHistory');root.textContent='Payment Requests लोड हो रही हैं...';
@@ -86,6 +91,23 @@ async function showPaymentHistory(uid,current){
   for(const d of entries){const div=document.createElement('div');div.className='payment-entry';const date=d.createdAt?.toDate?.()?.toLocaleDateString('hi-IN')||'—';div.textContent=`${d.planName||d.planId||'Plan'} • ₹${d.amount??'—'} • ${d.status||'pending'} • ${date}`;root.append(div)}
  }catch(e){if(current===generation)root.textContent='Payment History अभी नहीं खुल सकी: '+(e.code||e.message)}
 }
+async function showServiceHistory(uid,current){
+ const root=$('serviceHistory');
+ try{const snap=await getDocs(query(collection(db,'serviceRequests'),where('customerUid','==',uid)));if(current!==generation)return;
+ root.replaceChildren();const entries=snap.docs.map(x=>x.data()).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
+ if(!entries.length)root.textContent='अभी कोई सर्विस रिकॉर्ड नहीं है।';
+ for(const d of entries){const row=document.createElement('div');row.className='payment-entry';row.textContent=`${d.serviceName||d.description||'Service'} • ${d.status||'pending'} • ${d.createdAt?.toDate?.()?.toLocaleString('hi-IN')||'—'}`;root.append(row)}
+ }catch(e){if(current===generation)root.textContent='Service History उपलब्ध नहीं: '+(e.code||e.message)}
+}
+async function showWallet(uid,current){
+ try{const [ls,ws]=await Promise.all(['walletLedger','withdrawalRequests'].map(n=>getDocs(query(collection(db,n),where('customerUid','==',uid)))));if(current!==generation)return;
+ const credits=ls.docs.map(x=>x.data()).filter(d=>d.type==='referral_credit');const withdrawals=ws.docs.map(x=>x.data()).filter(d=>['pending','approved','paid'].includes(d.status));
+ const sum=rows=>rows.reduce((a,d)=>{if(typeof d.amount!=='number'||!Number.isFinite(d.amount)||d.amount<0)throw Error('Invalid amount');return a+Math.round(d.amount*100)},0);
+ const earned=sum(credits), balance=earned-sum(withdrawals);const money=n=>'₹'+(n/100).toFixed(2);
+ $('earningsSummary').textContent=money(earned);$('walletSummary').textContent=money(balance)+(balance<0?' (जाँच जरूरी)':'');
+ }catch(e){if(current===generation){$('walletSummary').textContent='रिकॉर्ड उपलब्ध नहीं';$('earningsSummary').textContent='रिकॉर्ड उपलब्ध नहीं'}}
+}
+$('refreshProfile').onclick=()=>location.reload();
 async function copyText(value){
  if(navigator.clipboard && window.isSecureContext){await navigator.clipboard.writeText(value);return}
  const tmp=document.createElement('textarea');tmp.value=value;tmp.style.position='fixed';tmp.style.opacity='0';document.body.append(tmp);tmp.select();const success=document.execCommand('copy');tmp.remove();if(!success)throw Error('copy-failed');
@@ -102,7 +124,7 @@ $('shareReferral').onclick=()=>{
 };
 onAuthStateChanged(auth,async user=>{
  const current=++generation;
- $('accountDetails').replaceChildren();$('paymentHistory').textContent='लोड हो रही है...';$('changeForm').reset();$('referralPanel').classList.add('hide');activeReferralLink='';
+ $('accountDetails').replaceChildren();for(const id of ['totalServices','usedServices','subSummary','serviceSummary','walletSummary','earningsSummary','validitySummary','serviceHistory'])$(id).textContent='लोड हो रहा है...';$('paymentHistory').textContent='लोड हो रही है...';$('changeForm').reset();$('referralPanel').classList.add('hide');activeReferralLink='';
  if(!user){show('loginPanel');message('ईमेल और पासवर्ड से Login करें।');return}
  show('accountPanel');message('Customer Profile लोड हो रही है...');
  try{
@@ -111,7 +133,7 @@ onAuthStateChanged(auth,async user=>{
   if(!snap.exists()){field('ईमेल',user.email);message('इस Login के लिए Customer Profile नहीं मिली। Admin से संपर्क करें।',true);return}
   const d=snap.data();
   field('नाम',d.name);field('मोबाइल',d.mobile||d.phone);field('ईमेल',d.email);
-  field('Subscription Status',d.subscriptionStatus||'inactive');showSubscription(d);void showPaymentHistory(user.uid,current);
+  field('Subscription Status',d.subscriptionStatus||'inactive');showSubscription(d);void showPaymentHistory(user.uid,current);void showServiceHistory(user.uid,current);void showWallet(user.uid,current);
   const code=typeof d.referralCode==='string'?d.referralCode.trim():'';
   field('Referral Code',code||'अभी जारी नहीं हुआ');
   if(code){
