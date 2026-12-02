@@ -34,10 +34,10 @@
 </nav>
 <div class="card admin-section" data-section="overview"><h2>📊 Quick Overview</h2><div class="admin-overview"><div class="metric"><strong id="metricCustomers">—</strong>Customers</div><div class="metric"><strong id="metricPending">—</strong>Pending</div><div class="metric"><strong id="metricActive">—</strong>Active Plans</div></div><p class="muted">किसी भी Tab पर क्लिक करके संबंधित जानकारी देखें।</p></div>
 <div class="card admin-section" data-section="overview"><h2>Admin Dashboard</h2><p class="success">✓ Admin पहचान सत्यापित है।</p><p id="adminEmail" class="muted"></p><button id="refreshBtn" type="button">Refresh Customers</button><button id="logoutBtn" type="button">Logout</button></div>
-<div class="card admin-section" data-section="customers"><h2>Registered Customers <span id="customerCount" class="pill">0</span></h2><p class="muted">यह सूची केवल पढ़ने के लिए है। Payment Approval के लिए Firebase Security Rules भी अपडेट करना जरूरी है।</p><div class="toolbar"><input id="search" placeholder="नाम, मोबाइल या ईमेल खोजें" aria-label="Search customers"></div><p id="customerMessage" role="status"></p><div class="table-wrap"><table><thead><tr><th>नाम</th><th>मोबाइल</th><th>ईमेल</th><th>Referral</th><th>Subscription</th><th>Registration</th></tr></thead><tbody id="customerRows"></tbody></table></div></div>
+<div class="card admin-section" data-section="customers"><h2>Registered Customers <span id="customerCount" class="pill">0</span></h2><p class="muted">यह सूची केवल पढ़ने के लिए है। Payment Approval के लिए Firebase Security Rules भी अपडेट करना जरूरी है।</p><div class="toolbar"><input id="search" placeholder="नाम, मोबाइल या ईमेल खोजें" aria-label="Search customers"></div><p id="customerMessage" role="status"></p><div class="table-wrap"><table><thead><tr><th>Customer ID</th><th>नाम</th><th>डिलीवरी पता</th><th>मोबाइल</th><th>ईमेल</th><th>Referral</th><th>Subscription</th><th>Registration</th></tr></thead><tbody id="customerRows"></tbody></table></div></div>
 <div class="card admin-section" data-section="referrals"><h2>🎁 Referral Management</h2><p class="muted">ग्राहकों के Referral Code और किसने किसका कोड इस्तेमाल किया है, इसकी जानकारी। यह केवल समीक्षा है; कोई कमीशन अपने आप क्रेडिट नहीं होता।</p><div class="toolbar"><input id="refSearch" placeholder="Referral Code, नाम या ईमेल खोजें" aria-label="Search referrals"></div><p id="refMessage" role="status"></p><div class="table-wrap"><table><thead><tr><th>ग्राहक</th><th>अपना Referral Code</th><th>इस्तेमाल किया गया Code</th><th>इस Code से रजिस्ट्रेशन</th><th>स्थिति</th></tr></thead><tbody id="refRows"></tbody></table></div><p class="notice">Commission केवल सत्यापित Subscription Payment के बाद सुरक्षित Backend द्वारा दिया जाएगा। यहाँ दिखाई गई Referral संख्या से Payment या Commission की पुष्टि नहीं होती।</p></div>
 <div class="card admin-section" data-section="payments"><h2>💳 Payment Requests <span id="paymentCount" class="pill">0</span></h2><p class="muted">Cash/UPI Requests की समीक्षा करें। Pending का मतलब भुगतान प्राप्त होना नहीं है। बैंक/कैश रिकॉर्ड से पुष्टि जरूरी है। Reject केवल गलत या रद्द अनुरोध पर करें।</p><button id="refreshPayments" type="button">Refresh Payment Requests</button><p id="paymentMessage" role="status"></p><div class="table-wrap"><table><thead><tr><th>ग्राहक</th><th>Plan</th><th>रकम</th><th>तरीका</th><th>UTR</th><th>Note</th><th>Status</th><th>Request Date</th><th>Review</th></tr></thead><tbody id="paymentRows"></tbody></table></div><p class="notice">Approve/Reject केवल सत्यापित भुगतान पर करें। Upgrade में पुरानी बची रकम का समायोजन नए Payment Request सिस्टम से होगा।</p></div>
-<div class="card admin-section" data-section="subscriptions"><h2>📋 Subscription & Payment History</h2><p class="muted">ग्राहकों की वर्तमान स्थिति और Payment Requests ऊपर की सूची में दिखती हैं। सक्रिय प्लान की समाप्ति तिथि के बाद सेवा अपने आप अमान्य मानी जाएगी।</p><div class="table-wrap"><table><thead><tr><th>ग्राहक</th><th>प्लान</th><th>समाप्ति</th><th>कुल सर्विस</th><th>इस्तेमाल हुई</th><th>बची सर्विस</th><th>स्थिति</th></tr></thead><tbody id="subscriptionRows"></tbody></table></div></div><div class="card admin-section" data-section="services"><h2>🛠️ Service Requests</h2><p class="muted">केवल सक्रिय और वैध प्लान की सर्विस पूरी होने पर ही 1 सर्विस घटाएँ। प्रति सर्विस कुल 10 किलो, अधिकतम 2 दुकानें और 3 किलोमीटर की सीमा जाँचें। भारी या बड़े सामान के लिए पहले अतिरिक्त शुल्क की सहमति लें।</p><button id="refreshServices" type="button">Refresh Services</button><p id="serviceMessage" role="status"></p><div class="table-wrap"><table><thead><tr><th>Customer</th><th>Service</th><th>Date</th><th>Status</th><th>Action</th></tr></thead><tbody id="serviceRows"></tbody></table></div></div>
+<div class="card admin-section" data-section="subscriptions"><h2>📋 Subscription & Payment History</h2><p class="muted">ग्राहकों की वर्तमान स्थिति और Payment Requests ऊपर की सूची में दिखती हैं। सक्रिय प्लान की समाप्ति तिथि के बाद सेवा अपने आप अमान्य मानी जाएगी।</p><div class="table-wrap"><table><thead><tr><th>ग्राहक</th><th>प्लान</th><th>समाप्ति</th><th>कुल सर्विस</th><th>इस्तेमाल हुई</th><th>बची सर्विस</th><th>स्थिति</th></tr></thead><tbody id="subscriptionRows"></tbody></table></div></div><div class="card admin-section" data-section="services"><h2>🛠️ Service Requests</h2><p class="muted">केवल सक्रिय और वैध प्लान की सर्विस पूरी होने पर ही 1 सर्विस घटाएँ। प्रति सर्विस कुल 10 किलो, अधिकतम 2 दुकानें और 3 किलोमीटर की सीमा जाँचें। भारी या बड़े सामान के लिए पहले अतिरिक्त शुल्क की सहमति लें।</p><button id="refreshServices" type="button">Refresh Services</button><p id="serviceMessage" role="status"></p><div class="table-wrap"><table><thead><tr><th>Customer / ID</th><th>Delivery Address</th><th>Service / Shops</th><th>बची सर्विस</th><th>Date</th><th>Status</th><th>Action</th></tr></thead><tbody id="serviceRows"></tbody></table></div></div>
 <div class="card admin-section" data-section="wallet"><h2>💰 Referral Wallet & Withdrawals</h2><p class="muted">केवल सत्यापित Payment के Referral Commission का Ledger। Withdrawal के लिए न्यूनतम ₹500 उपलब्ध Balance जरूरी है।</p><button id="refreshWallet" type="button">Refresh Wallet</button><p id="walletMessage" role="status"></p><h3>Referral Ledger</h3><div class="table-wrap"><table><thead><tr><th>Customer</th><th>Source</th><th>Amount</th><th>Date</th></tr></thead><tbody id="walletRows"></tbody></table></div><h3>Withdrawal Requests</h3><div class="table-wrap"><table><thead><tr><th>Customer</th><th>Amount</th><th>Payment Details</th><th>Status</th><th>Action</th></tr></thead><tbody id="withdrawRows"></tbody></table></div></div>
 <div class="card admin-section" data-section="settings" id="settingsPanel"><h2>Business Settings</h2><p class="muted">Settings को जरूरत पड़ने पर Load करें। Save केवल बटन दबाने पर होगा।</p><button type="button" id="loadSettings">Load Settings</button><p id="settingsMessage" role="status"></p><form id="settingsForm" class="hide"><h3>Payment Settings</h3><div class="settings-grid"><div class="field"><label for="upiId">UPI ID</label><input id="upiId" maxlength="100" placeholder="name@bank"></div><div class="field"><label for="receiverName">Receiver Name</label><input id="receiverName" maxlength="100" placeholder="Business name"></div><div class="field"><label for="commission">Referral Commission (%)</label><input id="commission" type="number" min="0" max="100" step="0.01" required></div><div class="field"><label for="upiEnabled">UPI Payments</label><select id="upiEnabled"><option value="true">Enabled</option><option value="false">Disabled</option></select></div></div><h3>Subscription Plans</h3><div id="planFields"></div><p class="notice">ये Settings भविष्य के नए Orders के लिए होंगी। मौजूदा ग्राहक की खरीदी हुई Plan Terms को अलग रिकॉर्ड में सुरक्षित रखना होगा। Referral Commission और Active Plan Upgrade अलग सुरक्षित चरण में जोड़े जाएँगे।</p><button id="saveSettings" type="submit">Save Business Settings</button></form></div>
 <div class="card admin-section" data-section="overview"><h2>आगे जोड़े जाने वाले Modules</h2><p>Payment Verification, Plan Activation / Upgrade, Remaining Services, Referral Commission और Wallet Ledger के मॉड्यूल ऊपर दिए गए हैं। Firebase Rules को साथ अपडेट करना जरूरी है।</p><p class="muted">Approval केवल Firebase Rules अपडेट होने के बाद काम करेगा। Referral Credit अभी स्वचालित नहीं है।</p></div>
@@ -63,16 +63,16 @@ function switchTab(tab){
  document.querySelectorAll('.admin-tab').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===tab)));
  document.querySelectorAll('.admin-section').forEach(el=>el.hidden=el.dataset.section!==tab);
 }
-document.querySelectorAll('.admin-tab').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
+document.querySelectorAll('.admin-tab').forEach(b=>b.addEventListener('click',()=>{switchTab(b.dataset.tab);if(b.dataset.tab==='services'&&adminVerified)void loadServices()}));
 switchTab('overview');
 function renderCustomers(){
  const term=$('search').value.trim().toLowerCase();
- const filtered=customers.filter(c=>[c.name,c.mobile,c.phone,c.email,c.referralCodeUsed,c.referredBy].some(v=>String(v||'').toLowerCase().includes(term)));
+ const filtered=customers.filter(c=>[c.uid,c.name,c.mobile,c.phone,c.email,c.referralCodeUsed,c.referredBy].some(v=>String(v||'').toLowerCase().includes(term)));
  $('customerRows').replaceChildren();
  for(const c of filtered){
   const tr=document.createElement('tr');
   let date='—';try{const ts=c.createdAt;if(ts&&typeof ts.toDate==='function')date=ts.toDate().toLocaleDateString('hi-IN')}catch{}
-  const values=[c.name||'—',c.mobile||c.phone||'—',c.email||'—',c.referralCodeUsed||c.referredBy||'—',c.subscriptionStatus||'inactive',date];
+  const values=[c.uid,c.name||'—',formatAddress(c.deliveryAddress),c.mobile||c.phone||'—',c.email||'—',c.referralCodeUsed||c.referredBy||'—',c.subscriptionStatus||'inactive',date];
   for(const value of values){const td=document.createElement('td');td.textContent=String(value);tr.append(td)}
   $('customerRows').append(tr);
  }
@@ -203,36 +203,37 @@ async function loadPayments(){
  finally{$('refreshPayments').disabled=false}
 }
 
+function formatAddress(a){return a&&typeof a==='object'?['house','area','address','landmark','pin'].map(k=>a[k]).filter(Boolean).join(', ')||'—':'—'}
 async function loadServices(){
  if(!adminVerified)return;
  $('serviceMessage').textContent='लोड हो रहा है...';$('serviceRows').replaceChildren();
  try{
-  const snap=await getDocs(collection(db,'serviceRequests'));
-  for(const d of snap.docs){const r=d.data(),tr=document.createElement('tr');
-   for(const val of [customers.find(c=>c.uid===r.customerUid)?.name||r.customerUid||'—',r.serviceName||r.description||'—',r.createdAt?.toDate?.()?.toLocaleString('hi-IN')||'—',r.status||'pending']){const td=document.createElement('td');td.textContent=String(val);tr.append(td)}
-   const td=document.createElement('td');if(r.status==='pending'){
-    for(const [label,action] of [['Complete','completed'],['Reject','rejected']]){const btn=document.createElement('button');btn.textContent=label;btn.onclick=()=>reviewService(d.id,action);td.append(btn)}
-   }else td.textContent='Reviewed';tr.append(td);$('serviceRows').append(tr)
-  }
-  $('serviceMessage').textContent=`${snap.size} service requests`;
+ const snap=await getDocs(collection(db,'serviceRequests'));
+ const records=snap.docs.sort((a,b)=>(b.data().createdAt?.seconds||0)-(a.data().createdAt?.seconds||0));
+ for(const d of records){const r=d.data(),c=customers.find(x=>x.uid===r.customerUid),tr=document.createElement('tr');
+ const addr=r.deliveryAddress, g=r.deliveryLocation;
+ const values=[(c?.name||'—')+' / '+(c?.mobile||c?.phone||'—')+' / '+r.customerUid+' / Request: '+d.id,formatAddress(addr),[r.serviceName,r.description, ...(Array.isArray(r.shops)?r.shops.map(x=>typeof x==='string'?x:JSON.stringify(x)):[])].filter(Boolean).join(' | ')||'—',c?.remainingServices??'—',r.createdAt?.toDate?.()?.toLocaleString('hi-IN')||'—',r.status||'pending'];
+ for(const [i,val] of values.entries()){const td=document.createElement('td');td.textContent=String(val);if(i===1&&g&&Number.isFinite(g.latitude)&&Number.isFinite(g.longitude)){const link=document.createElement('a');link.href='https://www.google.com/maps?q='+g.latitude+','+g.longitude;link.target='_blank';link.rel='noopener noreferrer';link.textContent=' GPS Map';td.append(link)}tr.append(td)}
+ const td=document.createElement('td');const actions=r.status==='pending'?[['Accept','accepted'],['Reject','rejected']]:r.status==='accepted'?[['Delivery Completed','completed'],['Reject','rejected']]:[];
+ for(const [label,action] of actions){const btn=document.createElement('button');btn.type='button';btn.textContent=label;btn.onclick=async()=>{btn.disabled=true;try{await reviewService(d.id,action)}finally{btn.disabled=false}};td.append(btn)}if(!actions.length)td.textContent='Reviewed';tr.append(td);$('serviceRows').append(tr);
+ }
+ $('serviceMessage').textContent=`${snap.size} service requests`;
  }catch(e){$('serviceMessage').textContent='Service Requests नहीं खुलीं: '+(e.code||e.message)}
 }
 async function reviewService(id,action){
  if(!adminVerified||!auth.currentUser)return;
- if(!confirm(action==='completed'?'Service पूरी हुई और वजन, दुकान, दूरी के नियम या स्वीकृत अतिरिक्त शुल्क की पुष्टि हुई? 1 service घटेगी।':'Service Request Reject करें?'))return;
+ if(!confirm(action==='completed'?'Delivery पूरी हुई? 1 service घटेगी।':action==='accepted'?'Request स्वीकार करें? अभी service नहीं कटेगी।':'Request Reject करें?'))return;
  try{await runTransaction(db,async tx=>{
-  const rref=doc(db,'serviceRequests',id),rs=await tx.get(rref);
-  if(!rs.exists()||rs.data().status!=='pending')throw Error('Request pending नहीं है।');
-  const cref=doc(db,'customers',rs.data().customerUid),cs=await tx.get(cref);
-  if(!cs.exists())throw Error('Customer नहीं मिला।');
-  if(action==='completed'){
-   const c=cs.data();if(c.subscriptionStatus!=='active'||!(c.subscriptionEndAt?.toMillis?.()>Date.now())||!Number.isSafeInteger(c.remainingServices)||c.remainingServices<=0)throw Error('Active validity या services बाकी नहीं हैं।');
-   tx.update(cref,{remainingServices:Number(c.remainingServices)-1});
-  }
-  tx.update(rref,{status:action,reviewedBy:auth.currentUser.uid,reviewedAt:serverTimestamp()});
- });await loadServices();await loadCustomers()}
- catch(e){$('serviceMessage').textContent='Service Update नहीं हुआ: '+(e.code||e.message)}
+ const rref=doc(db,'serviceRequests',id),rs=await tx.get(rref);
+ if(!rs.exists())throw Error('Request नहीं मिली।');const r=rs.data();
+ if(!(action==='accepted'&&r.status==='pending'||action==='completed'&&r.status==='accepted'||action==='rejected'&&['pending','accepted'].includes(r.status)))throw Error('Request status बदल चुका है।');
+ const cref=doc(db,'customers',r.customerUid),cs=await tx.get(cref);if(!cs.exists())throw Error('Customer नहीं मिला।');const c=cs.data();
+ if(action!=='rejected'&&(c.subscriptionStatus!=='active'||!(c.subscriptionEndAt?.toMillis?.()>Date.now())||!Number.isSafeInteger(c.remainingServices)||c.remainingServices<=0))throw Error('Active validity या services बाकी नहीं हैं।');
+ if(action==='completed')tx.update(cref,{remainingServices:c.remainingServices-1});
+ tx.update(rref,{status:action,reviewedBy:auth.currentUser.uid,reviewedAt:serverTimestamp()});
+ });await loadCustomers();await loadServices();}catch(e){$('serviceMessage').textContent='Service Update नहीं हुआ: '+(e.code||e.message)}
 }
+
 let ledgerRecords=[],withdrawRecords=[];
 function availableWallet(uid){const credits=ledgerRecords.filter(r=>r.customerUid===uid).reduce((sum,r)=>sum+Number(r.amount||0),0);const debits=withdrawRecords.filter(r=>r.customerUid===uid&&['pending','approved','paid'].includes(r.status)).reduce((sum,r)=>sum+Number(r.amount||0),0);return Math.round((credits-debits)*100)/100}
 async function loadWallet(){
