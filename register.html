@@ -22,12 +22,12 @@
 <label for="landmark">नजदीकी पहचान (Landmark)</label><input id="landmark" maxlength="120">
 <label for="pin">पिन कोड</label><input id="pin" required inputmode="numeric" pattern="[1-9][0-9]{5}" maxlength="6" autocomplete="postal-code">
 <button type="button" id="gps">📍 Use My Current Location (वैकल्पिक)</button><p class="hint" id="gpsStatus" role="status">आपकी अनुमति से लोकेशन केवल डिलीवरी के लिए सेव होगी।</p><button type="button" id="clearGps" hidden>लोकेशन हटाएँ</button>
-<label for="email">ईमेल</label><input id="email" required type="email" autocomplete="email">
+<p class="hint">मोबाइल नंबर और पासवर्ड से Login होगा। अभी OTP सत्यापन नहीं है। पासवर्ड सुरक्षित रखें।</p>
 <label for="password">पासवर्ड</label><input id="password" required type="password" minlength="8" autocomplete="new-password">
 <label for="referral">Referral Code (वैकल्पिक)</label><input id="referral" maxlength="32" placeholder="अगर किसी ने रेफर किया है">
 <p class="hint">Registration के बाद Subscription inactive रहेगा। Referral Code और Payment की पुष्टि Admin/सुरक्षित Backend करेगा। पुष्टि से पहले कोई Commission नहीं जुड़ेगा।</p>
 <div class="terms"><strong>सेवा के नियम एवं शर्तें</strong><ul><li>प्रति सर्विस कुल अधिकतम 10 किलो, 2 दुकानें और निर्धारित 3 किलोमीटर सेवा क्षेत्र।</li><li>सामान बाइक या स्कूटी पर सुरक्षित ले जाने योग्य होना चाहिए। भारी, बड़े या थोक सामान सामान्य प्लान में शामिल नहीं हैं।</li><li>अतिरिक्त वजन या दूरी के लिए कंपनी की स्वीकृति और ग्राहक की सहमति से अतिरिक्त शुल्क लिया जा सकता है।</li><li>गैरकानूनी, प्रतिबंधित और खतरनाक सामान स्वीकार नहीं होंगे।</li><li>सामान की कीमत अलग से देनी होगी। प्लान समाप्त होने पर बची सर्विस इस्तेमाल नहीं होगी। नियम विरुद्ध ऑर्डर अस्वीकार किए जा सकते हैं।</li></ul><label for="acceptTerms"><input type="checkbox" id="acceptTerms" required>मैं सेवा के सभी नियम एवं शर्तें स्वीकार करता/करती हूँ।</label></div>
-<button id="submit" type="submit">Register</button>
+<label><input type="checkbox" id="shareMobile" style="width:auto"> मेरे Referral देने वाले व्यक्ति को Renewal की जानकारी और मेरा मोबाइल नंबर साझा करने की अनुमति है।</label><button id="submit" type="submit">Register</button>
 </form><div id="status" role="status" aria-live="polite"></div><p class="links">पहले से Customer ID है? <a href="login.html">Customer Login</a></p>
 </div></main>
 <script type="module">
@@ -57,7 +57,7 @@ form.addEventListener('submit',async e=>{
  if(!deliveryAddress.area||!deliveryAddress.address||! /^[1-9][0-9]{5}$/.test(deliveryAddress.pin)){status.className='error';status.textContent='पूरा पता और पिन कोड जाँचें।';submit.disabled=false;return;}
  const name=$('name').value.trim();
  const mobile=$('phone').value.trim();
- const email=$('email').value.trim().toLowerCase();
+ const email=mobile+'@mobile.mhs.invalid';
  const password=$('password').value;
  const referredBy=$('referral').value.trim().toUpperCase();
  if(!name||!/^[6-9]\d{9}$/.test(mobile)||password.length<8||!/^([A-Z0-9_-]{1,32})?$/.test(referredBy)){
@@ -70,7 +70,7 @@ form.addEventListener('submit',async e=>{
   const user=credential.user;
   // Only initial registration data; never activate a plan or credit a commission here.
   await setDoc(doc(db,'customers',user.uid),{
-   name,mobile,email:user.email,referralCode:'MHS'+user.uid.toUpperCase(),referredBy,
+   name,mobile,email:user.email,shareMobile:$('shareMobile').checked,referralCode:'MHS'+user.uid.toUpperCase(),referredBy,
    subscriptionStatus:'inactive',createdAt:serverTimestamp(),deliveryAddress, ...(coordinates?{deliveryLocation:coordinates}:{}), termsAcceptedAt:serverTimestamp()
   });
   await signOut(auth);

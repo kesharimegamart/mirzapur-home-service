@@ -156,7 +156,7 @@ async function reviewPayment(requestId,action){
    const updates={status:action,reviewedAt:serverTimestamp(),reviewedBy:auth.currentUser.uid};
    if(approve){
     const result=calculateApproval(pay,c,ss.data().plans,nowMs);
-    const expiry=Timestamp.fromMillis(nowMs+result.totalDays*MS_DAY);
+    const expiry=Timestamp.fromMillis(Math.max(nowMs, result.kind!=='new' && c.subscriptionStatus==='active' ? (c.subscriptionEndAt?.toMillis?.()||0) : 0)+result.p.days*MS_DAY);
     const subscriptionUpdate={subscriptionStatus:'active',subscriptionPlanId:pay.planId,subscriptionStartAt:serverTimestamp(),subscriptionEndAt:expiry,subscriptionDays:result.totalDays,subscriptionTotalServices:result.totalServices,remainingServices:result.totalServices,subscriptionPurchasePrice:result.p.price,subscriptionPurchasedDays:result.p.days,lastApprovedRequestId:requestId};
     // Exactly-once commission: deterministic ledger document ID based on approved payment.
     const used=String(c.referredBy||c.referralCodeUsed||'').trim().toUpperCase();
@@ -171,6 +171,7 @@ async function reviewPayment(requestId,action){
       tx.set(lref,{customerUid:referrer.uid,sourceCustomerUid:pay.customerUid,paymentRequestId:requestId,type:'referral_credit',amount:commission,createdAt:serverTimestamp(),createdBy:auth.currentUser.uid});
      }
     }
+    if(referrer&&used){tx.set(doc(db,'referralProfiles',pay.customerUid),{referrerUid:referrer.uid,name:String(c.name||'Customer'),planName:result.p.name,endAt:expiry,mobile:c.shareMobile===true?String(c.mobile||c.phone||''):''});}
     tx.update(cref,subscriptionUpdate);
    }
    tx.update(pref,updates);
