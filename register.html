@@ -24,7 +24,7 @@
 <button type="button" id="gps">📍 Use My Current Location (वैकल्पिक)</button><p class="hint" id="gpsStatus" role="status">आपकी अनुमति से लोकेशन केवल डिलीवरी के लिए सेव होगी।</p><button type="button" id="clearGps" hidden>लोकेशन हटाएँ</button>
 <p class="hint">मोबाइल नंबर और पासवर्ड से Login होगा। अभी OTP सत्यापन नहीं है। पासवर्ड सुरक्षित रखें।</p>
 <label for="password">पासवर्ड</label><input id="password" required type="password" minlength="8" autocomplete="new-password">
-<label for="referral">Referral Code (वैकल्पिक)</label><input id="referral" maxlength="32" placeholder="अगर किसी ने रेफर किया है">
+<label for="referral">Referral / Staff Code (वैकल्पिक)</label><input id="referral" maxlength="32" placeholder="Referral या Staff Code">
 <p class="hint">Registration के बाद Subscription inactive रहेगा। Referral Code और Payment की पुष्टि Admin/सुरक्षित Backend करेगा। पुष्टि से पहले कोई Commission नहीं जुड़ेगा।</p>
 <div class="terms"><label for="acceptTerms"><input type="checkbox" id="acceptTerms" required><span>मैं <a href="policies.html#terms" target="_blank" rel="noopener">Terms &amp; Conditions</a>, <a href="policies.html#privacy" target="_blank" rel="noopener">Privacy Policy</a>, <a href="policies.html#referral" target="_blank" rel="noopener">Referral Policy</a> और <a href="policies.html#refund" target="_blank" rel="noopener">Refund Policy</a> पढ़कर स्वीकार करता/करती हूँ।</span></label></div>
 <label><input type="checkbox" id="shareMobile" style="width:auto"> मेरे Referral देने वाले व्यक्ति को Renewal की जानकारी और मेरा मोबाइल नंबर साझा करने की अनुमति है।</label><button id="submit" type="submit">Register</button>
@@ -33,7 +33,7 @@
 <script type="module">
 import {auth,db} from './firebase-config.js';
 import {createUserWithEmailAndPassword,signOut} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
-import {doc,setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
+import {doc,getDoc,setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
 const $=id=>document.getElementById(id);
 const form=$('registration'),status=$('status'),submit=$('submit');
 const prefill=new URLSearchParams(location.search).get('ref');
@@ -65,6 +65,7 @@ form.addEventListener('submit',async e=>{
  }
  let accountCreated=false;
  try{
+  if(referredBy.startsWith('S-')){const code=await getDoc(doc(db,'staffCodes',referredBy));if(!code.exists()||code.data().active!==true)throw Error('Staff Code inactive or invalid.');}
   const credential=await createUserWithEmailAndPassword(auth,email,password);
   accountCreated=true;
   const user=credential.user;
