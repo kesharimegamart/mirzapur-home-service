@@ -1,0 +1,17 @@
+# Mirzapur Home Service — V2 review package
+Status: staged on v2-policy-review, NOT live. The original main branch remains the production source. Firebase Spark retained.
+
+## Deployment
+1. Back up current published Firestore rules and existing GitHub main commit.
+2. Review policies.html (particularly refund, data retention, operator contact/grievance details) with the business owner before public publication.
+3. Use the staged firestore.rules as a candidate replacement in Firebase Console. Validate in Rules simulator/emulator before publishing. The old registration remains compatible because termsVersion is optional. Do not publish or merge untested rules if validation fails.
+4. Once rules are verified/published, merge the review branch into main in one operation. New registration writes termsVersion, so the old rules will reject it if code is made live first. No domain or Firebase config changes needed.
+5. Create a test staff email/password user in Firebase Authentication (use a dedicated email and do not reuse a customer account). Copy its UID to staff-admin.html, create the staff profile, and set monthly salary/target/bonus/extra. Staff uses staff.html. Staff registration link uses S-<UPPERCASE UID> in the existing referral field; it does not generate customer referral commission. Only first qualifying verified payment for a customer credits the staff count. Renewals do not count again.
+6. Test new and old customer login, regular registration, staff registration, payment approval, rejection, referral credits and duplicate protection, zero rate, single and subscription delivery, service completion, wallet payout, renewal, block/restore/archive, staff month report, and salary paid history. Test staff access to another staff's data and customer attempt to edit admin fields; should be denied. Do not mark salary paid until month closed and the actual payment made.
+
+## Deliberate limitations
+- Spark: Authentication account creation/disable/delete in Firebase Console only. Admin panel blocks new app activity with Firestore rules, not the underlying Auth login token. No hard deletion in app, preserving money and order history.
+- Archive checks pending requests/ledger in the admin UI and active subscription in rules; admin must review obligations and avoid concurrent updates. Archive hides records from default customer table, not the database. Customer table renders 25 per page but still loads the original collection; true database-side pagination is not implemented.
+- Referral switch maps OFF to 0% for new approval credits; enter a positive rate again to turn ON. Existing credits and withdrawals remain. It does not remove existing referral links or prevent registration with an ordinary referral code. Normal customer referral misuse by staff requires admin oversight and employment policy. Existing approval flow uses the rate at approval, not time of cash transfer.
+- Monthly staff terms are admin-controlled per month; no automatic carry-over. Paid months locked in UI/rules; admin must confirm all qualifying payments before closing. Staff sales recorded by verified approval date (India timezone), limit 500 per staff/month report. No attendance, bulk deletion, marketing materials, company notice system or automatic inactivity tracking in this package. Discounted upgrade remains disabled in original payment flow.
+- JavaScript syntax checked; no browser/Firebase runtime or rules emulator test performed. Not a production certification.
