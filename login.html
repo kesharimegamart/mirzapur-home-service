@@ -73,7 +73,7 @@ function showSubscription(d){
  const end=d.subscriptionEndAt?.toDate?.();const active=d.subscriptionStatus==='active'&&end instanceof Date&&end.getTime()>Date.now();
  $('subSummary').textContent=active?'Active':'Inactive / Expired';
  $('serviceSummary').textContent=active&&Number.isInteger(d.remainingServices)?String(d.remainingServices):'कोई सक्रिय सर्विस नहीं';
- $('validitySummary').textContent=active?`Plan: ${d.subscriptionPlanId||'—'} • समाप्ति: ${end.toLocaleDateString('hi-IN')}`:'अभी कोई सक्रिय Subscription नहीं है। केवल Payment Request भेजने से Plan शुरू नहीं होता।';
+ $('validitySummary').textContent=active?`Plan: ${({monthly:'Basic Plan',quarterly:'Silver Plan',halfyearly:'Gold Plan',yearly:'Platinum Plan'})[d.subscriptionPlanId]||d.subscriptionPlanId||'—'} • समाप्ति: ${end.toLocaleDateString('hi-IN')}`:'अभी कोई सक्रिय Subscription नहीं है। केवल Payment Request भेजने से Plan शुरू नहीं होता।';
  const total=d.subscriptionTotalServices, remaining=d.remainingServices;
  const valid=Number.isSafeInteger(total)&&Number.isSafeInteger(remaining)&&remaining>=0&&total>=remaining;
  $('totalServices').textContent=valid?String(total):'—';

@@ -49,27 +49,27 @@ body{background:linear-gradient(#f0e4ff,#faf8ff);padding-bottom:78px}header{back
 <h2>सदस्यता योजनाएँ • ₹399 से शुरू</h2>
 <div class="plans" id="planCards">
 <div class="card">
-<h3>Monthly Plan</h3>
+<h3>Basic Plan</h3>
 <div class="price">₹399</div>
 <p>30 दिन की वैधता<br>15 सर्विस<br>Max 10 KG / Service</p>
 <a class="btn" href="register.html?plan=monthly">Register for Plan</a>
 </div>
 <div class="card">
-<h3>3 Months Plan</h3>
-<div class="price">₹1,099</div>
-<p>90 दिन की वैधता<br>45 सर्विस<br>Max 10 KG / Service</p>
+<h3>Silver Plan</h3>
+<div class="price">₹499</div>
+<p>30 दिन की वैधता<br>20 सर्विस<br>Max 10 KG / Service</p>
 <a class="btn" href="register.html?plan=quarterly">Register for Plan</a>
 </div>
 <div class="card">
-<h3>6 Months Plan</h3>
-<div class="price">₹2,099</div>
-<p>180 दिन की वैधता<br>90 सर्विस<br>Max 10 KG / Service</p>
+<h3>Gold Plan</h3>
+<div class="price">₹599</div>
+<p>30 दिन की वैधता<br>25 सर्विस<br>Max 10 KG / Service</p>
 <a class="btn" href="register.html?plan=halfyearly">Register for Plan</a>
 </div>
 <div class="card">
-<h3>Yearly Plan</h3>
-<div class="price">₹3,999</div>
-<p>365 दिन की वैधता<br>180 सर्विस<br>Max 10 KG / Service</p>
+<h3>Platinum Plan</h3>
+<div class="price">₹699</div>
+<p>30 दिन की वैधता<br>30 सर्विस<br>Max 10 KG / Service</p>
 <a class="btn" href="register.html?plan=yearly">Register for Plan</a>
 </div>
 </div>
@@ -116,10 +116,10 @@ const orderMessage = 'नमस्ते, मुझे Mirzapur Home Service स
 document.getElementById('whatsappOrder').href = 'login.html';
 // A single Firestore document read per page load. No live listener or repeated polling.
 const fallbackPlans = [
-  {id:'monthly',name:'Monthly Plan',price:399,days:30,services:15},
-  {id:'quarterly',name:'3 Months Plan',price:1099,days:90,services:45},
-  {id:'halfyearly',name:'6 Months Plan',price:2099,days:180,services:90},
-  {id:'yearly',name:'Yearly Plan',price:3999,days:365,services:180}
+  {id:'monthly',name:'Basic Plan',price:399,days:30,services:15},
+  {id:'quarterly',name:'Silver Plan',price:499,days:30,services:20},
+  {id:'halfyearly',name:'Gold Plan',price:599,days:30,services:25},
+  {id:'yearly',name:'Platinum Plan',price:699,days:30,services:30}
 ];
 const money = value => '₹' + Number(value).toLocaleString('en-IN');
 function renderPlans(plans) {
