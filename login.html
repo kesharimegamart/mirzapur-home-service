@@ -170,7 +170,7 @@ let singleFee=60;
 async function loadSingleFee(){const s=await getDoc(doc(db,'deliverySettings','public'));singleFee=s.exists()?s.data().fee:60;}
 function renderRequestEligibility(d){const ok=hasAddress(d);$('serviceForm').classList.toggle('hide',!ok);$('deliveryMode').options[0].disabled=!eligible(d);$('deliveryMode').options[1].textContent='Single Delivery – ₹'+singleFee;if(!eligible(d))$('deliveryMode').value='paid';$('requestEligibility').textContent=!ok?'पहले डिलीवरी पता सेव करें।':eligible(d)?'प्लान या Single Delivery चुनें।':'बिना प्लान Single Delivery ₹'+singleFee+'। सामान की कीमत अलग।';}
 $('serviceForm').onsubmit=async e=>{e.preventDefault();const user=auth.currentUser,current=generation;if(!user)return;const btn=$('sendService'),msg=$('requestStatus');btn.disabled=true;msg.textContent='Request भेज रहे हैं...';try{
- const snap=await getDoc(doc(db,'customers',user.uid));if(current!==generation)return;const d=snap.data();const paid=$('deliveryMode').value==='paid';if((!paid&&!eligible(d))||!hasAddress(d))throw Error('सक्रिय प्लान, बची सर्विस और पता जाँचें।');
+ const snap=await getDoc(doc(db,'customers',user.uid));if(current!==generation)return;const d=snap.data();if(['blocked','archived'].includes(d.accountStatus))throw Error('Account restricted. Admin से संपर्क करें।');const paid=$('deliveryMode').value==='paid';if((!paid&&!eligible(d))||!hasAddress(d))throw Error('सक्रिय प्लान, बची सर्विस और पता जाँचें।');
  const shop1=$('shopOne').value.trim(),items1=$('itemsOne').value.trim(),shop2=$('shopTwo').value.trim(),items2=$('itemsTwo').value.trim(),weight=Number($('weight').value);
  if(!shop1||(!shop2&&items2)||!Number.isFinite(weight)||weight<0||weight>10||!$('serviceConsent').checked)throw Error('दुकान, सामान, वजन और नियम जाँचें।');
  const cfg=(await getDoc(doc(db,'businessSettings','public'))).data()||{};if(cfg.whatsappEnabled!==true||! /^[1-9][0-9]{7,14}$/.test(cfg.serviceWhatsApp||''))throw Error('WhatsApp सेवा अभी उपलब्ध नहीं है। Admin से संपर्क करें।');const shops=[shop1,...(shop2?[shop2]:[])];const description='दुकान 1: '+(items1||'WhatsApp पर सूची')+(shop2?' | दुकान 2: '+(items2||'WhatsApp पर सूची'):'')+' | अनुमानित वजन: '+(weight?weight+' किलो':'WhatsApp पर बताएँगे');
@@ -188,7 +188,7 @@ onAuthStateChanged(auth,async user=>{
   const snap=await getDoc(doc(db,'customers',user.uid));
   if(current!==generation)return;
   if(!snap.exists()){field('ईमेल',user.email);message('इस Login के लिए Customer Profile नहीं मिली। Admin से संपर्क करें।',true);return}
-  const d=snap.data();try{await loadSingleFee()}catch{}if(current!==generation)return;renderAddress(d);
+  const d=snap.data();if(['blocked','archived'].includes(d.accountStatus)){show('loginPanel');await signOut(auth);message('Account restricted. Admin से संपर्क करें।',true);return}try{await loadSingleFee()}catch{}if(current!==generation)return;renderAddress(d);
   field('नाम',d.name);field('मोबाइल',d.mobile||d.phone);if(!String(d.email||'').endsWith('@mobile.mhs.invalid'))field('ईमेल',d.email);
   field('Subscription Status',d.subscriptionStatus||'inactive');showSubscription(d);void showPaymentHistory(user.uid,current);void showServiceHistory(user.uid,current);void showWallet(user.uid,current);void showRefCustomers(user.uid,current);
   const code=typeof d.referralCode==='string'?d.referralCode.trim():'';
