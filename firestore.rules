@@ -1,0 +1,112 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+ function signedIn(){return request.auth != null;}
+ function isOwner(uid){return signedIn() && request.auth.uid == uid;}
+ function isAdmin(){return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)) && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true;}
+ function customerData(uid){return get(/databases/$(database)/documents/customers/$(uid)).data;}
+ function customerOpen(uid){return exists(/databases/$(database)/documents/customers/$(uid)) && customerData(uid).get('accountStatus','active')=='active';}
+ function staffOpen(uid){return exists(/databases/$(database)/documents/staff/$(uid)) && get(/databases/$(database)/documents/staff/$(uid)).data.status=='active';}
+ function validAddress(a){
+ return a is map && a.keys().hasOnly(['house','area','address','landmark','pin']) && a.keys().hasAll(['house','area','address','landmark','pin']) && a.house is string && a.house.size()<=100 && a.area is string && a.area.size()>0 && a.area.size()<=150 && a.address is string && a.address.size()>0 && a.address.size()<=500 && a.landmark is string && a.landmark.size()<=150 && a.pin is string && a.pin.matches('^[1-9][0-9]{5}$');}
+ function validLocation(l){return l is map && l.keys().hasOnly(['latitude','longitude']) && l.keys().hasAll(['latitude','longitude']) && l.latitude is number && l.longitude is number && l.latitude>=-90 && l.latitude<=90 && l.longitude>=-180 && l.longitude<=180;}
+ function settingsExist(){return exists(/databases/$(database)/documents/businessSettings/public);}
+ function settings(){return get(/databases/$(database)/documents/businessSettings/public).data;}
+ function planIndex(id){return id=='monthly'?0:id=='quarterly'?1:id=='halfyearly'?2:id=='yearly'?3:-1;}
+ function validPlan(d){return d.planId is string && planIndex(d.planId)>=0 && settingsExist() && settings().plans is list && settings().plans.size()==4 && settings().plans[planIndex(d.planId)].id==d.planId && d.planName==settings().plans[planIndex(d.planId)].name && d.amount==settings().plans[planIndex(d.planId)].price && d.amount is int && d.amount>0 && d.validityDays==settings().plans[planIndex(d.planId)].days && d.services==settings().plans[planIndex(d.planId)].services;}
+ function validPaymentRequest(d){return signedIn() && customerOpen(request.auth.uid) && d.keys().hasOnly(['customerUid','customerEmail','planId','planName','amount','validityDays','services','method','utr','note','status','createdAt','requestType']) && d.keys().hasAll(['customerUid','customerEmail','planId','planName','amount','validityDays','services','method','utr','note','status','createdAt']) && d.customerUid==request.auth.uid && d.customerEmail==request.auth.token.email && d.status=='pending' && d.createdAt==request.time && d.method in ['cash','upi'] && d.utr is string && d.utr.size()<=70 && d.note is string && d.note.size()<=250 && ((d.method=='cash' && d.utr=='') || (d.method=='upi' && settingsExist() && settings().upiEnabled==true && settings().upiId is string && settings().upiId.size()>0 && d.utr.size()>=6)) && (!('requestType' in d) || d.requestType in ['new','renewal']) && validPlan(d);}
+ function validReview(){return isAdmin() && resource.data.status=='pending' && request.resource.data.reviewedBy==request.auth.uid && request.resource.data.reviewedAt==request.time && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','reviewedBy']);}
+ function activeSubscription(c){return c.subscriptionStatus=='active' && c.subscriptionEndAt is timestamp && c.subscriptionEndAt>request.time && c.remainingServices is int && c.remainingServices>0;}
+ function validWhatsAppSettings(d){return (!('serviceWhatsApp' in d) && !('whatsappEnabled' in d)) || (d.keys().hasAll(['serviceWhatsApp','whatsappEnabled']) && d.serviceWhatsApp is string && d.whatsappEnabled is bool && (d.serviceWhatsApp.matches('^[1-9][0-9]{7,14}$') || (d.whatsappEnabled==false && d.serviceWhatsApp=='')));}
+ function validStaffReferral(code){return code is string && (!code.matches('^S-.*') || (exists(/databases/$(database)/documents/staffCodes/$(code)) && get(/databases/$(database)/documents/staffCodes/$(code)).data.active==true));}
+ match /admins/{uid}{allow get: if isOwner(uid);allow list,create,update,delete: if false;}
+ match /customers/{uid}{
+ allow create: if isOwner(uid) && request.resource.data.keys().hasOnly(['name','mobile','phone','email','referralCode','referralCodeUsed','referredBy','subscriptionStatus','createdAt','deliveryAddress','deliveryLocation','termsAcceptedAt','shareMobile']) && request.resource.data.keys().hasAll(['name','email','createdAt','deliveryAddress','termsAcceptedAt']) && request.resource.data.name is string && request.resource.data.name.size()>0 && request.resource.data.name.size()<=80 && request.resource.data.email==request.auth.token.email && request.resource.data.createdAt==request.time && request.resource.data.termsAcceptedAt==request.time && validAddress(request.resource.data.deliveryAddress) && (!('deliveryLocation' in request.resource.data)||validLocation(request.resource.data.deliveryLocation)) && (!('mobile' in request.resource.data)||request.resource.data.mobile is string) && (!('phone' in request.resource.data)||request.resource.data.phone is string) && (!('shareMobile' in request.resource.data)||request.resource.data.shareMobile is bool) && (!('subscriptionStatus' in request.resource.data)||request.resource.data.subscriptionStatus=='inactive') && (!('referralCode' in request.resource.data)||request.resource.data.referralCode=='MHS'+request.auth.uid.upper()) && (!('referralCodeUsed' in request.resource.data)||validStaffReferral(request.resource.data.referralCodeUsed)) && (!('referredBy' in request.resource.data)||validStaffReferral(request.resource.data.referredBy));
+ allow get: if isOwner(uid)||isAdmin();allow list: if isAdmin();
+ allow update: if
+ (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['subscriptionStatus','subscriptionPlanId','subscriptionStartAt','subscriptionEndAt','subscriptionDays','subscriptionTotalServices','remainingServices','subscriptionPurchasePrice','subscriptionPurchasedDays','lastApprovedRequestId']) && request.resource.data.remainingServices is int && request.resource.data.remainingServices>=0 && request.resource.data.subscriptionTotalServices is int && request.resource.data.remainingServices<=request.resource.data.subscriptionTotalServices)
+ || ((isAdmin()||(isOwner(uid)&&customerOpen(uid))) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deliveryAddress','deliveryLocation']) && validAddress(request.resource.data.deliveryAddress) && (!('deliveryLocation' in request.resource.data)||validLocation(request.resource.data.deliveryLocation)))
+ || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accountStatus']) && request.resource.data.accountStatus in ['active','blocked','archived'] && (request.resource.data.accountStatus!='archived' || resource.data.get('subscriptionEndAt',timestamp.date(1970,1,1))<=request.time));
+ allow delete: if false;
+ }
+ match /businessSettings/{id}{
+ allow get: if id=='public';allow list: if false;
+ allow create,update: if id=='public' && isAdmin() && request.resource.data.keys().hasOnly(['upiId','receiverName','upiEnabled','referralCommissionPercent','plans','updatedAt','serviceWhatsApp','whatsappEnabled']) && request.resource.data.keys().hasAll(['upiId','receiverName','upiEnabled','referralCommissionPercent','plans','updatedAt']) && request.resource.data.upiId is string && request.resource.data.upiId.size()<=100 && request.resource.data.receiverName is string && request.resource.data.receiverName.size()<=100 && request.resource.data.upiEnabled is bool && request.resource.data.referralCommissionPercent is number && request.resource.data.referralCommissionPercent>=0 && request.resource.data.referralCommissionPercent<=100 && request.resource.data.plans is list && request.resource.data.plans.size()==4 && request.resource.data.updatedAt==request.time && validWhatsAppSettings(request.resource.data);
+ allow delete: if false;
+ }
+ match /paymentRequests/{id}{
+ allow create: if validPaymentRequest(request.resource.data);
+ allow get,list: if signedIn() && (isAdmin()||resource.data.customerUid==request.auth.uid);
+ allow update: if validReview() && request.resource.data.status in ['approved','rejected'] && (request.resource.data.status=='rejected'||customerOpen(resource.data.customerUid));
+ allow delete: if false;
+ }
+ match /serviceRequests/{id}{
+ function validService(d){return d.keys().hasOnly(['customerUid','serviceName','description','shops','deliveryAddress','deliveryLocation','status','createdAt']) && d.keys().hasAll(['customerUid','serviceName','description','shops','deliveryAddress','status','createdAt']) && d.customerUid is string && customerOpen(d.customerUid) && activeSubscription(customerData(d.customerUid)) && d.status=='pending' && d.createdAt==request.time && d.serviceName=='Shopping Delivery' && d.description is string && d.description.size()>0 && d.description.size()<=5000 && d.shops is list && d.shops.size()>=1 && d.shops.size()<=2 && d.shops[0] is string && d.shops[0].size()>0 && (d.shops.size()==1||(d.shops[1] is string && d.shops[1].size()>0)) && validAddress(d.deliveryAddress) && d.deliveryAddress==customerData(d.customerUid).deliveryAddress && (!('deliveryLocation' in d)||(validLocation(d.deliveryLocation)&&d.deliveryLocation==customerData(d.customerUid).deliveryLocation));}
+ function completion(){let uid=resource.data.customerUid;let before=customerData(uid);let after=getAfter(/databases/$(database)/documents/customers/$(uid)).data;return resource.data.status=='accepted' && request.resource.data.status=='completed' && activeSubscription(before) && after.remainingServices==before.remainingServices-1 && after.remainingServices>=0 && after.diff(before).affectedKeys().hasOnly(['remainingServices']);}
+ allow get,list: if signedIn() && (isAdmin()||resource.data.customerUid==request.auth.uid);
+ allow create: if signedIn() && (isAdmin()||request.resource.data.customerUid==request.auth.uid) && validService(request.resource.data);
+ allow update: if isAdmin() && request.resource.data.reviewedBy==request.auth.uid && request.resource.data.reviewedAt==request.time && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','reviewedBy']) && ((resource.data.status=='pending' && request.resource.data.status=='accepted' && activeSubscription(customerData(resource.data.customerUid))) || (resource.data.status in ['pending','accepted'] && request.resource.data.status=='rejected') || completion());
+ allow delete: if false;
+ }
+ match /walletLedger/{id}{
+ allow get,list: if signedIn() && (isAdmin()||resource.data.customerUid==request.auth.uid);
+ allow create: if isAdmin() && request.resource.data.keys().hasOnly(['customerUid','sourceCustomerUid','paymentRequestId','type','amount','createdAt','createdBy']) && request.resource.data.type=='referral_credit' && request.resource.data.amount is number && request.resource.data.amount>0 && request.resource.data.customerUid!=request.resource.data.sourceCustomerUid && request.resource.data.createdAt==request.time && request.resource.data.createdBy==request.auth.uid && id=='ref_'+request.resource.data.paymentRequestId && getAfter(/databases/$(database)/documents/paymentRequests/$(request.resource.data.paymentRequestId)).data.status=='approved' && getAfter(/databases/$(database)/documents/paymentRequests/$(request.resource.data.paymentRequestId)).data.customerUid==request.resource.data.sourceCustomerUid;
+ allow update,delete: if false;
+ }
+ match /withdrawalRequests/{id}{
+ allow get,list: if signedIn() && (isAdmin()||resource.data.customerUid==request.auth.uid);
+ allow create: if isAdmin() && request.resource.data.customerUid is string && exists(/databases/$(database)/documents/customers/$(request.resource.data.customerUid)) && request.resource.data.amount is number && request.resource.data.amount>=500 && request.resource.data.status=='pending' && request.resource.data.createdAt==request.time;
+ allow update: if validReview() && request.resource.data.status in ['paid','rejected'];allow delete: if false;
+ }
+ match /referralProfiles/{uid}{
+ allow get,list: if signedIn() && (isAdmin()||resource.data.referrerUid==request.auth.uid);
+ allow create,update: if isAdmin() && request.resource.data.keys().hasOnly(['referrerUid','name','planName','endAt','mobile']) && request.resource.data.keys().hasAll(['referrerUid','name','planName','endAt','mobile']) && request.resource.data.referrerUid!=uid && request.resource.data.name is string && request.resource.data.planName is string && request.resource.data.endAt is timestamp && request.resource.data.mobile is string && (request.resource.data.mobile=='' || (customerData(uid).shareMobile==true && request.resource.data.mobile==customerData(uid).mobile));
+ allow delete: if isAdmin();
+ }
+ match /deliverySettings/{id}{
+ allow get: if id=='public' && signedIn();
+ allow create,update: if id=='public' && isAdmin() && request.resource.data.keys().hasOnly(['fee']) && request.resource.data.fee is int && request.resource.data.fee>=1 && request.resource.data.fee<=10000;
+ allow list,delete: if false;
+ }
+ function singleDeliveryFee(){return exists(/databases/$(database)/documents/deliverySettings/public) ? get(/databases/$(database)/documents/deliverySettings/public).data.fee : 60;}
+ match /singleDeliveryRequests/{id}{
+ allow get,list: if signedIn() && (isAdmin()||resource.data.customerUid==request.auth.uid);
+ allow create: if signedIn() && customerOpen(request.auth.uid) && request.resource.data.keys().hasOnly(['customerUid','serviceName','fee','description','shops','deliveryAddress','deliveryLocation','status','createdAt']) && request.resource.data.customerUid==request.auth.uid && request.resource.data.serviceName=='Single Delivery' && request.resource.data.fee==singleDeliveryFee() && request.resource.data.description is string && request.resource.data.description.size()<=2500 && request.resource.data.shops is list && request.resource.data.shops.size()>=1 && request.resource.data.shops.size()<=2 && request.resource.data.shops[0] is string && request.resource.data.shops[0].size()<=200 && (request.resource.data.shops.size()==1 || (request.resource.data.shops[1] is string && request.resource.data.shops[1].size()<=200)) && request.resource.data.deliveryAddress==customerData(request.auth.uid).deliveryAddress && (!('deliveryLocation' in request.resource.data) || request.resource.data.deliveryLocation==customerData(request.auth.uid).deliveryLocation) && request.resource.data.status=='pending' && request.resource.data.createdAt==request.time;
+ allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedBy','reviewedAt']) && request.resource.data.reviewedBy==request.auth.uid && request.resource.data.reviewedAt==request.time && ((resource.data.status=='pending' && request.resource.data.status in ['accepted','rejected']) || (resource.data.status=='accepted' && request.resource.data.status in ['completed','rejected']));
+ allow delete: if false;
+ }
+ // Version 2 staff collections. No staff can edit their salary, sale ledger, or status.
+ match /staff/{uid}{
+ allow get: if isAdmin()||isOwner(uid);
+ allow list: if isAdmin();
+ allow create,update: if isAdmin() && request.resource.data.keys().hasOnly(['name','status','code','updatedAt']) && request.resource.data.keys().hasAll(['name','status','code','updatedAt']) && request.resource.data.name is string && request.resource.data.name.size()>0 && request.resource.data.name.size()<=80 && request.resource.data.status in ['active','blocked','archived'] && request.resource.data.code=='S-'+uid.upper() && request.resource.data.updatedAt==request.time && getAfter(/databases/$(database)/documents/staffCodes/$(request.resource.data.code)).data.staffUid==uid && getAfter(/databases/$(database)/documents/staffCodes/$(request.resource.data.code)).data.active==(request.resource.data.status=='active');
+ allow delete: if false;
+ }
+ match /staffCodes/{code}{
+ allow get: if true;
+ allow list: if isAdmin();
+ allow create,update: if isAdmin() && request.resource.data.keys().hasOnly(['staffUid','active']) && request.resource.data.keys().hasAll(['staffUid','active']) && request.resource.data.staffUid is string && code=='S-'+request.resource.data.staffUid.upper() && request.resource.data.active is bool && getAfter(/databases/$(database)/documents/staff/$(request.resource.data.staffUid)).data.code==code && request.resource.data.active==(getAfter(/databases/$(database)/documents/staff/$(request.resource.data.staffUid)).data.status=='active');
+ allow delete: if false;
+ }
+ match /staffMonths/{id}{
+ function terms(d){return d.staffUid is string && d.month is string && d.month.matches('^[0-9]{4}-(0[1-9]|1[0-2])$') && id==d.staffUid+'_'+d.month && d.salary is int && d.salary>=0 && d.salary<=1000000 && d.target is int && d.target>=1 && d.target<=500 && d.bonus is int && d.bonus>=0 && d.bonus<=1000000 && d.extra is int && d.extra>=0 && d.extra<=100000 && d.paid is bool;}
+ function unpaid(d){return d.keys().hasOnly(['staffUid','month','salary','target','bonus','extra','paid','updatedAt']) && d.keys().hasAll(['staffUid','month','salary','target','bonus','extra','paid','updatedAt']) && terms(d) && d.paid==false && d.updatedAt==request.time;}
+ allow get: if isAdmin() || (signedIn() && staffOpen(request.auth.uid) && id.matches('^'+request.auth.uid+'_[0-9]{4}-[0-9]{2}$'));
+ allow list: if isAdmin();
+ allow create: if isAdmin() && unpaid(request.resource.data);
+ allow update: if isAdmin() && resource.data.paid==false && ((unpaid(request.resource.data) && request.resource.data.staffUid==resource.data.staffUid && request.resource.data.month==resource.data.month) || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paid','paidAmount','paidAt','paidCount']) && request.resource.data.paid==true && request.resource.data.paidAmount is int && request.resource.data.paidCount is int && request.resource.data.paidCount>=0 && request.resource.data.paidCount<=500 && request.resource.data.paidAmount==resource.data.salary+(request.resource.data.paidCount>=resource.data.target?resource.data.bonus+(request.resource.data.paidCount-resource.data.target)*resource.data.extra:0) && request.resource.data.paidAt==request.time));
+ allow delete: if false;
+ }
+ match /staffSales/{uid}{
+ function validSale(d){
+ let code=customerData(uid).get('referredBy',customerData(uid).get('referralCodeUsed',''));
+ let p=getAfter(/databases/$(database)/documents/paymentRequests/$(d.paymentRequestId)).data;
+ return d.keys().hasOnly(['staffUid','customerUid','customerName','paymentRequestId','month','amount','approvedAt']) && d.keys().hasAll(['staffUid','customerUid','customerName','paymentRequestId','month','amount','approvedAt']) && d.customerUid==uid && d.customerName is string && d.customerName==customerData(uid).name && d.staffUid is string && staffOpen(d.staffUid) && code=='S-'+d.staffUid.upper() && customerData(uid).get('lastApprovedRequestId','')=='' && !('subscriptionStartAt' in customerData(uid)) && !('subscriptionEndAt' in customerData(uid)) && d.month is string && d.month.matches('^[0-9]{4}-(0[1-9]|1[0-2])$') && d.amount is int && d.amount>0 && d.amount==p.amount && p.customerUid==uid && p.status=='approved' && p.reviewedAt==request.time && getAfter(/databases/$(database)/documents/customers/$(uid)).data.lastApprovedRequestId==d.paymentRequestId && d.approvedAt==request.time;
+ }
+ allow get,list: if isAdmin() || (signedIn() && resource.data.staffUid==request.auth.uid && staffOpen(request.auth.uid));
+ allow create: if isAdmin() && validSale(request.resource.data);
+ allow update,delete: if false;
+ }
+ match /{document=**}{allow read,write: if false;}
+ }
+}
