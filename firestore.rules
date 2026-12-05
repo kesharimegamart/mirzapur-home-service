@@ -229,6 +229,15 @@ service cloud.firestore {
  && request.resource.data.enabled is bool && request.resource.data.updatedAt==request.time && request.resource.data.updatedBy==request.auth.uid;
  allow delete: if false;
  }
+ match /withdrawalLocks/{uid}{
+ allow get: if isAdmin();
+ allow list,delete: if false;
+ allow create,update: if isAdmin() && exists(/databases/$(database)/documents/customers/$(uid))
+ && request.resource.data.keys().hasOnly(['version','requestId'])
+ && request.resource.data.keys().hasAll(['version','requestId'])
+ && request.resource.data.version is int && request.resource.data.version>0
+ && request.resource.data.requestId is string && request.resource.data.requestId.size()<=128;
+ }
  match /{document=**}{allow read,write: if false;}
  }
 }
