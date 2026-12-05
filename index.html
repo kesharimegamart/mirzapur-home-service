@@ -60,6 +60,10 @@ footer{margin-top:12px;padding:20px 12px}footer p{margin:6px 0;font-size:13px}.p
 .home-greeting-text{min-width:0;flex:1}.home-greeting-text strong{display:block;font-size:15px;line-height:1.4;overflow-wrap:anywhere}.home-greeting-text small{display:block;font-size:11px;color:#247043;margin-top:2px}
 .home-greeting-link{flex-shrink:0;color:#59239c;text-decoration:none;font-size:12px;font-weight:750;background:#f0e7fb;border-radius:8px;padding:9px 11px;white-space:nowrap}
 .home-greeting-link:focus-visible{outline:2px solid #59239c;outline-offset:3px}
+</style><style>
+#account[hidden],#heroRegister[hidden],#navRegister[hidden],#homeGreeting[hidden],#homeLogoutStatus[hidden]{display:none!important}
+.home-greeting-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}.home-logout{font:750 11px system-ui,Arial;border:1px solid #efd1d0;color:#a32925;background:#fff2f1;border-radius:8px;padding:9px 10px;cursor:pointer;min-height:36px}.home-logout:disabled{opacity:.6;cursor:wait}.home-logout:focus-visible{outline:2px solid #a32925;outline-offset:2px}.home-logout-status{font-size:12px;margin:0;padding:8px 14px;background:#fff3f0;color:#a32925}
+@media(max-width:420px){.home-greeting{gap:6px;padding:10px 10px}.home-greeting-person{gap:7px}.home-greeting-avatar{flex-basis:30px;width:30px;height:30px;font-size:12px}.home-greeting-text strong{font-size:13px}.home-greeting-actions{gap:5px}.home-greeting-link,.home-logout{padding:9px 8px;font-size:11px}}
 </style></head>
 <body>
 <header>
@@ -68,10 +72,10 @@ footer{margin-top:12px;padding:20px 12px}footer p{margin:6px 0;font-size:13px}.p
 </header>
 <div id="homeGreeting" class="home-greeting" hidden aria-live="polite">
  <div class="home-greeting-person"><span id="homeGreetingAvatar" class="home-greeting-avatar" aria-hidden="true">M</span><div class="home-greeting-text"><strong id="homeGreetingName"></strong><small>● Logged in</small></div></div>
- <a class="home-greeting-link" href="login.html">My Account ›</a>
+ <div class="home-greeting-actions"><a class="home-greeting-link" href="login.html">My Account ›</a><button type="button" id="homeLogout" class="home-logout" aria-label="Logout">Logout</button></div>
 </div>
-<nav><a href="#home">Home</a><a href="#services">Services</a><a href="#plans">Plans</a><a id="navAccount" href="login.html">Customer Login</a><a href="register.html">Register</a><a href="#referral">Referral</a><a href="policies.html#terms">Terms</a></nav>
-<div class="hero" id="home"><h2>अब मिर्जापुर में आपका Personal Shopper</h2><p>आपकी पसंद की दुकान से, सीधे आपके घर।</p><div class="hero-actions"><a class="btn" href="#plans">Plans देखें</a><a class="btn light" id="heroAccount" href="login.html">Customer Login</a><a class="btn light" href="register.html">Register करें</a></div></div>
+<p id="homeLogoutStatus" class="home-logout-status" role="status" hidden></p><nav><a href="#home">Home</a><a href="#services">Services</a><a href="#plans">Plans</a><a id="navAccount" href="login.html">Customer Login</a><a id="navRegister" href="register.html">Register</a><a href="#referral">Referral</a><a href="policies.html#terms">Terms</a></nav>
+<div class="hero" id="home"><h2>अब मिर्जापुर में आपका Personal Shopper</h2><p>आपकी पसंद की दुकान से, सीधे आपके घर।</p><div class="hero-actions"><a class="btn" href="#plans">Plans देखें</a><a class="btn light" id="heroAccount" href="login.html">Customer Login</a><a class="btn light" id="heroRegister" href="register.html">Register करें</a></div></div>
 <div class="single-promo" id="single-delivery"><a class="single-book" href="login.html"><span class="single-copy"><strong>🛵 Single Delivery</strong><small>बिना Subscription के डिलीवरी</small><small id="singleFeeLabel">डिलीवरी शुल्क ₹60*</small></span><span class="single-cta">BOOK NOW →</span></a><p class="single-note">*सामान अलग • अंतिम शुल्क Login पर</p></div>
 <section id="services"><h2>हमारी सेवाएँ</h2><div class="features"><article class="feature"><div class="category-icon">🛒</div><div class="feature-content"><h3>किराना सामान</h3></div></article><article class="feature"><div class="category-icon">💊</div><div class="feature-content"><h3>दवाइयाँ और मेडिकल</h3></div></article><article class="feature"><div class="category-icon">🥦</div><div class="feature-content"><h3>फल एवं सब्जियाँ</h3></div></article><article class="feature"><div class="category-icon">📚</div><div class="feature-content"><h3>स्टेशनरी और अन्य</h3></div></article></div></section>
 <section id="plans">
@@ -163,14 +167,23 @@ function renderPlans(plans) {
 renderPlans(fallbackPlans);
 try {
   const {db,auth} = await import('./firebase-config.js');
-   const {onAuthStateChanged} = await import('https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js');
+   const {onAuthStateChanged,signOut} = await import('https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js');
    const {doc,getDoc} = await import('https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js');
    let homeAuthGeneration=0;
+   const logoutButton=document.getElementById('homeLogout'),logoutStatus=document.getElementById('homeLogoutStatus');
+   logoutButton.onclick=async()=>{
+     if(logoutButton.disabled||!auth.currentUser)return;
+     if(!confirm('क्या आप Logout करना चाहते हैं?'))return;
+     logoutButton.disabled=true;logoutStatus.hidden=true;
+     try{await signOut(auth);}
+     catch(error){logoutStatus.textContent='Logout नहीं हुआ। फिर से कोशिश करें।';logoutStatus.hidden=false;console.warn('Logout failed',error);}
+     finally{logoutButton.disabled=false;}
+   };
    onAuthStateChanged(auth,async user=>{
      const generation=++homeAuthGeneration;
      const bar=document.getElementById('homeGreeting'),nameEl=document.getElementById('homeGreetingName'),avatar=document.getElementById('homeGreetingAvatar');
-     const setProfile=active=>{for(const id of ['navAccount','heroAccount','accountAction'])document.getElementById(id).textContent=active?'👤 My Profile':'Customer Login';document.getElementById('homeSignedIn').hidden=!active;};
-     bar.hidden=true;nameEl.textContent='';avatar.textContent='M';setProfile(false);
+     const setProfile=active=>{for(const id of ['navAccount','heroAccount','accountAction'])document.getElementById(id).textContent=active?'👤 My Profile':'Customer Login';document.getElementById('homeSignedIn').hidden=!active;for(const id of ['navRegister','heroRegister','account'])document.getElementById(id).hidden=active;};
+     bar.hidden=true;nameEl.textContent='';avatar.textContent='M';logoutStatus.hidden=true;setProfile(false);
      if(!user)return;
      try{
        const profile=await getDoc(doc(db,'customers',user.uid));
