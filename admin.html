@@ -16,7 +16,7 @@
 .metric strong{display:block;font-size:24px;color:#59209d;margin-bottom:5px}
 @media(max-width:600px){main{padding:0 9px;margin:12px auto}.card{padding:15px;margin-bottom:12px;border-radius:13px}header{padding:15px 10px}header h1{font-size:21px}h2{font-size:19px}.admin-tabs{margin:0 -9px;padding:10px 9px}th,td{padding:9px 7px;font-size:12px}button{padding:10px 12px;font-size:13px}.metric strong{font-size:21px}}
 </style>
-<style>header{padding:14px 12px}header h1{font-size:21px}.card{padding:12px;border-radius:12px}main{padding:10px}.manage-link{display:inline-block;color:#5a278e;background:#f0e7fa;padding:6px 9px;border-radius:7px;font-size:12px;font-weight:700;text-decoration:none}[data-section='customers'] table{min-width:0;table-layout:auto}[data-section='customers'] th{font-size:11px;padding:6px 4px}[data-section='customers'] .table-wrap{overflow-x:auto}#customerRows td{font-size:12px;padding:9px 5px;overflow-wrap:anywhere}#customerRows small{font-size:10px;color:#6a6075;overflow-wrap:anywhere}#customerRows strong{font-size:13px}.toolbar{gap:6px}</style></head>
+<style>header{padding:14px 12px}header h1{font-size:21px}.card{padding:12px;border-radius:12px}main{padding:10px}.manage-link{display:inline-block;color:#5a278e;background:#f0e7fa;padding:6px 9px;border-radius:7px;font-size:12px;font-weight:700;text-decoration:none}[data-section='customers'] table{min-width:0;table-layout:auto}[data-section='customers'] th{font-size:11px;padding:6px 4px}[data-section='customers'] .table-wrap{overflow-x:auto}#customerRows td{font-size:12px;padding:9px 5px;overflow-wrap:anywhere}#customerRows small{font-size:10px;color:#6a6075;overflow-wrap:anywhere}#customerRows strong{font-size:13px}.toolbar{gap:6px}.customer-actions{display:flex;gap:4px;flex-wrap:wrap;min-width:60px}.customer-action,.customer-key b{display:inline-flex;justify-content:center;align-items:center;border:0;border-radius:6px;font-weight:750;text-decoration:none;line-height:1}.customer-action{width:28px;height:28px;padding:0;margin:0;font-size:12px;cursor:pointer}.customer-action:disabled{opacity:.38;cursor:default}.customer-key{font-size:11px;color:#62576c;line-height:2.2}.customer-key b{width:19px;height:19px;margin:0 3px 0 5px;font-size:11px}.key-a{background:#dff3e5!important;color:#216c39!important}.key-b{background:#fde7e7!important;color:#a52424!important}.key-x{background:#fdf0d6!important;color:#855800!important}.key-m{background:#eee5fa!important;color:#59209d!important}</style></head>
 <body>
 <header><h1>🏠 Mirzapur Home Service</h1><div>Secure Admin Dashboard</div></header>
 <main>
@@ -34,7 +34,7 @@
 </nav>
 <div class="card admin-section" data-section="overview"><h2>📊 Quick Overview</h2><div class="admin-overview"><div class="metric"><strong id="metricCustomers">—</strong>Customers</div><div class="metric"><strong id="metricPending">—</strong>Pending</div><div class="metric"><strong id="metricActive">—</strong>Active Plans</div></div><p class="muted">किसी भी Tab पर क्लिक करके संबंधित जानकारी देखें।</p></div>
 <div class="card admin-section" data-section="overview"><h2>Admin Dashboard</h2><p class="success">✓ Admin पहचान सत्यापित है।</p><p id="adminEmail" class="muted"></p><p><a href="staff-admin.html" style="font-weight:700;color:#54208f">Staff &amp; Account Management →</a></p><button id="refreshBtn" type="button">Refresh Customers</button><button id="logoutBtn" type="button">Logout</button></div>
-<div class="card admin-section" data-section="customers"><h2>Registered Customers <span id="customerCount" class="pill">0</span></h2><p class="muted">ग्राहक का छोटा ID, Plan और Account Status देखें। Manage से Block, Restore और Archive करें।</p><div class="toolbar"><input id="search" placeholder="नाम, मोबाइल या ईमेल खोजें" aria-label="Search customers"><select id="accountFilter" aria-label="Account status filter"><option value="current">Current accounts</option><option value="all">All accounts</option><option value="archived">Archived</option><option value="blocked">Blocked</option><option value="seen30">No login 30+ days</option><option value="seen60">No login 60+ days</option><option value="seen90">No login 90+ days</option><option value="seen180">No login 180+ days</option><option value="unknown">Login history unknown</option></select></div><div><button type="button" id="customerPrev">Previous</button><span id="customerPage"></span><button type="button" id="customerNext">Next</button></div><p id="customerMessage" role="status"></p><div class="table-wrap"><table><thead><tr><th>Customer</th><th>Subscription</th><th>Account</th><th>Action</th></tr></thead><tbody id="customerRows"></tbody></table></div></div>
+<div class="card admin-section" data-section="customers"><h2>Registered Customers <span id="customerCount" class="pill">0</span></h2><p class="muted">ग्राहक की ID, Plan और Account Status देखें।</p><div class="toolbar"><input id="search" placeholder="नाम, मोबाइल या ईमेल खोजें" aria-label="Search customers"><select id="accountFilter" aria-label="Account status filter"><option value="current">Current accounts</option><option value="all">All accounts</option><option value="archived">Archived</option><option value="blocked">Blocked</option><option value="seen30">No login 30+ days</option><option value="seen60">No login 60+ days</option><option value="seen90">No login 90+ days</option><option value="seen180">No login 180+ days</option><option value="unknown">Login history unknown</option></select></div><div><button type="button" id="customerPrev">Previous</button><span id="customerPage"></span><button type="button" id="customerNext">Next</button></div><p class="customer-key"><b class="key-a">A</b> Active / Restore <b class="key-b">B</b> Block <b class="key-x">X</b> Archive <b class="key-m">M</b> Manage</p><p id="customerMessage" role="status" aria-live="polite"></p><div class="table-wrap"><table><thead><tr><th>Customer</th><th>Subscription</th><th>Account</th><th>Action</th></tr></thead><tbody id="customerRows"></tbody></table></div></div>
 <div class="card admin-section" data-section="referrals"><h2>🎁 Referral Management</h2><p class="muted">ग्राहकों के Referral Code और किसने किसका कोड इस्तेमाल किया है, इसकी जानकारी। पात्र कमीशन Admin द्वारा भुगतान सत्यापित करने पर लागू दर के अनुसार जुड़ता है।</p><div class="toolbar"><input id="refSearch" placeholder="Referral Code, नाम या ईमेल खोजें" aria-label="Search referrals"></div><button type="button" id="syncReferrals">Sync Referral List</button><p id="refSyncStatus" role="status"></p><p id="refMessage" role="status"></p><div class="table-wrap"><table><thead><tr><th>ग्राहक</th><th>अपना Referral Code</th><th>इस्तेमाल किया गया Code</th><th>इस Code से रजिस्ट्रेशन</th><th>स्थिति</th></tr></thead><tbody id="refRows"></tbody></table></div><p class="notice">Commission केवल सत्यापित Subscription Payment के बाद सुरक्षित Backend द्वारा दिया जाएगा। यहाँ दिखाई गई Referral संख्या से Payment या Commission की पुष्टि नहीं होती।</p></div>
 <div class="card admin-section" data-section="payments"><h2>💳 Payment Requests <span id="paymentCount" class="pill">0</span></h2><p class="muted">Cash/UPI Requests की समीक्षा करें। Pending का मतलब भुगतान प्राप्त होना नहीं है। बैंक/कैश रिकॉर्ड से पुष्टि जरूरी है। Reject केवल गलत या रद्द अनुरोध पर करें।</p><button id="refreshPayments" type="button">Refresh Payment Requests</button><p id="paymentMessage" role="status"></p><div class="table-wrap"><table><thead><tr><th>ग्राहक</th><th>Plan</th><th>रकम</th><th>तरीका</th><th>UTR</th><th>Note</th><th>Status</th><th>Request Date</th><th>Review</th></tr></thead><tbody id="paymentRows"></tbody></table></div><p class="notice">Approve/Reject केवल सत्यापित भुगतान पर करें। Upgrade में पुरानी बची रकम का समायोजन नए Payment Request सिस्टम से होगा।</p></div>
 <div class="card admin-section" data-section="subscriptions"><h2>📋 Subscription & Payment History</h2><p class="muted">ग्राहकों की वर्तमान स्थिति और Payment Requests ऊपर की सूची में दिखती हैं। सक्रिय प्लान की समाप्ति तिथि के बाद सेवा अपने आप अमान्य मानी जाएगी।</p><div class="table-wrap"><table><thead><tr><th>ग्राहक</th><th>प्लान</th><th>समाप्ति</th><th>कुल सर्विस</th><th>इस्तेमाल हुई</th><th>बची सर्विस</th><th>स्थिति</th></tr></thead><tbody id="subscriptionRows"></tbody></table></div></div><div class="card admin-section" data-section="services"><h2>🛠️ Service Requests</h2><p class="muted">केवल सक्रिय और वैध प्लान की सर्विस पूरी होने पर ही 1 सर्विस घटाएँ। प्रति सर्विस कुल 10 किलो, अधिकतम 2 दुकानें और 3 किलोमीटर की सीमा जाँचें। भारी या बड़े सामान के लिए पहले अतिरिक्त शुल्क की सहमति लें।</p><button id="refreshServices" type="button">Refresh Services</button><p id="serviceMessage" role="status"></p><div class="table-wrap"><table><thead><tr><th>Customer / ID</th><th>Delivery Address</th><th>Service / Shops</th><th>बची सर्विस</th><th>Date</th><th>Status</th><th>Action</th></tr></thead><tbody id="serviceRows"></tbody></table></div></div>
@@ -68,6 +68,42 @@ function switchTab(tab){
 document.querySelectorAll('.admin-tab').forEach(b=>b.addEventListener('click',()=>{switchTab(b.dataset.tab);if(b.dataset.tab==='services'&&adminVerified)void loadServices()}));
 switchTab('overview');
 let customerPage=0;
+let customerActionBusy=false;
+async function changeCustomerAccount(c,state){
+ if(!adminVerified||customerActionBusy)return;
+ const uid=c.uid,previous=c.accountStatus||'active',name=c.name||'Customer',id=identityLabels.get(uid)?.displayId||'ID pending';
+ const labels={active:'Activate / Restore',blocked:'Block',archived:'Archive'};
+ const warning=state==='active'?'पुराना Plan / Wallet नहीं बदलेगा।':state==='blocked'?'नई गतिविधि बंद होगी। पुरानी Pending Requests अपने आप रद्द नहीं होंगी।':'ग्राहक Current List से हटेगा, लेकिन उसका भुगतान और पुराना रिकॉर्ड सुरक्षित रहेगा। Active Plan या Pending बकाया होने पर Archive नहीं होगा।';
+ if(!confirm(labels[state]+' — '+name+' ('+id+')?\n\n'+warning))return;
+ customerActionBusy=true;renderCustomers();$('customerMessage').textContent='Account Status अपडेट हो रहा है…';
+ try{
+  const ref=doc(db,'customers',uid),fresh=await getDoc(ref);
+  if(!fresh.exists())throw Error('Customer not found');
+  if((fresh.data().accountStatus||'active')!==previous)throw Error('Account status बदल चुका है। Refresh करके फिर प्रयास करें।');
+  if(state==='archived'){
+   if((fresh.data().subscriptionEndAt?.toMillis?.()||0)>Date.now())throw Error('Active Plan: अभी Archive नहीं कर सकते।');
+   const {query,where}=await import('https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js');
+   const records=async col=>getDocs(query(collection(db,col),where('customerUid','==',uid)));
+   for(const col of ['paymentRequests','serviceRequests','singleDeliveryRequests','withdrawalRequests']){
+    const s=await records(col);if(s.docs.some(d=>['pending','accepted'].includes(d.data().status)))throw Error('Pending Requests / बकाया हैं। पहले उन्हें पूरा करें।');
+   }
+   const [l,w]=await Promise.all([records('walletLedger'),records('withdrawalRequests')]);
+   const cents=d=>{const n=d.data().amount;if(typeof n!=='number'||!Number.isFinite(n))throw Error('Wallet record जाँचें।');return Math.round(n*100)};
+   const balance=l.docs.reduce((n,d)=>n+cents(d),0)-w.docs.filter(d=>d.data().status==='paid').reduce((n,d)=>n+cents(d),0);
+   if(balance>0)throw Error('Wallet Balance बाकी है। पहले भुगतान करें।');
+  }
+  await runTransaction(db,async tx=>{
+   const snap=await tx.get(ref);
+   if(!snap.exists()||(snap.data().accountStatus||'active')!==previous)throw Error('Account status बदल चुका है। Refresh करें।');
+   if(state==='archived'&&(snap.data().subscriptionEndAt?.toMillis?.()||0)>Date.now())throw Error('Active Plan: cannot archive');
+   tx.update(ref,{accountStatus:state});
+  });
+  const local=customers.find(x=>x.uid===uid);if(local)local.accountStatus=state;
+  customerActionBusy=false;renderCustomers();$('customerMessage').textContent=name+' — '+labels[state]+' सफल।';
+ }catch(e){customerActionBusy=false;renderCustomers();$('customerMessage').textContent='बदलाव नहीं हुआ: '+(e.message||e.code);}
+ finally{customerActionBusy=false;}
+}
+
 function renderCustomers(){
  const term=$('search').value.trim().toLowerCase();
  const mode=$('accountFilter').value;const filtered=customers.filter(c=>{const state=c.accountStatus||'active';const last=c.lastSeenAt?.toMillis?.()||0;const matches=mode.startsWith('seen')?last>0&&Date.now()-last>=Number(mode.slice(4))*86400000:mode==='unknown'?!last:mode==='all'||(mode==='current'?state!=='archived':state===mode);return matches&&[identityLabels.get(c.uid)?.displayId,identityLabels.get(c.uid)?.code,c.name,c.mobile,c.phone,c.email,c.referralCodeUsed,c.referredBy].some(v=>String(v||'').toLowerCase().includes(term))});
@@ -79,7 +115,11 @@ function renderCustomers(){
   const label=identityLabels.get(c.uid);const first=document.createElement('td'),name=document.createElement('strong'),sub=document.createElement('small');name.textContent=c.name||'Customer';sub.textContent=(label?.displayId||'ID pending')+' · '+(c.mobile||c.phone||'—');sub.style.display='block';first.append(name,sub);tr.append(first);
   const active=c.subscriptionStatus==='active'&&(c.subscriptionEndAt?.toMillis?.()||0)>Date.now();
   for(const v of [active?'Active':c.subscriptionEndAt?'Expired':'Inactive',c.accountStatus||'active']){const td=document.createElement('td');td.textContent=v;tr.append(td)}
-  const action=document.createElement('td'),a=document.createElement('a');a.textContent='Manage';a.className='manage-link';a.href='staff-admin.html?customer='+encodeURIComponent(label?.displayId||c.uid)+'#customerManagement';action.append(a);tr.append(action);
+  const action=document.createElement('td'),actions=document.createElement('div');actions.className='customer-actions';
+  for(const [letter,state,description] of [['A','active','Activate / Restore'],['B','blocked','Block new activity'],['X','archived','Archive (not permanent delete)']]){
+   const b=document.createElement('button');b.type='button';b.textContent=letter;b.className='customer-action key-'+letter.toLowerCase();b.title=description;b.setAttribute('aria-label',description+' — '+(c.name||'Customer'));b.disabled=customerActionBusy||(c.accountStatus||'active')===state;b.onclick=()=>void changeCustomerAccount(c,state);actions.append(b);
+  }
+  const a=document.createElement('a');a.textContent='M';a.className='customer-action key-m';a.title='Manage details';a.setAttribute('aria-label','Manage '+(c.name||'Customer'));a.href='staff-admin.html?customer='+encodeURIComponent(label?.displayId||c.uid)+'#customerManagement';actions.append(a);action.append(actions);tr.append(action);
   $('customerRows').append(tr);
  }
  renderSubscriptions();updateMetrics();$('customerCount').textContent=String(customers.length);
