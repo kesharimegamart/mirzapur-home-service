@@ -166,9 +166,11 @@ async function reviewPayment(requestId,action){
     const used=String(c.referredBy||c.referralCodeUsed||'').trim().toUpperCase();
     const staffCode=/^S-[A-Z0-9_-]{8,30}$/.test(used);
     const firstSale=!c.lastApprovedRequestId&&!c.subscriptionStartAt&&!c.subscriptionEndAt;
-    let staffCredit=null;
-    if(staffCode&&firstSale){
+    let staffCredit=null,staffLead=null;
+    if(staffCode){
       const codeSnap=await tx.get(doc(db,'staffCodes',used));
+      if(codeSnap.exists()&&c.createdAt?.toMillis){staffLead={ref:doc(db,'staffLeads',pay.customerUid),data:{staffUid:codeSnap.data().staffUid,customerName:String(c.name||'Customer'),createdAt:c.createdAt,endAt:expiry,firstPaid:true}};}
+      if(firstSale){
       if(codeSnap.exists()&&codeSnap.data().active===true){
         const staffUid=codeSnap.data().staffUid;
         const saleRef=doc(db,'staffSales',pay.customerUid);
@@ -178,6 +180,7 @@ async function reviewPayment(requestId,action){
           staffCredit={ref:saleRef,data:{staffUid,customerUid:pay.customerUid,customerName:String(c.name||'Customer'),paymentRequestId:requestId,month,amount:pay.amount,approvedAt:serverTimestamp()}};
         }
       }
+    }
     }
     const referrer=staffCode?null:customers.find(x=>x.uid!==pay.customerUid&&String(x.referralCode||'').trim().toUpperCase()===used);
     const rate=Number(ss.data().referralCommissionPercent||0);
@@ -192,6 +195,7 @@ async function reviewPayment(requestId,action){
     }
     if(referrer&&used){tx.set(doc(db,'referralProfiles',pay.customerUid),{referrerUid:referrer.uid,name:String(c.name||'Customer'),planName:result.p.name,endAt:expiry,mobile:c.shareMobile===true?String(c.mobile||c.phone||''):''});}
     if(staffCredit)tx.set(staffCredit.ref,staffCredit.data);
+    if(staffLead)tx.set(staffLead.ref,staffLead.data);
     tx.update(cref,subscriptionUpdate);
    }
    tx.update(pref,updates);
