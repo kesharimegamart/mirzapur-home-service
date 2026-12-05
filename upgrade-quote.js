@@ -7,6 +7,7 @@ export function upgradeQuote(customer,plan,plans,at){
  const price=customer.subscriptionPurchasePrice,days=customer.subscriptionPurchasedDays;
  if(!Number.isSafeInteger(price)||price<=0||!Number.isSafeInteger(days)||days<=0||!customer.lastApprovedRequestId)throw Error('पुराने भुगतान की पूरी जानकारी नहीं है। Admin से संपर्क करें।');
  const left=Math.ceil((end-at)/86400000);
- const credit=Math.min(plan.price-1,Math.floor(price*Math.min(left,days)/days));
+ if(left>days)throw Error('पुराने Plan में कई paid periods की validity जुड़ी है। सही credit के लिए Admin review जरूरी है; अभी Renewal ही उपलब्ध है।');
+ const credit=Math.min(plan.price-1,Math.floor(price*left/days));
  return {amount:plan.price-credit,credit,left,baseRequestId:customer.lastApprovedRequestId};
 }
