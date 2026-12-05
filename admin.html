@@ -135,7 +135,22 @@ function renderReferrals(){
  for(const c of filtered){const code=String(c.referralCode||'').trim().toUpperCase();const used=String(c.referredBy||c.referralCodeUsed||'').trim().toUpperCase();const tr=document.createElement('tr');const refOwner=customers.find(x=>String(x.referralCode||'').trim().toUpperCase()===used);const values=[c.name||c.email||'—',identityLabels.get(c.uid)?.code||'ID pending',refOwner?identityLabels.get(refOwner.uid)?.code||'Legacy referral':used?'Staff / legacy code':'—',code?counts.get(code)||0:'—',c.subscriptionStatus||'inactive'];for(const value of values){const td=document.createElement('td');td.textContent=String(value);tr.append(td)}$('refRows').append(tr)}
  $('refMessage').textContent=`${filtered.length} ग्राहक • ${Array.from(counts.values()).reduce((a,b)=>a+b,0)} रिकॉर्ड में Referral Code इस्तेमाल हुआ है (असत्यापित)।`;
 }
-async function syncReferralProfiles(){if(!adminVerified)return;const btn=$('syncReferrals');btn.disabled=true;let count=0;try{for(const c of customers){const used=String(c.referredBy||c.referralCodeUsed||'').trim().toUpperCase();if(!used)continue;const referrer=customers.find(x=>x.uid!==c.uid&&String(x.referralCode||'').trim().toUpperCase()===used);if(!referrer)continue;const end=c.subscriptionEndAt;const hasPlan=!!end?.toMillis;const plan=({monthly:'Basic Plan',quarterly:'Silver Plan',halfyearly:'Gold Plan',yearly:'Platinum Plan'})[c.subscriptionPlanId]||'Plan';await setDoc(doc(db,'referralProfiles',c.uid),{referrerUid:referrer.uid,name:String(c.name||'Customer'),planName:hasPlan?plan:'Payment Pending',endAt:hasPlan?end:Timestamp.fromMillis(0),mobile:c.shareMobile===true?String(c.mobile||''):''});count++;}$('refSyncStatus').textContent=count+' Referral profiles synced. Wallet unchanged.';}catch(e){$('refSyncStatus').textContent='Sync failed: '+(e.code||e.message);}finally{btn.disabled=false;}}
+async function syncReferralProfiles(){
+ if(!adminVerified)return;const btn=$('syncReferrals');btn.disabled=true;let mapped=0,count=0,failed=0;
+ try{
+  const routes=new Map(),duplicates=new Set();
+  for(const c of customers){const code=String(c.referralCode||'').trim().toUpperCase();if(!/^MHS[A-Z0-9_-]+$/.test(code))continue;if(routes.has(code)&&routes.get(code)!==c.uid)duplicates.add(code);else routes.set(code,c.uid)}
+  for(const [code,uid] of routes){if(duplicates.has(code)){failed++;continue}try{await runTransaction(db,async tx=>{const ref=doc(db,'customerReferralCodes',code),existing=await tx.get(ref);if(existing.exists()){if(existing.data().customerUid!==uid)throw Error('Referral code collision');return}tx.set(ref,{customerUid:uid})});mapped++}catch(e){failed++;console.warn('Referral route not synced',e)}}
+  for(const c of customers){const used=String(c.referredBy||c.referralCodeUsed||'').trim().toUpperCase(),referrerUid=routes.get(used);if(!referrerUid||referrerUid===c.uid||duplicates.has(used))continue;
+   try{await runTransaction(db,async tx=>{const cs=await tx.get(doc(db,'customers',c.uid));if(!cs.exists())return;const fresh=cs.data();if(String(fresh.referredBy||fresh.referralCodeUsed||'').trim().toUpperCase()!==used)throw Error('Referral changed');
+    const end=fresh.subscriptionEndAt,hasPlan=!!end?.toMillis;const plan=({monthly:'Basic Plan',quarterly:'Silver Plan',halfyearly:'Gold Plan',yearly:'Platinum Plan'})[fresh.subscriptionPlanId]||'Plan';
+    const data={referrerUid,name:String(fresh.name||'Customer'),planName:hasPlan?plan:'Payment Pending',endAt:hasPlan?end:Timestamp.fromMillis(0),mobile:fresh.shareMobile===true?String(fresh.mobile||''):''};
+    tx.set(doc(db,'referralProfiles',c.uid),data);
+   });count++}catch(e){failed++;console.warn('Referral profile not synced',e)}
+  }
+  $('refSyncStatus').textContent=mapped+' Referral codes ready • '+count+' customer profiles synced • '+failed+' needs review. Wallet unchanged.';
+ }catch(e){$('refSyncStatus').textContent='Sync failed: '+(e.code||e.message)}finally{btn.disabled=false}
+}
 async function loadCustomers(){
  if(!adminVerified)return;
  $('refreshBtn').disabled=true;$('customerMessage').textContent='ग्राहक सूची लोड हो रही है...';
