@@ -59,7 +59,39 @@ service cloud.firestore {
  allow create: if isAdmin() && request.resource.data.customerUid is string && exists(/databases/$(database)/documents/customers/$(request.resource.data.customerUid)) && request.resource.data.amount is number && request.resource.data.amount>=500 && request.resource.data.status=='pending' && request.resource.data.createdAt==request.time;
  allow update: if validReview() && request.resource.data.status in ['paid','rejected'];allow delete: if false;
  }
+ // Public referral routing index. Only the code-to-UID mapping is exposed, not customer profiles.
+ match /customerReferralCodes/{code}{
+   allow get: if true;
+   allow list: if isAdmin();
+   allow create: if request.resource.data.keys().hasOnly(['customerUid'])
+     && request.resource.data.keys().hasAll(['customerUid'])
+     && request.resource.data.customerUid is string
+     && ((isAdmin() && exists(/databases/$(database)/documents/customers/$(request.resource.data.customerUid))
+          && customerData(request.resource.data.customerUid).referralCode.upper()==code)
+         || (isOwner(request.resource.data.customerUid) && code=='MHS'+request.auth.uid.upper()
+          && !exists(/databases/$(database)/documents/customers/$(request.auth.uid))
+          && getAfter(/databases/$(database)/documents/customers/$(request.auth.uid)).data.referralCode==code));
+   allow update,delete: if false;
+ }
  match /referralProfiles/{uid}{
+ allow create: if isOwner(uid)
+   && !exists(/databases/$(database)/documents/customers/$(uid))
+   && validPendingReferral(request.resource.data, getAfter(/databases/$(database)/documents/customers/$(uid)).data);
+ function validPendingReferral(d,c){
+   return d.keys().hasOnly(['referrerUid','name','planName','endAt','mobile'])
+     && d.keys().hasAll(['referrerUid','name','planName','endAt','mobile'])
+     && d.referrerUid is string && d.referrerUid!=uid
+     && c.referredBy is string && c.referredBy.matches('^MHS[A-Z0-9_-]+$')
+     && exists(/databases/$(database)/documents/customerReferralCodes/$(c.referredBy))
+     && get(/databases/$(database)/documents/customerReferralCodes/$(c.referredBy)).data.customerUid==d.referrerUid
+     && exists(/databases/$(database)/documents/customers/$(d.referrerUid))
+     && customerData(d.referrerUid).referralCode.upper()==c.referredBy
+     && d.name==c.name && d.planName=='Payment Pending'
+     && d.endAt==timestamp.date(1970,1,1)
+     && d.mobile is string && (d.mobile=='' || (c.shareMobile==true && d.mobile==c.mobile))
+     && c.subscriptionStatus=='inactive' && c.createdAt==request.time;
+ }
+
  allow get,list: if signedIn() && (isAdmin()||resource.data.referrerUid==request.auth.uid);
  allow create,update: if isAdmin() && request.resource.data.keys().hasOnly(['referrerUid','name','planName','endAt','mobile']) && request.resource.data.keys().hasAll(['referrerUid','name','planName','endAt','mobile']) && request.resource.data.referrerUid!=uid && request.resource.data.name is string && request.resource.data.planName is string && request.resource.data.endAt is timestamp && request.resource.data.mobile is string && (request.resource.data.mobile=='' || (customerData(uid).shareMobile==true && request.resource.data.mobile==customerData(uid).mobile));
  allow delete: if isAdmin();
