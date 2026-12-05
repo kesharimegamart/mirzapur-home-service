@@ -142,16 +142,8 @@ service cloud.firestore {
    && request.resource.data.kind in ['customer','staff']
    && request.resource.data.number is int && request.resource.data.number>0
    && request.resource.data.createdAt==request.time
-   && ((request.resource.data.kind=='customer' && exists(/databases/$(database)/documents/customers/$(uid)) && request.resource.data.displayId.matches('^MHS-C[0-9]{4,8}
- }
-}) && request.resource.data.code.matches('^MHS[0-9]{4,9}
- }
-}))
-   || (request.resource.data.kind=='staff' && exists(/databases/$(database)/documents/staff/$(uid)) && request.resource.data.displayId.matches('^MHS-S[0-9]{3,8}
- }
-}) && request.resource.data.code.matches('^S[0-9]{3,8}
- }
-})));
+   && ((request.resource.data.kind=='customer' && exists(/databases/$(database)/documents/customers/$(uid)) && request.resource.data.displayId.matches('^MHS-C[0-9]{4,8}$') && request.resource.data.code.matches('^MHS[0-9]{4,9}$'))
+   || (request.resource.data.kind=='staff' && exists(/databases/$(database)/documents/staff/$(uid)) && request.resource.data.displayId.matches('^MHS-S[0-9]{3,8}$') && request.resource.data.code.matches('^S[0-9]{3,8}$')));
    allow update,delete: if false;
  }
  match /shortCodes/{code}{
@@ -161,30 +153,20 @@ service cloud.firestore {
    && request.resource.data.keys().hasOnly(['legacyCode','kind'])
    && request.resource.data.keys().hasAll(['legacyCode','kind'])
    && request.resource.data.legacyCode is string
-   && ((request.resource.data.kind=='customer' && code.matches('^MHS[0-9]{4,9}
- }
-}) && request.resource.data.legacyCode.matches('^MHS[A-Z0-9_-]{8,29}
- }
-}))
-   || (request.resource.data.kind=='staff' && code.matches('^S[0-9]{3,8}
- }
-}) && request.resource.data.legacyCode.matches('^S-[A-Z0-9_-]{8,30}
- }
-})));
+   && ((request.resource.data.kind=='customer' && code.matches('^MHS[0-9]{4,9}$') && request.resource.data.legacyCode.matches('^MHS[A-Z0-9_-]{8,29}$'))
+   || (request.resource.data.kind=='staff' && code.matches('^S[0-9]{3,8}$') && request.resource.data.legacyCode.matches('^S-[A-Z0-9_-]{8,30}$')));
    allow update,delete: if false;
  }
  match /staffAppearance/{uid}{
- allow get: if isAdmin()||(isOwner(uid)&&staffOpen(uid));
- allow list: if false;
- allow create,update: if isAdmin() && exists(/databases/$(database)/documents/staff/$(uid))
- && request.resource.data.keys().hasOnly(['photo','updatedAt'])
- && request.resource.data.keys().hasAll(['photo','updatedAt'])
- && request.resource.data.photo is string && request.resource.data.photo.size()<=80000
- && request.resource.data.photo.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+
- }
-})
- && request.resource.data.updatedAt==request.time;
- allow delete: if isAdmin();
+   allow get: if isAdmin()||(isOwner(uid)&&staffOpen(uid));
+   allow list: if false;
+   allow create,update: if isAdmin() && exists(/databases/$(database)/documents/staff/$(uid))
+   && request.resource.data.keys().hasOnly(['photo','updatedAt'])
+   && request.resource.data.keys().hasAll(['photo','updatedAt'])
+   && request.resource.data.photo is string && request.resource.data.photo.size()<=80000
+   && request.resource.data.photo.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')
+   && request.resource.data.updatedAt==request.time;
+   allow delete: if isAdmin();
  }
  match /{document=**}{allow read,write: if false;}
  }
