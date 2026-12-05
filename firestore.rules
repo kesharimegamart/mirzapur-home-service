@@ -107,6 +107,26 @@ service cloud.firestore {
  allow create: if isAdmin() && validSale(request.resource.data);
  allow update,delete: if false;
  }
+ // Minimal staff-facing customer projection; never expose customer addresses, phones or emails.
+ match /staffLeads/{uid}{
+ function matchesCustomer(d,c){
+   return d.keys().hasOnly(['staffUid','customerName','createdAt','endAt','firstPaid'])
+   && d.keys().hasAll(['staffUid','customerName','createdAt','endAt','firstPaid'])
+   && d.staffUid is string && d.customerName is string
+   && d.customerName==c.name && d.createdAt is timestamp && d.createdAt==c.createdAt
+   && c.get('referredBy',c.get('referralCodeUsed',''))=='S-'+d.staffUid.upper()
+   && d.endAt==c.get('subscriptionEndAt',null)
+   && d.firstPaid== (c.get('lastApprovedRequestId',null)!=null || c.get('subscriptionStartAt',null)!=null || c.get('subscriptionEndAt',null)!=null);
+ }
+ allow get,list: if isAdmin() || (signedIn() && resource.data.staffUid==request.auth.uid && staffOpen(request.auth.uid));
+ allow create: if (isOwner(uid) && !exists(/databases/$(database)/documents/customers/$(uid)) && staffOpen(request.resource.data.staffUid)
+ && request.resource.data.createdAt==request.time && request.resource.data.endAt==null && request.resource.data.firstPaid==false
+ && matchesCustomer(request.resource.data,getAfter(/databases/$(database)/documents/customers/$(uid)).data))
+ || (isAdmin() && matchesCustomer(request.resource.data,getAfter(/databases/$(database)/documents/customers/$(uid)).data));
+ allow update: if isAdmin() && request.resource.data.staffUid==resource.data.staffUid
+ && matchesCustomer(request.resource.data,getAfter(/databases/$(database)/documents/customers/$(uid)).data);
+ allow delete: if false;
+ }
  match /{document=**}{allow read,write: if false;}
  }
 }
