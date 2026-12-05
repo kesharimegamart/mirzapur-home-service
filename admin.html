@@ -46,6 +46,7 @@
 </main>
 <script type="module">
 import {assignLabel} from "./identity.js";
+import {formatDeliveryAddress} from "./service-message.js";
 import {upgradeQuote} from "./upgrade-quote.js";
 let identityLabels=new Map();
 const $=id=>document.getElementById(id);
@@ -285,7 +286,7 @@ async function loadPayments(){
  finally{$('refreshPayments').disabled=false}
 }
 
-function formatAddress(a){return a&&typeof a==='object'?['house','area','address','landmark','pin'].map(k=>a[k]).filter(Boolean).join(', ')||'—':'—'}
+function formatAddress(a){return formatDeliveryAddress(a)}
 async function loadServices(){
  if(!adminVerified)return;
  $('serviceMessage').textContent='लोड हो रहा है...';$('serviceRows').replaceChildren();
@@ -294,8 +295,8 @@ async function loadServices(){
  const records=snap.docs.sort((a,b)=>(b.data().createdAt?.seconds||0)-(a.data().createdAt?.seconds||0));
  for(const d of records){const r=d.data(),paid=d.ref.parent.id==='singleDeliveryRequests',c=customers.find(x=>x.uid===r.customerUid),tr=document.createElement('tr');
  const addr=r.deliveryAddress, g=r.deliveryLocation;
- const values=[(c?.name||'—')+' / '+(c?.mobile||c?.phone||'—')+' / '+r.customerUid+' / Request: '+d.id,formatAddress(addr),[r.serviceName,paid?'₹'+r.fee:'',r.description, ...(Array.isArray(r.shops)?r.shops.map(x=>typeof x==='string'?x:JSON.stringify(x)):[])].filter(Boolean).join(' | ')||'—',paid?'Paid Delivery':(c?.remainingServices??'—'),r.createdAt?.toDate?.()?.toLocaleString('hi-IN')||'—',r.status||'pending'];
- for(const [i,val] of values.entries()){const td=document.createElement('td');td.textContent=String(val);if(i===1&&g&&Number.isFinite(g.latitude)&&Number.isFinite(g.longitude)){const link=document.createElement('a');link.href='https://www.google.com/maps?q='+g.latitude+','+g.longitude;link.target='_blank';link.rel='noopener noreferrer';link.textContent=' GPS Map';td.append(link)}tr.append(td)}
+ const values=[[c?.name||'—',identityLabels.get(r.customerUid)?.displayId||'ID pending',c?.mobile||c?.phone||'—','Request: '+d.id].join('\n'),formatAddress(addr),[r.serviceName,paid?'₹'+r.fee:'',r.description, ...(Array.isArray(r.shops)?r.shops.map(x=>typeof x==='string'?x:JSON.stringify(x)):[])].filter(Boolean).join(' | ')||'—',paid?'Paid Delivery':(c?.remainingServices??'—'),r.createdAt?.toDate?.()?.toLocaleString('hi-IN')||'—',r.status||'pending'];
+ for(const [i,val] of values.entries()){const td=document.createElement('td');td.textContent=String(val);if(i===0)td.style.whiteSpace='pre-line';if(i===1&&g&&Number.isFinite(g.latitude)&&Number.isFinite(g.longitude)){const link=document.createElement('a');link.href='https://www.google.com/maps?q='+g.latitude+','+g.longitude;link.target='_blank';link.rel='noopener noreferrer';link.textContent=' GPS Map';td.append(link)}tr.append(td)}
  const td=document.createElement('td');const actions=r.status==='pending'?[['Accept','accepted'],['Reject','rejected']]:r.status==='accepted'?[['Delivery Completed','completed'],['Reject','rejected']]:[];
  for(const [label,action] of actions){const btn=document.createElement('button');btn.type='button';miniAction(btn,action==='accepted'?'A':action==='completed'?'C':'R',label,action==='rejected'?'mini-red':'mini-green');btn.onclick=async()=>{btn.disabled=true;try{await reviewService(d.id,action,paid)}finally{btn.disabled=false}};td.append(btn)}if(!actions.length)td.textContent='Reviewed';tr.append(td);$('serviceRows').append(tr);
  }

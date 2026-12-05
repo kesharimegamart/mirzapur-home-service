@@ -82,6 +82,7 @@ dialog.notice-modal::backdrop{background:rgba(26,16,42,.62)}
 </main>
 <dialog id="customerNotice" class="mhs-notice notice-modal" aria-labelledby="customerNoticeTitle" aria-describedby="customerNoticeBody"><div class="notice-top"><span><span aria-hidden="true">📢</span> IMPORTANT NOTICE · जरूरी सूचना</span><button type="button" class="notice-close" id="customerNoticeClose" aria-label="Close notice">×</button></div><div class="notice-content"><h2 class="notice-title" id="customerNoticeTitle"></h2><p class="notice-body" id="customerNoticeBody"></p><small class="notice-date" id="customerNoticeDate"></small></div><div class="notice-footer"><button type="button" class="notice-ok" id="customerNoticeOK" autofocus>ठीक है · View Account</button></div></dialog><script type="module">
 import {auth,db} from './firebase-config.js';
+import {formatDeliveryAddress,serviceWhatsAppMessage} from './service-message.js';
 import {readLabel,officialRegister,promoMessage,recordSeen} from './identity.js';
 import {signInWithEmailAndPassword,signOut,onAuthStateChanged,sendPasswordResetEmail,EmailAuthProvider,reauthenticateWithCredential,updatePassword} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
 import {doc,getDoc,collection,query,where,getDocs,updateDoc,addDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
@@ -208,7 +209,7 @@ let savedProfile=null, pendingGps=null, editToken=0;
 function validGps(g){return g&&Number.isFinite(g.latitude)&&Number.isFinite(g.longitude)&&Math.abs(g.latitude)<=90&&Math.abs(g.longitude)<=180}
 function renderAddress(d){
  savedProfile=d;renderRequestEligibility(d);const a=d.deliveryAddress||{},g=d.deliveryLocation;
- $('savedAddress').textContent=[a.house,a.area,a.address,a.landmark,a.pin].filter(Boolean).join(', ')||'अभी पता सेव नहीं है।';
+ $('savedAddress').textContent=d.deliveryAddress?formatDeliveryAddress(a):'अभी पता सेव नहीं है।';
  $('savedGps').textContent=validGps(g)?'GPS लोकेशन सेव है।':'GPS लोकेशन सेव नहीं है।';
  $('mapLink').classList.toggle('hide',!validGps(g));$('mapLink').removeAttribute('href');
  if(validGps(g))$('mapLink').href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(g.latitude+','+g.longitude);
@@ -232,8 +233,9 @@ $('serviceForm').onsubmit=async e=>{e.preventDefault();const user=auth.currentUs
  if(!shop1||(!shop2&&items2)||!Number.isFinite(weight)||weight<0||weight>10||!$('serviceConsent').checked)throw Error('दुकान, सामान, वजन और नियम जाँचें।');
  const cfg=(await getDoc(doc(db,'businessSettings','public'))).data()||{};if(cfg.whatsappEnabled!==true||! /^[1-9][0-9]{7,14}$/.test(cfg.serviceWhatsApp||''))throw Error('WhatsApp सेवा अभी उपलब्ध नहीं है। Admin से संपर्क करें।');const shops=[shop1,...(shop2?[shop2]:[])];const description='दुकान 1: '+(items1||'WhatsApp पर सूची')+(shop2?' | दुकान 2: '+(items2||'WhatsApp पर सूची'):'')+' | अनुमानित वजन: '+(weight?weight+' किलो':'WhatsApp पर बताएँगे');
  if(paid){const shown=singleFee;await loadSingleFee();if(shown!==singleFee){renderRequestEligibility(d);throw Error('शुल्क बदल गया है। फिर से Request भेजें।');}}
+ const label=await readLabel(db,user.uid).catch(()=>null);if(current!==generation)return;
  const ref=await addDoc(collection(db,paid?'singleDeliveryRequests':'serviceRequests'),{customerUid:user.uid,serviceName:paid?'Single Delivery':'Shopping Delivery',...(paid?{fee:singleFee}:{}),description,shops,deliveryAddress:d.deliveryAddress,...(validGps(d.deliveryLocation)?{deliveryLocation:d.deliveryLocation}:{}),status:'pending',createdAt:serverTimestamp()});
- if(current!==generation)return;$('serviceForm').reset();msg.textContent='Request भेज दी गई। ID: '+ref.id+' — Admin की स्वीकृति बाकी है।';const text=['Mirzapur Home Service','Request ID: '+ref.id,...(paid?['Single Delivery शुल्क: ₹'+singleFee+' (सामान अलग)']:[]),'Customer ID: '+user.uid,'नाम: '+(d.name||''),'दुकान: '+shops.join(' / '),description,'पता: '+Object.values(d.deliveryAddress).join(', '),'पर्चा या सामान की सूची इसी चैट में भेजें।'].join('\n');const url='https://wa.me/'+cfg.serviceWhatsApp+'?text='+encodeURIComponent(text);const link=document.createElement('a');link.href=url;link.textContent=' WhatsApp खोलें';msg.append(link);void showServiceHistory(user.uid,current);location.href=url;
+ if(current!==generation)return;$('serviceForm').reset();msg.textContent='Request भेज दी गई। ID: '+ref.id+' — Admin की स्वीकृति बाकी है।';const text=serviceWhatsAppMessage({requestId:ref.id,customerId:label?.kind==='customer'?label.displayId:'',customerName:d.name,paid,fee:singleFee,shop1,items1,shop2,items2,weight,address:d.deliveryAddress});const url='https://wa.me/'+cfg.serviceWhatsApp+'?text='+encodeURIComponent(text);const link=document.createElement('a');link.href=url;link.textContent=' WhatsApp खोलें';msg.append(link);void showServiceHistory(user.uid,current);location.href=url;
  }catch(err){if(current===generation)msg.textContent='Request नहीं भेजी गई: '+friendly(err);}finally{if(current===generation)btn.disabled=false;}};
 
 onAuthStateChanged(auth,async user=>{
