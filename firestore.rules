@@ -26,6 +26,7 @@ service cloud.firestore {
  allow update: if
  (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['subscriptionStatus','subscriptionPlanId','subscriptionStartAt','subscriptionEndAt','subscriptionDays','subscriptionTotalServices','remainingServices','subscriptionPurchasePrice','subscriptionPurchasedDays','lastApprovedRequestId']) && request.resource.data.remainingServices is int && request.resource.data.remainingServices>=0 && request.resource.data.subscriptionTotalServices is int && request.resource.data.remainingServices<=request.resource.data.subscriptionTotalServices)
  || ((isAdmin()||(isOwner(uid)&&customerOpen(uid))) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deliveryAddress','deliveryLocation']) && validAddress(request.resource.data.deliveryAddress) && (!('deliveryLocation' in request.resource.data)||validLocation(request.resource.data.deliveryLocation)))
+ || (isOwner(uid) && customerOpen(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastSeenAt']) && request.resource.data.lastSeenAt==request.time)
  || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accountStatus']) && request.resource.data.accountStatus in ['active','blocked','archived'] && (request.resource.data.accountStatus!='archived' || resource.data.get('subscriptionEndAt',timestamp.date(1970,1,1))<=request.time));
  allow delete: if false;
  }
@@ -126,6 +127,46 @@ service cloud.firestore {
  allow update: if isAdmin() && request.resource.data.staffUid==resource.data.staffUid
  && matchesCustomer(request.resource.data,getAfter(/databases/$(database)/documents/customers/$(uid)).data);
  allow delete: if false;
+ }
+ // V2.1 public display IDs: only verified Admins may allocate identities.
+ match /identityCounters/{kind}{
+   allow get,create,update: if isAdmin() && kind in ['customer','staff'];
+   allow list,delete: if false;
+ }
+ match /accountLabels/{uid}{
+   allow get: if isOwner(uid)||isAdmin();
+   allow list: if isAdmin();
+   allow create: if isAdmin()
+   && request.resource.data.keys().hasOnly(['kind','displayId','code','number','createdAt'])
+   && request.resource.data.keys().hasAll(['kind','displayId','code','number','createdAt'])
+   && request.resource.data.kind in ['customer','staff']
+   && request.resource.data.number is int && request.resource.data.number>0
+   && request.resource.data.createdAt==request.time
+   && ((request.resource.data.kind=='customer' && exists(/databases/$(database)/documents/customers/$(uid)) && request.resource.data.displayId.matches('^MHS-C[0-9]{4,8}$') && request.resource.data.code.matches('^MHS[0-9]{4,9}$'))
+   || (request.resource.data.kind=='staff' && exists(/databases/$(database)/documents/staff/$(uid)) && request.resource.data.displayId.matches('^MHS-S[0-9]{3,8}$') && request.resource.data.code.matches('^S[0-9]{3,8}$')));
+   allow update,delete: if false;
+ }
+ match /shortCodes/{code}{
+   allow get: if true;
+   allow list: if isAdmin();
+   allow create: if isAdmin()
+   && request.resource.data.keys().hasOnly(['legacyCode','kind'])
+   && request.resource.data.keys().hasAll(['legacyCode','kind'])
+   && request.resource.data.legacyCode is string
+   && ((request.resource.data.kind=='customer' && code.matches('^MHS[0-9]{4,9}$') && request.resource.data.legacyCode.matches('^MHS[A-Z0-9_-]{8,29}$'))
+   || (request.resource.data.kind=='staff' && code.matches('^S[0-9]{3,8}$') && request.resource.data.legacyCode.matches('^S-[A-Z0-9_-]{8,30}$')));
+   allow update,delete: if false;
+ }
+ match /staffAppearance/{uid}{
+   allow get: if isAdmin()||(isOwner(uid)&&staffOpen(uid));
+   allow list: if false;
+   allow create,update: if isAdmin() && exists(/databases/$(database)/documents/staff/$(uid))
+   && request.resource.data.keys().hasOnly(['photo','updatedAt'])
+   && request.resource.data.keys().hasAll(['photo','updatedAt'])
+   && request.resource.data.photo is string && request.resource.data.photo.size()<=80000
+   && request.resource.data.photo.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')
+   && request.resource.data.updatedAt==request.time;
+   allow delete: if isAdmin();
  }
  match /{document=**}{allow read,write: if false;}
  }

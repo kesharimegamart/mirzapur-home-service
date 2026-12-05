@@ -12,7 +12,7 @@ textarea{width:100%;min-height:90px;padding:12px;border:1px solid #bbb;border-ra
 
 .refstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:8px 0}.refstats div{background:white;border:1px solid #e5d7fa;border-radius:8px;padding:7px;text-align:center;font-size:11px}.refstats strong{display:block;font-size:17px}.refcontrols{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}.refcontrols input,.refcontrols select{min-width:0;width:100%;padding:8px;font:12px system-ui;border:1px solid #ccc;border-radius:7px;background:white}.refrow{display:grid;grid-template-columns:minmax(0,1fr) 75px 62px;gap:5px;align-items:center;padding:8px 3px;border-bottom:1px solid #e5d7fa;font-size:12px}.refrow strong{overflow-wrap:anywhere}.refrow small{display:block;font-size:11px}.refcontact{display:flex;gap:5px}.refcontact a{display:grid;place-items:center;width:28px;height:30px;background:white;border:1px solid #ded4ed;border-radius:7px;text-decoration:none}.refpager{display:flex;align-items:center;justify-content:space-between;font-size:12px;margin:8px 0}.refpager button,.refactions button{margin:0;padding:8px;font-size:12px}.refshare{margin-top:12px;font-size:13px}.refshare summary{cursor:pointer;font-weight:600}.refshare input{padding:8px}.refbox{padding:10px}.refrow .due{color:#a15c00}.refrow .expired{color:#b42318}.refrow .active{color:#167337}
 </style>
-</head>
+<style>header{padding:14px 12px}header h1{font-size:21px}header p{font-size:12px;margin:3px 0}main{padding:10px;max-width:760px}.card,.dash-card,.refbox{border-radius:12px}.dash-tile{padding:10px}.dash-tile b{font-size:12px}.dash-card h3{font-size:16px}.dashboard-links a{font-size:12px}#accountDetails{font-size:13px}#accountPanel>h2{font-size:18px}</style></head>
 <body>
 <header><h1>🏠 Mirzapur Home Service</h1><p>Customer Login & My Account</p></header>
 <main>
@@ -54,6 +54,7 @@ textarea{width:100%;min-height:90px;padding:12px;border:1px solid #bbb;border-ra
 </main>
 <script type="module">
 import {auth,db} from './firebase-config.js';
+import {readLabel,officialRegister,promoMessage,recordSeen} from './identity.js';
 import {signInWithEmailAndPassword,signOut,onAuthStateChanged,sendPasswordResetEmail,EmailAuthProvider,reauthenticateWithCredential,updatePassword} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
 import {doc,getDoc,collection,query,where,getDocs,updateDoc,addDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
 const $=id=>document.getElementById(id);
@@ -143,7 +144,7 @@ $('copyReferral').onclick=async()=>{
 };
 $('shareReferral').onclick=()=>{
  if(!activeReferralLink)return;
- const shareText='Mirzapur Home Service पर रजिस्टर करें। मेरा Referral Code: '+$('myReferralCode').value+'\nRegistration Link: '+activeReferralLink;
+ const shareText=promoMessage($('myReferralCode').value);
  window.open('https://wa.me/?text='+encodeURIComponent(shareText),'_blank','noopener,noreferrer');
 };
 
@@ -189,19 +190,17 @@ onAuthStateChanged(auth,async user=>{
   if(current!==generation)return;
   if(!snap.exists()){field('ईमेल',user.email);message('इस Login के लिए Customer Profile नहीं मिली। Admin से संपर्क करें।',true);return}
   const d=snap.data();if(['blocked','archived'].includes(d.accountStatus)){show('loginPanel');await signOut(auth);message('Account restricted. Admin से संपर्क करें।',true);return}try{await loadSingleFee()}catch{}if(current!==generation)return;renderAddress(d);
-  field('नाम',d.name);field('मोबाइल',d.mobile||d.phone);if(!String(d.email||'').endsWith('@mobile.mhs.invalid'))field('ईमेल',d.email);
+  let identity=null;try{identity=await readLabel(db,user.uid)}catch(e){console.warn('Identity unavailable',e)}if(current!==generation)return;void recordSeen(db,user.uid,d).catch(e=>console.warn('Activity update',e));field('Customer ID',identity?.displayId||'Awaiting ID assignment');field('नाम',d.name);field('मोबाइल',d.mobile||d.phone);if(!String(d.email||'').endsWith('@mobile.mhs.invalid'))field('ईमेल',d.email);
   field('Subscription Status',d.subscriptionStatus||'inactive');showSubscription(d);void showPaymentHistory(user.uid,current);void showServiceHistory(user.uid,current);void showWallet(user.uid,current);void showRefCustomers(user.uid,current);
-  const code=typeof d.referralCode==='string'?d.referralCode.trim():'';
+  const code=identity?.code||(typeof d.referralCode==='string'?d.referralCode.trim():'');
   field('Referral Code',code||'अभी जारी नहीं हुआ');
   if(code){
-   const url=new URL('register.html',window.location.href);
-   url.searchParams.set('ref',code);
-   activeReferralLink=url.href;
+   activeReferralLink=officialRegister(code);
    $('myReferralCode').value=code;
    $('myReferralLink').value=activeReferralLink;
    $('referralPanel').classList.remove('hide');
   }
-  field('Used Referral',d.referredBy||d.referralCodeUsed||'—');
+  
   message('Customer Login सफल है।');
  }catch(err){if(current===generation)message('Profile नहीं खुली: '+friendly(err),true)}
 },err=>message('Login की स्थिति नहीं मिल सकी: '+friendly(err),true));
