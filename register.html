@@ -33,7 +33,7 @@
 <script type="module">
 import {auth,db} from './firebase-config.js';
 import {createUserWithEmailAndPassword,signOut} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
-import {doc,getDoc,setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
+import {doc,getDoc,setDoc,writeBatch,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
 const $=id=>document.getElementById(id);
 const form=$('registration'),status=$('status'),submit=$('submit');
 const prefill=new URLSearchParams(location.search).get('ref');
@@ -65,15 +65,16 @@ form.addEventListener('submit',async e=>{
  }
  let accountCreated=false;
  try{
-  if(referredBy.startsWith('S-')){const code=await getDoc(doc(db,'staffCodes',referredBy));if(!code.exists()||code.data().active!==true)throw Error('Staff Code inactive or invalid.');}
+  let staffUid=null;if(referredBy.startsWith('S-')){const code=await getDoc(doc(db,'staffCodes',referredBy));if(!code.exists()||code.data().active!==true)throw Error('Staff Code inactive or invalid.');staffUid=code.data().staffUid;}
   const credential=await createUserWithEmailAndPassword(auth,email,password);
   accountCreated=true;
   const user=credential.user;
   // Only initial registration data; never activate a plan or credit a commission here.
-  await setDoc(doc(db,'customers',user.uid),{
+  const profile={
    name,mobile,email:user.email,shareMobile:$('shareMobile').checked,referralCode:'MHS'+user.uid.toUpperCase(),referredBy,
    subscriptionStatus:'inactive',createdAt:serverTimestamp(),deliveryAddress, ...(coordinates?{deliveryLocation:coordinates}:{}), termsAcceptedAt:serverTimestamp(),termsVersion:'2026-12-v2'
-  });
+  };
+  if(staffUid){const batch=writeBatch(db);batch.set(doc(db,'customers',user.uid),profile);batch.set(doc(db,'staffLeads',user.uid),{staffUid,customerName:name,createdAt:serverTimestamp(),endAt:null,firstPaid:false});await batch.commit();}else await setDoc(doc(db,'customers',user.uid),profile);
   await signOut(auth);
   form.reset();coordinates=null;$('clearGps').hidden=true;$('gpsStatus').textContent='आपकी अनुमति से लोकेशन केवल डिलीवरी के लिए सेव होगी।';status.className='ok';
   status.textContent='Customer ID बन गई है। Subscription inactive है। Payment और Referral की पुष्टि के बाद ही Admin आगे की प्रक्रिया करेगा।';
