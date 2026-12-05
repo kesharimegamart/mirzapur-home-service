@@ -13,8 +13,12 @@ service cloud.firestore {
  function settingsExist(){return exists(/databases/$(database)/documents/businessSettings/public);}
  function settings(){return get(/databases/$(database)/documents/businessSettings/public).data;}
  function planIndex(id){return id=='monthly'?0:id=='quarterly'?1:id=='halfyearly'?2:id=='yearly'?3:-1;}
- function validPlan(d){return d.planId is string && planIndex(d.planId)>=0 && settingsExist() && settings().plans is list && settings().plans.size()==4 && settings().plans[planIndex(d.planId)].id==d.planId && d.planName==settings().plans[planIndex(d.planId)].name && d.amount==settings().plans[planIndex(d.planId)].price && d.amount is int && d.amount>0 && d.validityDays==settings().plans[planIndex(d.planId)].days && d.services==settings().plans[planIndex(d.planId)].services;}
- function validPaymentRequest(d){return signedIn() && customerOpen(request.auth.uid) && d.keys().hasOnly(['customerUid','customerEmail','planId','planName','amount','validityDays','services','method','utr','note','status','createdAt','requestType']) && d.keys().hasAll(['customerUid','customerEmail','planId','planName','amount','validityDays','services','method','utr','note','status','createdAt']) && d.customerUid==request.auth.uid && d.customerEmail==request.auth.token.email && d.status=='pending' && d.createdAt==request.time && d.method in ['cash','upi'] && d.utr is string && d.utr.size()<=70 && d.note is string && d.note.size()<=250 && ((d.method=='cash' && d.utr=='') || (d.method=='upi' && settingsExist() && settings().upiEnabled==true && settings().upiId is string && settings().upiId.size()>0 && d.utr.size()>=6)) && (!('requestType' in d) || d.requestType in ['new','renewal']) && validPlan(d);}
+ function validPlan(d){return d.planId is string && planIndex(d.planId)>=0 && settingsExist() && settings().plans is list && settings().plans.size()==4 && settings().plans[planIndex(d.planId)].id==d.planId && d.planName==settings().plans[planIndex(d.planId)].name && d.amount is int && d.amount>0 && ((d.get('requestType','new')!='upgrade' && d.amount==settings().plans[planIndex(d.planId)].price) || (d.get('requestType','new')=='upgrade' && validUpgradeRequest(d))) && d.validityDays==settings().plans[planIndex(d.planId)].days && d.services==settings().plans[planIndex(d.planId)].services;}
+ function validUpgradeRequest(d){
+ let c=customerData(request.auth.uid);
+ return d.method=='cash' && d.planPrice==settings().plans[planIndex(d.planId)].price && d.amount<=d.planPrice && d.baseRequestId is string && d.baseRequestId==c.lastApprovedRequestId && c.subscriptionStatus=='active' && c.subscriptionEndAt is timestamp && c.subscriptionEndAt>request.time && planIndex(c.subscriptionPlanId)>=0 && planIndex(d.planId)>planIndex(c.subscriptionPlanId) && c.subscriptionPurchasePrice is int && c.subscriptionPurchasePrice>0 && c.subscriptionPurchasedDays is int && c.subscriptionPurchasedDays>0;
+ }
+ function validPaymentRequest(d){return signedIn() && customerOpen(request.auth.uid) && d.keys().hasOnly(['customerUid','customerEmail','planId','planName','amount','validityDays','services','method','utr','note','status','createdAt','requestType','planPrice','baseRequestId']) && d.keys().hasAll(['customerUid','customerEmail','planId','planName','amount','validityDays','services','method','utr','note','status','createdAt']) && d.customerUid==request.auth.uid && d.customerEmail==request.auth.token.email && d.status=='pending' && d.createdAt==request.time && d.method in ['cash','upi'] && d.utr is string && d.utr.size()<=70 && d.note is string && d.note.size()<=250 && ((d.method=='cash' && d.utr=='') || (d.method=='upi' && settingsExist() && settings().upiEnabled==true && settings().upiId is string && settings().upiId.size()>0 && d.utr.size()>=6)) && (!('requestType' in d) || d.requestType in ['new','renewal','upgrade']) && validPlan(d);}
  function validReview(){return isAdmin() && resource.data.status=='pending' && request.resource.data.reviewedBy==request.auth.uid && request.resource.data.reviewedAt==request.time && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','reviewedBy']);}
  function activeSubscription(c){return c.subscriptionStatus=='active' && c.subscriptionEndAt is timestamp && c.subscriptionEndAt>request.time && c.remainingServices is int && c.remainingServices>0;}
  function validWhatsAppSettings(d){return (!('serviceWhatsApp' in d) && !('whatsappEnabled' in d)) || (d.keys().hasAll(['serviceWhatsApp','whatsappEnabled']) && d.serviceWhatsApp is string && d.whatsappEnabled is bool && (d.serviceWhatsApp.matches('^[1-9][0-9]{7,14}$') || (d.whatsappEnabled==false && d.serviceWhatsApp=='')));}
@@ -26,6 +30,7 @@ service cloud.firestore {
  allow update: if
  (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['subscriptionStatus','subscriptionPlanId','subscriptionStartAt','subscriptionEndAt','subscriptionDays','subscriptionTotalServices','remainingServices','subscriptionPurchasePrice','subscriptionPurchasedDays','lastApprovedRequestId']) && request.resource.data.remainingServices is int && request.resource.data.remainingServices>=0 && request.resource.data.subscriptionTotalServices is int && request.resource.data.remainingServices<=request.resource.data.subscriptionTotalServices)
  || ((isAdmin()||(isOwner(uid)&&customerOpen(uid))) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deliveryAddress','deliveryLocation']) && validAddress(request.resource.data.deliveryAddress) && (!('deliveryLocation' in request.resource.data)||validLocation(request.resource.data.deliveryLocation)))
+ || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['referralCode']) && resource.data.get('referralCode','')=='' && request.resource.data.referralCode=='MHS'+uid.upper())
  || (isOwner(uid) && customerOpen(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastSeenAt']) && request.resource.data.lastSeenAt==request.time)
  || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accountStatus']) && request.resource.data.accountStatus in ['active','blocked','archived'] && (request.resource.data.accountStatus!='archived' || resource.data.get('subscriptionEndAt',timestamp.date(1970,1,1))<=request.time));
  allow delete: if false;
@@ -199,6 +204,30 @@ service cloud.firestore {
    && request.resource.data.photo.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')
    && request.resource.data.updatedAt==request.time;
    allow delete: if isAdmin();
+ }
+ match /staffAttendance/{id}{
+ allow get,list: if isAdmin() || (signedIn() && staffOpen(request.auth.uid) && resource.data.staffUid==request.auth.uid);
+ allow create,update: if isAdmin()
+ && request.resource.data.keys().hasOnly(['staffUid','day','state','note','updatedAt','updatedBy'])
+ && request.resource.data.keys().hasAll(['staffUid','day','state','note','updatedAt','updatedBy'])
+ && request.resource.data.staffUid is string && exists(/databases/$(database)/documents/staff/$(request.resource.data.staffUid))
+ && request.resource.data.day is string && request.resource.data.day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+ && id==request.resource.data.staffUid+'_'+request.resource.data.day
+ && request.resource.data.state in ['present','absent','leave','half-day']
+ && request.resource.data.note is string && request.resource.data.note.size()<=200
+ && request.resource.data.updatedAt==request.time && request.resource.data.updatedBy==request.auth.uid;
+ allow delete: if false;
+ }
+ match /companyNotices/{audience}{
+ allow get: if isAdmin() || (signedIn() && ((audience=='customers' && customerOpen(request.auth.uid)) || (audience=='staff' && staffOpen(request.auth.uid))));
+ allow list: if false;
+ allow create,update: if isAdmin() && audience in ['customers','staff']
+ && request.resource.data.keys().hasOnly(['title','body','enabled','updatedAt','updatedBy'])
+ && request.resource.data.keys().hasAll(['title','body','enabled','updatedAt','updatedBy'])
+ && request.resource.data.title is string && request.resource.data.title.size()<=100
+ && request.resource.data.body is string && request.resource.data.body.size()<=1000
+ && request.resource.data.enabled is bool && request.resource.data.updatedAt==request.time && request.resource.data.updatedBy==request.auth.uid;
+ allow delete: if false;
  }
  match /{document=**}{allow read,write: if false;}
  }
