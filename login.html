@@ -17,7 +17,7 @@ textarea{width:100%;min-height:90px;padding:12px;border:1px solid #bbb;border-ra
 <header><h1>🏠 Mirzapur Home Service</h1><p>Customer Login & My Account</p></header>
 <main>
 <section class="card" id="loginPanel">
-<h2>Customer Login</h2>
+<h2>Customer Login</h2><div id="restrictedNotice" class="hide" role="alert" style="background:#fff1f0;border:1px solid #efc0bd;border-radius:9px;padding:12px;color:#9f2424;font-size:14px;margin:10px 0;line-height:1.5"></div>
 <form id="loginForm">
 <label for="email">मोबाइल नंबर / पुराने ग्राहक का ईमेल</label><input type="text" id="email" autocomplete="username" required>
 <label for="password">पासवर्ड</label><input type="password" id="password" autocomplete="current-password" required>
@@ -78,6 +78,8 @@ function friendly(err){const code=err?.code||'';const messages={
 'auth/user-disabled':'यह अकाउंट बंद है। सहायता के लिए Admin से संपर्क करें।'
 };return messages[code]||(code||err?.message||'अज्ञात समस्या')}
 let generation=0;
+let restrictionNotice='';
+function setRestrictionNotice(value){restrictionNotice=value;const n=$('restrictedNotice');n.textContent=value;n.classList.toggle('hide',!value);}
 let activeReferralLink='';
 function showSubscription(d){
  const end=d.subscriptionEndAt?.toDate?.();const active=d.subscriptionStatus==='active'&&end instanceof Date&&end.getTime()>Date.now();
@@ -183,13 +185,13 @@ $('serviceForm').onsubmit=async e=>{e.preventDefault();const user=auth.currentUs
 onAuthStateChanged(auth,async user=>{
  const current=++generation;$('serviceForm').reset();$('sendService').disabled=false;$('requestStatus').textContent='';renderRequestEligibility(null);editToken++;savedProfile=null;pendingGps=null;$('addressPanel').classList.add('hide');$('addressForm').classList.add('hide');$('addressForm').reset();$('savedAddress').textContent='';$('myReferralCode').value='';$('myReferralLink').value='';
  $('accountDetails').replaceChildren();for(const id of ['totalServices','usedServices','subSummary','serviceSummary','walletSummary','earningsSummary','validitySummary','serviceHistory'])$(id).textContent='लोड हो रहा है...';$('paymentHistory').textContent='लोड हो रही है...';$('changeForm').reset();$('referralPanel').classList.add('hide');activeReferralLink='';
- if(!user){show('loginPanel');message('ईमेल और पासवर्ड से Login करें।');return}
- show('accountPanel');openTab('home');message('Customer Profile लोड हो रही है...');
+ if(!user){show('loginPanel');message(restrictionNotice||'मोबाइल नंबर या ईमेल और पासवर्ड से Login करें।',!!restrictionNotice);return}
+ show('loginPanel');message('Customer Profile लोड हो रही है...');
  try{
   const snap=await getDoc(doc(db,'customers',user.uid));
   if(current!==generation)return;
-  if(!snap.exists()){field('ईमेल',user.email);message('इस Login के लिए Customer Profile नहीं मिली। Admin से संपर्क करें।',true);return}
-  const d=snap.data();if(['blocked','archived'].includes(d.accountStatus)){show('loginPanel');await signOut(auth);message('Account restricted. Admin से संपर्क करें।',true);return}try{await loadSingleFee()}catch{}if(current!==generation)return;renderAddress(d);
+  if(!snap.exists()){setRestrictionNotice('Customer Profile नहीं मिली। Admin से संपर्क करें।');await signOut(auth);return}
+  const d=snap.data();if(['blocked','archived'].includes(d.accountStatus)){const notice=d.accountStatus==='blocked'?'Account Blocked — आपका अकाउंट Admin द्वारा ब्लॉक किया गया है। नई सर्विस या भुगतान के लिए Mirzapur Home Service Admin से संपर्क करें।':'Account Archived — आपका अकाउंट बंद किया गया है। दोबारा चालू करवाने के लिए Admin से संपर्क करें।';setRestrictionNotice(notice);show('loginPanel');message(notice,true);await signOut(auth);return}setRestrictionNotice('');try{await loadSingleFee()}catch{}if(current!==generation)return;show('accountPanel');openTab('home');renderAddress(d);
   let identity=null;try{identity=await readLabel(db,user.uid)}catch(e){console.warn('Identity unavailable',e)}if(current!==generation)return;void recordSeen(db,user.uid,d).catch(e=>console.warn('Activity update',e));field('Customer ID',identity?.displayId||'Awaiting ID assignment');field('नाम',d.name);field('मोबाइल',d.mobile||d.phone);if(!String(d.email||'').endsWith('@mobile.mhs.invalid'))field('ईमेल',d.email);
   field('Subscription Status',d.subscriptionStatus||'inactive');showSubscription(d);void showPaymentHistory(user.uid,current);void showServiceHistory(user.uid,current);void showWallet(user.uid,current);void showRefCustomers(user.uid,current);
   const code=identity?.code||(typeof d.referralCode==='string'?d.referralCode.trim():'');
@@ -206,7 +208,7 @@ onAuthStateChanged(auth,async user=>{
 },err=>message('Login की स्थिति नहीं मिल सकी: '+friendly(err),true));
 function loginIdentity(v){v=v.trim().toLowerCase();return /^[6-9]\d{9}$/.test(v)?v+'@mobile.mhs.invalid':v;}
 $('loginForm').addEventListener('submit',async e=>{
- e.preventDefault();$('loginButton').disabled=true;message('Login जारी है...');
+ e.preventDefault();setRestrictionNotice('');$('loginButton').disabled=true;message('Login जारी है...');
  try{await signInWithEmailAndPassword(auth,loginIdentity($('email').value),$('password').value);$('password').value=''}
  catch(err){message('Login विफल: '+friendly(err),true)}
  finally{$('loginButton').disabled=false}
