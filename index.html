@@ -64,11 +64,18 @@ footer{margin-top:12px;padding:20px 12px}footer p{margin:6px 0;font-size:13px}.p
 #account[hidden],#heroRegister[hidden],#navRegister[hidden],#homeGreeting[hidden],#homeLogoutStatus[hidden]{display:none!important}
 .home-greeting-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}.home-logout{font:750 11px system-ui,Arial;border:1px solid #efd1d0;color:#a32925;background:#fff2f1;border-radius:8px;padding:9px 10px;cursor:pointer;min-height:36px}.home-logout:disabled{opacity:.6;cursor:wait}.home-logout:focus-visible{outline:2px solid #a32925;outline-offset:2px}.home-logout-status{font-size:12px;margin:0;padding:8px 14px;background:#fff3f0;color:#a32925}
 @media(max-width:420px){.home-greeting{gap:6px;padding:10px 10px}.home-greeting-person{gap:7px}.home-greeting-avatar{flex-basis:30px;width:30px;height:30px;font-size:12px}.home-greeting-text strong{font-size:13px}.home-greeting-actions{gap:5px}.home-greeting-link,.home-logout{padding:9px 8px;font-size:11px}}
+</style><style>
+/* Original approved logo; preserve its black background and existing brand colors. */
+header.brand-header{background:#000;padding:6px 12px;border-bottom:3px solid #59239c}
+header.brand-header h1{margin:0;line-height:0;font-style:normal}
+.brand-header a{display:inline-block;max-width:100%}
+.brand-header img{display:block;width:360px;max-width:100%;height:auto;aspect-ratio:3/1;object-fit:contain}
+.brand-header a:focus-visible{outline:2px solid #ffe438;outline-offset:3px}
+@media(max-width:600px){header.brand-header{padding:4px 8px}}
 </style></head>
 <body>
-<header>
-<h1>🏠 Mirzapur Home Service</h1>
-<p>आपकी पसंद की दुकान से सामान, आपके घर तक</p>
+<header class="brand-header">
+<h1><a href="./" aria-label="Mirzapur Home Service — Home"><img src="./mhs-logo.webp" width="360" height="120" alt="Mirzapur Home Service — आपकी पसंद की दुकान से सामान, आपके घर तक" decoding="async" fetchpriority="high"></a></h1>
 </header>
 <div id="homeGreeting" class="home-greeting" hidden aria-live="polite">
  <div class="home-greeting-person"><span id="homeGreetingAvatar" class="home-greeting-avatar" aria-hidden="true">M</span><div class="home-greeting-text"><strong id="homeGreetingName"></strong><small>● Logged in</small></div></div>
