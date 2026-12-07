@@ -492,6 +492,17 @@ match /shopPaymentRefs/{key}{
     && getAfter(/databases/$(database)/documents/shopPurchaseRequests/$(request.resource.data.orderId)).data.status=='paid'
     && getAfter(/databases/$(database)/documents/shopPurchaseRequests/$(request.resource.data.orderId)).data.paymentKey==key;
 }
+match /shopRefundRefs/{key}{
+  allow get: if isAdmin();
+  allow list,update,delete: if false;
+  allow create: if isAdmin() && key.matches('^(UPI|CASH)-[A-Z0-9]{6,40}$')
+    && request.resource.data.keys().hasOnly(['orderId','createdAt'])
+    && request.resource.data.keys().hasAll(['orderId','createdAt'])
+    && request.resource.data.orderId is string && request.resource.data.createdAt==request.time
+    && get(/databases/$(database)/documents/shopPurchaseRequests/$(request.resource.data.orderId)).data.status=='refund_review'
+    && getAfter(/databases/$(database)/documents/shopPurchaseRequests/$(request.resource.data.orderId)).data.status=='refunded'
+    && getAfter(/databases/$(database)/documents/shopPurchaseRequests/$(request.resource.data.orderId)).data.refundKey==key;
+}
 match /shopPurchaseRequests/{id}{
   function validLine(l,target){
     let p=get(/databases/$(database)/documents/shopProducts/$(l.productId)).data;
@@ -592,7 +603,18 @@ match /shopPurchaseRequests/{id}{
         || (resource.data.status=='dispatched' && request.resource.data.status=='delivered')
         || (resource.data.status in ['paid','packed','dispatched','delivered'] && request.resource.data.status=='refund_review'));
   }
-  allow update: if customerChange() || companyChange() || submitEvidence() || paymentReview() || fulfilment();
+  function refundReview(){
+    return isAdmin() && resource.data.status=='refund_review'
+      && request.resource.data.status=='refunded'
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedBy','reviewedAt','refundPaise','refundKey'])
+      && request.resource.data.reviewedBy==request.auth.uid && request.resource.data.reviewedAt==request.time
+      && resource.data.receivedPaise is int && resource.data.receivedPaise>0
+      && request.resource.data.refundPaise==resource.data.receivedPaise
+      && request.resource.data.refundKey is string && request.resource.data.refundKey.matches('^(UPI|CASH)-[A-Z0-9]{6,40}$')
+      && !exists(/databases/$(database)/documents/shopRefundRefs/$(request.resource.data.refundKey))
+      && getAfter(/databases/$(database)/documents/shopRefundRefs/$(request.resource.data.refundKey)).data.orderId==id;
+  }
+  allow update: if customerChange() || companyChange() || submitEvidence() || paymentReview() || fulfilment() || refundReview();
   allow delete: if false;
 }
 
