@@ -241,14 +241,16 @@ service cloud.firestore {
  
 // Shopping V3: isolated collections. No new financial ledger or payout writes.
 function shopPublicValid(d){
-  return d.keys().hasOnly(['name','category','kind','mrpPaise','pricePaise','description','imageUrl','active','updatedAt'])
+  return d.keys().hasOnly(['name','category','kind','mrpPaise','pricePaise','description','imageUrl','active','updatedAt','availableQty','maxPerOrder'])
     && d.keys().hasAll(['name','category','kind','mrpPaise','pricePaise','description','imageUrl','active','updatedAt'])
     && d.name is string && d.name.size()>0 && d.name.size()<=100
     && d.category is string && d.category.size()>0 && d.category.size()<=80
     && d.kind in ['product','package'] && d.mrpPaise is int && d.pricePaise is int
     && d.pricePaise>0 && d.mrpPaise>=d.pricePaise && d.mrpPaise<=100000000
     && d.description is string && d.description.size()<=2000
-    && d.imageUrl is string && d.imageUrl.size()<=500
+    && d.imageUrl is string && ((d.imageUrl.size()<=500 && (d.imageUrl=='' || d.imageUrl.matches('^https://.*$'))) || (d.imageUrl.size()<=65000 && d.imageUrl.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')))
+    && d.availableQty is int && d.availableQty>=0 && d.availableQty<=1000000
+    && d.maxPerOrder is int && d.maxPerOrder>=1 && d.maxPerOrder<=100
     && d.active is bool && d.updatedAt==request.time;
 }
 function shopPrivateValid(d,id){
@@ -281,7 +283,7 @@ match /shopOrders/{id}{
       && d.keys().hasAll(['customerUid','productId','productName','kind','unitPaise','quantity','totalPaise','status','createdAt'])
       && d.customerUid==request.auth.uid && customerOpen(request.auth.uid)
       && d.productId is string && p.active==true && d.productName==p.name && d.kind==p.kind
-      && d.unitPaise==p.pricePaise && d.quantity is int && d.quantity>=1 && d.quantity<=100
+      && d.unitPaise==p.pricePaise && d.quantity is int && d.quantity>=1 && d.quantity<=100 && d.quantity<=p.get('maxPerOrder',0) && d.quantity<=p.get('availableQty',0)
       && d.totalPaise==d.unitPaise*d.quantity && d.totalPaise>=10000 && d.totalPaise<=100000000
       && d.status=='pending' && d.createdAt==request.time;
   }
@@ -394,7 +396,7 @@ match /shopCheckoutTests/{id}{
     return l is map && l.keys().hasOnly(['productId','quantity','unitPaise','linePaise'])
       && l.keys().hasAll(['productId','quantity','unitPaise','linePaise'])
       && l.productId is string && p.active==true && (target==0 || (p.kind=='product' && packageIncludes(target,l.productId)))
-      && l.quantity is int && l.quantity>=1 && l.quantity<=100
+      && l.quantity is int && l.quantity>=1 && l.quantity<=100 && l.quantity<=p.get('maxPerOrder',0) && l.quantity<=p.get('availableQty',0)
       && l.unitPaise is int && l.unitPaise==p.pricePaise
       && l.linePaise is int && l.linePaise==l.quantity*l.unitPaise;
   }
@@ -402,6 +404,16 @@ match /shopCheckoutTests/{id}{
   function lineAmount(ls,i){return ls.size()<=i?0:ls[i].linePaise;}
   function validCart(d){
     return d.lines is list && d.lines.size()>=1 && d.lines.size()<=5
+      && (d.lines.size()<=1 || d.lines[1].productId!=d.lines[0].productId)
+      && (d.lines.size()<=2 || d.lines[2].productId!=d.lines[0].productId)
+      && (d.lines.size()<=2 || d.lines[2].productId!=d.lines[1].productId)
+      && (d.lines.size()<=3 || d.lines[3].productId!=d.lines[0].productId)
+      && (d.lines.size()<=3 || d.lines[3].productId!=d.lines[1].productId)
+      && (d.lines.size()<=3 || d.lines[3].productId!=d.lines[2].productId)
+      && (d.lines.size()<=4 || d.lines[4].productId!=d.lines[0].productId)
+      && (d.lines.size()<=4 || d.lines[4].productId!=d.lines[1].productId)
+      && (d.lines.size()<=4 || d.lines[4].productId!=d.lines[2].productId)
+      && (d.lines.size()<=4 || d.lines[4].productId!=d.lines[3].productId)
       && d.packageTargetPaise is int && d.packageTargetPaise in [0,99900,249900,499900,999900]
       && (d.packageTargetPaise==0 || d.totalPaise==d.packageTargetPaise)
       && lineOk(d.lines,0,d.packageTargetPaise) && lineOk(d.lines,1,d.packageTargetPaise) && lineOk(d.lines,2,d.packageTargetPaise) && lineOk(d.lines,3,d.packageTargetPaise) && lineOk(d.lines,4,d.packageTargetPaise)
@@ -466,7 +478,7 @@ match /shopPurchaseRequests/{id}{
     return l is map && l.keys().hasOnly(['productId','quantity','unitPaise','linePaise'])
       && l.keys().hasAll(['productId','quantity','unitPaise','linePaise'])
       && l.productId is string && p.active==true && (target==0 || (p.kind=='product' && packageIncludes(target,l.productId)))
-      && l.quantity is int && l.quantity>=1 && l.quantity<=100
+      && l.quantity is int && l.quantity>=1 && l.quantity<=100 && l.quantity<=p.get('maxPerOrder',0) && l.quantity<=p.get('availableQty',0)
       && l.unitPaise is int && l.unitPaise==p.pricePaise
       && l.linePaise is int && l.linePaise==l.quantity*l.unitPaise;
   }
@@ -474,6 +486,16 @@ match /shopPurchaseRequests/{id}{
   function lineAmount(ls,i){return ls.size()<=i?0:ls[i].linePaise;}
   function validCart(d){
     return d.lines is list && d.lines.size()>=1 && d.lines.size()<=5
+      && (d.lines.size()<=1 || d.lines[1].productId!=d.lines[0].productId)
+      && (d.lines.size()<=2 || d.lines[2].productId!=d.lines[0].productId)
+      && (d.lines.size()<=2 || d.lines[2].productId!=d.lines[1].productId)
+      && (d.lines.size()<=3 || d.lines[3].productId!=d.lines[0].productId)
+      && (d.lines.size()<=3 || d.lines[3].productId!=d.lines[1].productId)
+      && (d.lines.size()<=3 || d.lines[3].productId!=d.lines[2].productId)
+      && (d.lines.size()<=4 || d.lines[4].productId!=d.lines[0].productId)
+      && (d.lines.size()<=4 || d.lines[4].productId!=d.lines[1].productId)
+      && (d.lines.size()<=4 || d.lines[4].productId!=d.lines[2].productId)
+      && (d.lines.size()<=4 || d.lines[4].productId!=d.lines[3].productId)
       && d.packageTargetPaise is int && d.packageTargetPaise in [0,99900,249900,499900,999900]
       && (d.packageTargetPaise==0 || d.totalPaise==d.packageTargetPaise)
       && lineOk(d.lines,0,d.packageTargetPaise) && lineOk(d.lines,1,d.packageTargetPaise) && lineOk(d.lines,2,d.packageTargetPaise) && lineOk(d.lines,3,d.packageTargetPaise) && lineOk(d.lines,4,d.packageTargetPaise)
