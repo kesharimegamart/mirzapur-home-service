@@ -264,7 +264,27 @@ function shopPrivateValid(d,id){
     && product.pricePaise*10000 >= (d.costPaise+d.expensePaise)*10000 + product.pricePaise*d.budgetBps
     && (product.kind!='package'||d.budgetBps==2500);
 }
+function orderedQty(lines,id,i){
+  return lines.size()<=i || lines[i].productId!=id ? 0 : lines[i].quantity;
+}
+function orderedTotalQty(lines,id){
+  return orderedQty(lines,id,0)+orderedQty(lines,id,1)+orderedQty(lines,id,2)+orderedQty(lines,id,3)+orderedQty(lines,id,4);
+}
 match /shopProducts/{id}{
+  function verifiedStockDebit(){
+    let oid=request.resource.data.stockOrderRevision;
+    let before=get(/databases/$(database)/documents/shopPurchaseRequests/$(oid)).data;
+    let after=getAfter(/databases/$(database)/documents/shopPurchaseRequests/$(oid)).data;
+    let qty=orderedTotalQty(before.lines,id);
+    return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['availableQty','stockOrderRevision','updatedAt'])
+      && oid is string && request.resource.data.updatedAt==request.time
+      && before.status=='payment_pending' && after.status=='paid'
+      && after.reviewedBy==request.auth.uid && after.reviewedAt==request.time
+      && qty>0 && resource.data.availableQty is int && request.resource.data.availableQty is int
+      && request.resource.data.availableQty>=0
+      && request.resource.data.availableQty==resource.data.availableQty-qty;
+  }
+  allow update: if isAdmin() && verifiedStockDebit();
   allow get,list: if isAdmin()||resource.data.active==true;
   allow create,update: if isAdmin() && shopPublicValid(request.resource.data)
     && shopPrivateValid(getAfter(/databases/$(database)/documents/shopProductPrivate/$(id)).data,id);
@@ -472,6 +492,17 @@ match /shopPaymentRefs/{key}{
     && getAfter(/databases/$(database)/documents/shopPurchaseRequests/$(request.resource.data.orderId)).data.status=='paid'
     && getAfter(/databases/$(database)/documents/shopPurchaseRequests/$(request.resource.data.orderId)).data.paymentKey==key;
 }
+match /shopRefundRefs/{key}{
+  allow get: if isAdmin();
+  allow list,update,delete: if false;
+  allow create: if isAdmin() && key.matches('^(UPI|CASH)-[A-Z0-9]{6,40}$')
+    && request.resource.data.keys().hasOnly(['orderId','createdAt'])
+    && request.resource.data.keys().hasAll(['orderId','createdAt'])
+    && request.resource.data.orderId is string && request.resource.data.createdAt==request.time
+    && get(/databases/$(database)/documents/shopPurchaseRequests/$(request.resource.data.orderId)).data.status=='refund_review'
+    && getAfter(/databases/$(database)/documents/shopPurchaseRequests/$(request.resource.data.orderId)).data.status=='refunded'
+    && getAfter(/databases/$(database)/documents/shopPurchaseRequests/$(request.resource.data.orderId)).data.refundKey==key;
+}
 match /shopPurchaseRequests/{id}{
   function validLine(l,target){
     let p=get(/databases/$(database)/documents/shopProducts/$(l.productId)).data;
@@ -542,12 +573,22 @@ match /shopPurchaseRequests/{id}{
         || (resource.data.method=='cash' && request.resource.data.paymentKey.matches('^CASH-[A-Z0-9]{6,40}$')))
       && request.resource.data.paymentSubmittedAt==request.time;
   }
+  function stockDebited(ls,i){
+    return ls.size()<=i || (getAfter(/databases/$(database)/documents/shopProducts/$(ls[i].productId)).data.stockOrderRevision==id
+      && getAfter(/databases/$(database)/documents/shopProducts/$(ls[i].productId)).data.updatedAt==request.time);
+  }
+  function allStockDebited(){
+    return stockDebited(resource.data.lines,0) && stockDebited(resource.data.lines,1)
+      && stockDebited(resource.data.lines,2) && stockDebited(resource.data.lines,3)
+      && stockDebited(resource.data.lines,4);
+  }
   function paymentReview(){
     return isAdmin() && resource.data.status=='payment_pending'
       && request.resource.data.reviewedBy==request.auth.uid && request.resource.data.reviewedAt==request.time
       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedBy','reviewedAt','receivedPaise'])
       && ((request.resource.data.status=='paid'
         && request.resource.data.receivedPaise==resource.data.payablePaise
+        && allStockDebited()
         && !exists(/databases/$(database)/documents/shopPaymentRefs/$(resource.data.paymentKey))
         && getAfter(/databases/$(database)/documents/shopPaymentRefs/$(resource.data.paymentKey)).data.orderId==id)
        || (request.resource.data.status=='payment_rejected'
@@ -562,7 +603,18 @@ match /shopPurchaseRequests/{id}{
         || (resource.data.status=='dispatched' && request.resource.data.status=='delivered')
         || (resource.data.status in ['paid','packed','dispatched','delivered'] && request.resource.data.status=='refund_review'));
   }
-  allow update: if customerChange() || companyChange() || submitEvidence() || paymentReview() || fulfilment();
+  function refundReview(){
+    return isAdmin() && resource.data.status=='refund_review'
+      && request.resource.data.status=='refunded'
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedBy','reviewedAt','refundPaise','refundKey'])
+      && request.resource.data.reviewedBy==request.auth.uid && request.resource.data.reviewedAt==request.time
+      && resource.data.receivedPaise is int && resource.data.receivedPaise>0
+      && request.resource.data.refundPaise==resource.data.receivedPaise
+      && request.resource.data.refundKey is string && request.resource.data.refundKey.matches('^(UPI|CASH)-[A-Z0-9]{6,40}$')
+      && !exists(/databases/$(database)/documents/shopRefundRefs/$(request.resource.data.refundKey))
+      && getAfter(/databases/$(database)/documents/shopRefundRefs/$(request.resource.data.refundKey)).data.orderId==id;
+  }
+  allow update: if customerChange() || companyChange() || submitEvidence() || paymentReview() || fulfilment() || refundReview();
   allow delete: if false;
 }
 
