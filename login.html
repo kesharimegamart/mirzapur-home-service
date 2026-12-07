@@ -74,11 +74,11 @@ dialog.notice-modal::backdrop{background:rgba(26,16,42,.62)}
 <label for="password">पासवर्ड</label><input type="password" id="password" autocomplete="current-password" required>
 <button id="loginButton" type="submit">Login</button>
 </form>
-<button class="linkbutton" id="showReset" type="button">Forgot Password?</button>
+<button class="linkbutton" id="showReset" type="button">Forgot Password?</button><p class="muted"><a href="phone-recovery.html?mode=link">पुराने खाते का मोबाइल OTP सत्यापित करें</a></p>
 <p class="muted">नई Customer ID चाहिए? <a href="register.html">Registration करें</a></p>
 </section>
 <section class="card hide" id="resetPanel">
-<h2>Forgot Password</h2><p class="muted">अपने रजिस्टर्ड ईमेल पर Password Reset Link प्राप्त करें।</p>
+<h2>Forgot Password</h2><p><a href="phone-recovery.html">मोबाइल OTP से नया पासवर्ड बनाएं</a></p><p class="muted">यदि पहले वास्तविक ईमेल से खाता बनाया था, तो अपने रजिस्टर्ड ईमेल पर Password Reset Link प्राप्त करें।</p>
 <form id="resetForm"><label for="resetEmail">रजिस्टर्ड ईमेल</label><input id="resetEmail" type="email" autocomplete="email" required><button id="resetButton" type="submit">Send Reset Link</button></form>
 <button id="backLogin" type="button" class="secondary">Back to Login</button>
 </section>
@@ -305,7 +305,7 @@ $('loginForm').addEventListener('submit',async e=>{
  catch(err){message('Login विफल: '+friendly(err),true)}
  finally{$('loginButton').disabled=false}
 });
-$('showReset').onclick=()=>{if(/^[6-9]\d{9}$/.test($('email').value.trim())){message('मोबाइल खाते का Reset अभी उपलब्ध नहीं है। हमारी सहायता टीम से संपर्क करें।',true);return;} $('resetEmail').value=$('email').value.trim();show('resetPanel');message('रजिस्टर्ड ईमेल भरकर Reset Link भेजें।')};
+$('showReset').onclick=()=>{if(/^[6-9]\d{9}$/.test($('email').value.trim())){location.href='phone-recovery.html';return;} $('resetEmail').value=$('email').value.trim();show('resetPanel');message('रजिस्टर्ड ईमेल भरकर Reset Link भेजें।')};
 $('backLogin').onclick=()=>{show('loginPanel');message('ईमेल और पासवर्ड से Login करें।')};
 $('resetForm').addEventListener('submit',async e=>{
  e.preventDefault();$('resetButton').disabled=true;
