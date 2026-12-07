@@ -20,16 +20,16 @@
 <header><h1>Mirzapur Home Service</h1><p>Customer Registration</p></header>
 <main><div class="card">
 <span class="mhs-kicker">MHS · CUSTOMER MEMBERSHIP</span><h2>नई Customer ID बनाएँ — मुफ्त</h2><p class="hint">Registration के लिए कोई शुल्क या पैकेज खरीदना अनिवार्य नहीं है। Delivery Membership और सामान की खरीद अलग विकल्प हैं। सिर्फ Registration या नया सदस्य जोड़ने पर कोई भुगतान नहीं मिलता।</p><p class="mhs-intro">अपना अकाउंट बनाएँ और मिर्जापुर में अपनी पसंद की दुकान से होम डिलीवरी का अनुरोध करें।</p>
-<form id="registration"><div class="form-segment">01 · Personal details</div>
+<p class="hint"><a href="register-otp.html">Mobile OTP Registration (परीक्षण)</a> — नई सुविधा की जांच जारी है।</p><form id="registration"><div class="form-segment">01 · Personal details</div>
 <label for="name">पूरा नाम</label><input id="name" required maxlength="80" autocomplete="name">
-<label for="phone">मोबाइल नंबर</label><input id="phone" required inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" placeholder="10 अंकों का मोबाइल नंबर" autocomplete="tel"><p class="hint">SMS सत्यापन के लिए आपका नंबर Google Firebase को भेजा जाएगा।</p><button type="button" id="sendOtp">OTP भेजें</button><div id="otpCaptcha"></div><p class="hint" id="otpStatus" role="status"></p><label for="otpCode">6 अंकों का OTP</label><input id="otpCode" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code">
+<label for="phone">मोबाइल नंबर</label><input id="phone" required inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" placeholder="10 अंकों का मोबाइल नंबर" autocomplete="tel">
 <div class="form-segment">02 · Delivery address</div><label for="house">मकान नंबर (यदि उपलब्ध हो)</label><input id="house" maxlength="80" autocomplete="address-line1">
 <label for="area">मोहल्ला / कॉलोनी</label><input id="area" required maxlength="100">
 <label for="address">पूरा डिलीवरी पता</label><input id="address" required maxlength="300" autocomplete="street-address">
 <label for="landmark">नजदीकी पहचान (Landmark)</label><input id="landmark" maxlength="120">
 <label for="pin">पिन कोड</label><input id="pin" required inputmode="numeric" pattern="[1-9][0-9]{5}" maxlength="6" autocomplete="postal-code">
 <button type="button" id="gps">📍 Use My Current Location (वैकल्पिक)</button><p class="hint" id="gpsStatus" role="status">आपकी अनुमति से लोकेशन केवल डिलीवरी के लिए सेव होगी।</p><button type="button" id="clearGps" hidden>लोकेशन हटाएँ</button>
-<p class="hint">मोबाइल OTP से सत्यापन के बाद Customer ID बनेगी। आगे मोबाइल नंबर और पासवर्ड से Login करें।</p>
+<p class="hint">मोबाइल नंबर और पासवर्ड से Login होगा। अभी OTP सत्यापन नहीं है। पासवर्ड सुरक्षित रखें।</p>
 <div class="form-segment">03 · Account &amp; referral</div><label for="password">पासवर्ड</label><input id="password" required type="password" minlength="8" autocomplete="new-password">
 <label for="referral">Referral / Staff Code (वैकल्पिक)</label><input id="referral" maxlength="32" placeholder="Referral या Staff Code">
 <p class="hint">Registration के बाद Subscription inactive रहेगा। Referral Code और Payment की पुष्टि हमारी टीम सुरक्षित तरीके से करेगी। पुष्टि से पहले कोई Commission नहीं जुड़ेगा।</p>
@@ -38,19 +38,16 @@
 </form><div id="status" role="status" aria-live="polite"></div><p class="links">पहले से Customer ID है? <a href="login.html">Customer Login</a></p>
 </div></main><footer class="mhs-foot">Mirzapur Home Service · Powered by Keshari Wholesale<br><a href="policies.html">Company policies</a><a href="policies.html#contact">Help &amp; Contact</a></footer>
 <script type="module">
-import {auth,db,otpSender,clearSession} from './phone-session.js';
+import {auth,db} from './firebase-config.js';
 import {resolveCode} from './identity.js';
-import {EmailAuthProvider,linkWithCredential,getAdditionalUserInfo,deleteUser,signOut} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
+import {createUserWithEmailAndPassword,signOut} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
 import {doc,getDoc,setDoc,writeBatch,serverTimestamp,Timestamp} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
 const $=id=>document.getElementById(id);
 const form=$('registration'),status=$('status'),submit=$('submit');
 const params=new URLSearchParams(location.search);const prefill=params.get('ref');const side=params.get('side');const requestedSide=['L','R'].includes(side)?side:null;
 if(requestedSide){const n=document.createElement('p');n.textContent='Tree preference: '+(requestedSide==='L'?'LEFT':'RIGHT')+' — कंपनी की पुष्टि पर पोजीशन मिलेगी। रजिस्ट्रेशन मुफ्त है।';n.style.cssText='background:#f1e7ff;color:#5a228f;padding:12px;border-radius:10px;font-weight:700';form.before(n)}
 if(prefill)$('referral').value=prefill.trim().slice(0,32).toUpperCase();
-let coordinates=null,gpsPending=false,confirmation=null,sentMobile='',sending=false,submitting=false;
-const sender=otpSender('otpCaptcha');
-$('phone').addEventListener('input',()=>{if($('phone').value.trim()!==sentMobile){confirmation=null;$('otpCode').value='';$('otpStatus').textContent='इस नंबर के लिए नया OTP भेजें।'}});
-$('sendOtp').onclick=async()=>{if(sending||submitting)return;if(!$('acceptTerms').checked){$('otpStatus').textContent='पहले नीचे सेवा की शर्तें और Privacy Policy स्वीकार करें।';return}const mobile=$('phone').value.trim();sending=true;$('sendOtp').disabled=true;$('phone').readOnly=true;confirmation=null;try{await clearSession();confirmation=await sender.send(mobile);sentMobile=mobile;$('otpStatus').textContent='OTP भेजा गया। कोड भरकर Register करें।'}catch(e){$('otpStatus').textContent='OTP नहीं भेजा गया: '+(e.code||e.message)}finally{sending=false;$('sendOtp').disabled=false;$('phone').readOnly=false}};
+let coordinates=null, gpsPending=false;
 $('gps').addEventListener('click',()=>{
  if(!navigator.geolocation){$('gpsStatus').textContent='GPS उपलब्ध नहीं है। पूरा पता भरें।';return;}
  gpsPending=true;$('gps').disabled=true;submit.disabled=true;
@@ -63,7 +60,7 @@ $('gps').addEventListener('click',()=>{
 });
 $('clearGps').addEventListener('click',()=>{coordinates=null;$('clearGps').hidden=true;$('gpsStatus').textContent='लोकेशन हटा दी गई।';});
 form.addEventListener('submit',async e=>{
- e.preventDefault();if(submitting||sending)return;if(!$('acceptTerms').checked){status.className='error';status.textContent='कृपया सेवा की शर्तें स्वीकार करें।';return;}submit.disabled=true;status.className='';status.textContent='Registration जारी है...';
+ e.preventDefault();if(!$('acceptTerms').checked){status.className='error';status.textContent='कृपया सेवा की शर्तें स्वीकार करें।';return;}submit.disabled=true;status.className='';status.textContent='Registration जारी है...';
  if(gpsPending){submit.disabled=false;return;}
  const deliveryAddress={house:$('house').value.trim(),area:$('area').value.trim(),address:$('address').value.trim(),landmark:$('landmark').value.trim(),pin:$('pin').value.trim()};
  if(!deliveryAddress.area||!deliveryAddress.address||! /^[1-9][0-9]{5}$/.test(deliveryAddress.pin)){status.className='error';status.textContent='पूरा पता और पिन कोड जाँचें।';submit.disabled=false;return;}
@@ -75,22 +72,14 @@ form.addEventListener('submit',async e=>{
  if(!name||!/^[6-9]\d{9}$/.test(mobile)||password.length<8||!/^([A-Z0-9_-]{1,32})?$/.test(referredBy)){
   status.className='error';status.textContent='नाम, मोबाइल, पासवर्ड या Referral Code जाँचें।';submit.disabled=false;return;
  }
- if(!confirmation||sentMobile!==mobile||!/^[0-9]{6}$/.test($('otpCode').value.trim())){status.className='error';status.textContent='पहले इस मोबाइल का OTP भेजें और भरें।';submit.disabled=false;return;}
- let accountCreated=false,phoneUser=null,linked=false,newPhoneUser=false;
- submitting=true;$('sendOtp').disabled=true;$('phone').readOnly=true;
+ let accountCreated=false;
  try{
   referredBy=await resolveCode(db,referredBy);
   let staffUid=null,referrerUid=null;if(referredBy.startsWith('S-')){const code=await getDoc(doc(db,'staffCodes',referredBy));if(!code.exists()||code.data().active!==true)throw Error('Staff Code inactive or invalid.');staffUid=code.data().staffUid;}else if(referredBy){if(!/^MHS[A-Z0-9_-]+$/.test(referredBy))throw Error('Invalid Customer Referral Code.');const code=await getDoc(doc(db,'customerReferralCodes',referredBy));if(!code.exists()||typeof code.data().customerUid!=='string')throw Error('Referral Code उपलब्ध नहीं है। Code जाँचें या हमारी सहायता टीम से संपर्क करें।');referrerUid=code.data().customerUid;}
   if(requestedSide){if(!referrerUid||!prefill||$('referral').value.trim().toUpperCase()!==prefill.trim().toUpperCase())throw Error('Tree invitation का Referral Code न बदलें। सामान्य registration के लिए बिना side वाला link खोलें।');const cfg=await getDoc(doc(db,'treeSettings','public'));if(!cfg.exists()||cfg.data().enabled!==true)throw Error('Left/Right placement अभी चालू नहीं है। सामान्य registration के लिए Home से खोलें।');}
-  const credential=await confirmation.confirm($('otpCode').value.trim());
-  phoneUser=credential.user;newPhoneUser=getAdditionalUserInfo(credential)?.isNewUser===true;
-  if(phoneUser.phoneNumber!=='+91'+mobile)throw Error('मोबाइल सत्यापन मेल नहीं खाता।');
-  const existing=await getDoc(doc(db,'customers',phoneUser.uid));
-  if(existing.exists())throw Error('यह मोबाइल पहले से रजिस्टर्ड है। Login या Forgot Password का उपयोग करें।');
-  if(phoneUser.email||phoneUser.providerData.some(p=>p.providerId==='password'))throw Error('अधूरा पुराना अकाउंट मिला। हमारी सहायता टीम से संपर्क करें।');
-  const result=await linkWithCredential(phoneUser,EmailAuthProvider.credential(email,password));
-  linked=true;accountCreated=true;const user=result.user;
-  await user.getIdToken(true);
+  const credential=await createUserWithEmailAndPassword(auth,email,password);
+  accountCreated=true;
+  const user=credential.user;
   // Only initial registration data; never activate a plan or credit a commission here.
   const profile={
    name,mobile,email:user.email,shareMobile:$('shareMobile').checked,referralCode:'MHS'+user.uid.toUpperCase(),referredBy,
@@ -104,17 +93,14 @@ form.addEventListener('submit',async e=>{
   if(requestedSide)batch.set(doc(db,'treeJoinRequests',user.uid),{parentUid:referrerUid,side:requestedSide,createdAt:serverTimestamp()});
   await batch.commit();
   await signOut(auth);
-  form.reset();confirmation=null;sentMobile='';sender.clear();$('otpStatus').textContent='';coordinates=null;$('clearGps').hidden=true;$('gpsStatus').textContent='आपकी अनुमति से लोकेशन केवल डिलीवरी के लिए सेव होगी।';status.className='ok';
+  form.reset();coordinates=null;$('clearGps').hidden=true;$('gpsStatus').textContent='आपकी अनुमति से लोकेशन केवल डिलीवरी के लिए सेव होगी।';status.className='ok';
   status.textContent='Customer ID बन गई है। Subscription अभी Inactive है। Referral में नाम जुड़ गया है (यदि Referral Code इस्तेमाल किया गया है)। कमीशन केवल सत्यापित भुगतान के बाद मिलेगा।';
  }catch(err){
-  // Delete only the just-created, unlinked phone-only identity when the password identity already exists.
-  if(newPhoneUser&&!linked&&phoneUser&&!phoneUser.email&&['auth/email-already-in-use','auth/credential-already-in-use'].includes(err.code)){try{await deleteUser(phoneUser)}catch{}}
-  if(phoneUser){await signOut(auth).catch(()=>{});confirmation=null;$('otpCode').value='';}
   status.className='error';
   status.textContent=accountCreated
    ? 'Login अकाउंट बन गया है, लेकिन Customer Profile सेव नहीं हुई: '+(err.code||err.message)+'। दोबारा Register न करें; हमारी सहायता टीम से सहायता लें।'
    : 'Registration विफल: '+(err.code||err.message);
- }finally{submitting=false;$('sendOtp').disabled=false;$('phone').readOnly=false;submit.disabled=false;}
+ }finally{submit.disabled=false;}
 });
 </script>
 </body>
