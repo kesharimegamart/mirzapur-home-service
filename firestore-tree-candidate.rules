@@ -354,6 +354,51 @@ match /shopStock/{id}{
   allow delete: if false;
 }
 
+ 
+// Checkout pilot: test requests only. No payment, stock decrement or commission.
+match /shopCheckoutSettings/{id}{
+  allow get: if id=='public';
+  allow list,delete: if false;
+  allow create,update: if isAdmin() && id=='public'
+    && request.resource.data.keys().hasOnly(['testEnabled','updatedAt'])
+    && request.resource.data.keys().hasAll(['testEnabled','updatedAt'])
+    && request.resource.data.testEnabled is bool
+    && request.resource.data.updatedAt==request.time;
+}
+match /shopCheckoutTests/{id}{
+  function validLine(l){
+    let p=get(/databases/$(database)/documents/shopProducts/$(l.productId)).data;
+    return l is map && l.keys().hasOnly(['productId','quantity','unitPaise','linePaise'])
+      && l.keys().hasAll(['productId','quantity','unitPaise','linePaise'])
+      && l.productId is string && p.active==true
+      && l.quantity is int && l.quantity>=1 && l.quantity<=100
+      && l.unitPaise is int && l.unitPaise==p.pricePaise
+      && l.linePaise is int && l.linePaise==l.quantity*l.unitPaise;
+  }
+  function lineOk(ls,i){return ls.size()<=i || validLine(ls[i]);}
+  function lineAmount(ls,i){return ls.size()<=i?0:ls[i].linePaise;}
+  function validCart(d){
+    return d.lines is list && d.lines.size()>=1 && d.lines.size()<=5
+      && lineOk(d.lines,0) && lineOk(d.lines,1) && lineOk(d.lines,2) && lineOk(d.lines,3) && lineOk(d.lines,4)
+      && d.totalPaise is int && d.totalPaise>=10000 && d.totalPaise<=100000000
+      && d.totalPaise==lineAmount(d.lines,0)+lineAmount(d.lines,1)+lineAmount(d.lines,2)+lineAmount(d.lines,3)+lineAmount(d.lines,4);
+  }
+  allow create: if signedIn() && customerOpen(request.auth.uid)
+    && exists(/databases/$(database)/documents/shopCheckoutSettings/public)
+    && get(/databases/$(database)/documents/shopCheckoutSettings/public).data.testEnabled==true
+    && request.resource.data.keys().hasOnly(['customerUid','lines','totalPaise','method','status','testOnly','createdAt'])
+    && request.resource.data.keys().hasAll(['customerUid','lines','totalPaise','method','status','testOnly','createdAt'])
+    && request.resource.data.customerUid==request.auth.uid && request.resource.data.testOnly==true
+    && request.resource.data.method in ['cash','upi'] && request.resource.data.status=='pending'
+    && request.resource.data.createdAt==request.time && validCart(request.resource.data);
+  allow get,list: if isAdmin() || (signedIn() && resource.data.customerUid==request.auth.uid);
+  allow update: if isAdmin() && resource.data.testOnly==true && resource.data.status=='pending'
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedBy','reviewedAt'])
+    && request.resource.data.status in ['reviewed','cancelled']
+    && request.resource.data.reviewedBy==request.auth.uid && request.resource.data.reviewedAt==request.time;
+  allow delete: if false;
+}
+
  match /{document=**}{allow read,write: if false;}
  }
 }
