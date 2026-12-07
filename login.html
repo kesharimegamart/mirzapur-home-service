@@ -104,6 +104,7 @@ dialog.notice-modal::backdrop{background:rgba(26,16,42,.62)}
 <section class="card status-card"><div id="status" role="status" aria-live="polite">Login की स्थिति जाँच रहे हैं...</div><p><a href="index.html">← Home Page</a></p></section>
 </main>
 <dialog id="customerNotice" class="mhs-notice notice-modal" aria-labelledby="customerNoticeTitle" aria-describedby="customerNoticeBody"><div class="notice-top"><span><span aria-hidden="true">📢</span> IMPORTANT NOTICE · जरूरी सूचना</span><button type="button" class="notice-close" id="customerNoticeClose" aria-label="Close notice">×</button></div><div class="notice-content"><h2 class="notice-title" id="customerNoticeTitle"></h2><p class="notice-body" id="customerNoticeBody"></p><small class="notice-date" id="customerNoticeDate"></small></div><div class="notice-footer"><button type="button" class="notice-ok" id="customerNoticeOK" autofocus>ठीक है · View Account</button></div></dialog><script type="module">
+import {walletSummary} from './wallet-summary.js';
 import {auth,db} from './firebase-config.js';
 import {formatDeliveryAddress,serviceWhatsAppMessage} from './service-message.js';
 import {readLabel,officialRegister,promoMessage,recordSeen} from './identity.js';
@@ -220,9 +221,7 @@ async function showRefCustomers(uid,current){
 }
 async function showWallet(uid,current){
  try{const [ls,ws]=await Promise.all(['walletLedger','withdrawalRequests'].map(n=>getDocs(query(collection(db,n),where('customerUid','==',uid)))));if(current!==generation)return;
- const credits=ls.docs.map(x=>x.data()).filter(d=>d.type==='referral_credit');const withdrawals=ws.docs.map(x=>x.data()).filter(d=>['pending','approved','paid'].includes(d.status));
- const sum=rows=>rows.reduce((a,d)=>{if(typeof d.amount!=='number'||!Number.isFinite(d.amount)||d.amount<0)throw Error('Invalid amount');return a+Math.round(d.amount*100)},0);
- const earned=sum(credits), balance=earned-sum(withdrawals);const money=n=>'₹'+(n/100).toFixed(2);
+ const {earned,balance}=walletSummary(ls.docs.map(x=>x.data()),ws.docs.map(x=>x.data()));const money=n=>'₹'+(n/100).toFixed(2);
  $('earningsSummary').textContent=money(earned);$('walletSummary').textContent=money(balance)+(balance<0?' (जाँच जरूरी)':'');const root=$('withdrawalHistory');root.replaceChildren();const rows=ws.docs.map(s=>s.data()).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));for(const d of rows){const n=document.createElement('div');n.className='payment-entry';n.textContent='₹'+d.amount+' · '+d.status+' · '+(d.createdAt?.toDate?.().toLocaleDateString('en-IN')||'—');root.append(n)}if(!rows.length)root.textContent='अभी कोई Withdrawal Request नहीं है।';
  }catch(e){if(current===generation){$('walletSummary').textContent='रिकॉर्ड उपलब्ध नहीं';$('earningsSummary').textContent='रिकॉर्ड उपलब्ध नहीं'}}
 }
