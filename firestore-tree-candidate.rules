@@ -424,6 +424,70 @@ match /shopCheckoutTests/{id}{
   allow delete: if false;
 }
 
+ 
+// Staged purchase enquiry and confirmed quotation. No collection or disbursement of money.
+match /shopPurchaseSettings/{id}{
+  allow get: if id=='public';
+  allow list,delete: if false;
+  allow create,update: if isAdmin() && id=='public'
+    && request.resource.data.keys().hasOnly(['enabled','updatedAt'])
+    && request.resource.data.keys().hasAll(['enabled','updatedAt'])
+    && request.resource.data.enabled is bool && request.resource.data.updatedAt==request.time;
+}
+match /shopPurchaseRequests/{id}{
+  function validLine(l,target){
+    let p=get(/databases/$(database)/documents/shopProducts/$(l.productId)).data;
+    return l is map && l.keys().hasOnly(['productId','quantity','unitPaise','linePaise'])
+      && l.keys().hasAll(['productId','quantity','unitPaise','linePaise'])
+      && l.productId is string && p.active==true && (target==0 || (p.kind=='product' && packageIncludes(target,l.productId)))
+      && l.quantity is int && l.quantity>=1 && l.quantity<=100
+      && l.unitPaise is int && l.unitPaise==p.pricePaise
+      && l.linePaise is int && l.linePaise==l.quantity*l.unitPaise;
+  }
+  function lineOk(ls,i,target){return ls.size()<=i || validLine(ls[i],target);}
+  function lineAmount(ls,i){return ls.size()<=i?0:ls[i].linePaise;}
+  function validCart(d){
+    return d.lines is list && d.lines.size()>=1 && d.lines.size()<=5
+      && d.packageTargetPaise is int && d.packageTargetPaise in [0,99900,249900,499900,999900]
+      && (d.packageTargetPaise==0 || d.totalPaise==d.packageTargetPaise)
+      && lineOk(d.lines,0,d.packageTargetPaise) && lineOk(d.lines,1,d.packageTargetPaise) && lineOk(d.lines,2,d.packageTargetPaise) && lineOk(d.lines,3,d.packageTargetPaise) && lineOk(d.lines,4,d.packageTargetPaise)
+      && d.totalPaise is int && d.totalPaise>=10000 && d.totalPaise<=100000000
+      && d.totalPaise==lineAmount(d.lines,0)+lineAmount(d.lines,1)+lineAmount(d.lines,2)+lineAmount(d.lines,3)+lineAmount(d.lines,4);
+  }
+
+  function customerChange(){
+    return isOwner(resource.data.customerUid) && customerOpen(request.auth.uid)
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','customerAt'])
+      && request.resource.data.customerAt==request.time
+      && ((resource.data.status in ['requested','quoted'] && request.resource.data.status=='cancelled')
+        || (resource.data.status=='quoted' && request.resource.data.status=='confirmed'
+          && resource.data.quoteExpiresAt>request.time));
+  }
+  function companyChange(){
+    return isAdmin() && request.resource.data.reviewedBy==request.auth.uid
+      && request.resource.data.reviewedAt==request.time
+      && ((resource.data.status=='requested' && request.resource.data.status=='quoted'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','reviewedBy','deliveryPaise','payablePaise','quoteExpiresAt'])
+        && request.resource.data.deliveryPaise is int && request.resource.data.deliveryPaise>=0 && request.resource.data.deliveryPaise<=1000000
+        && request.resource.data.payablePaise==resource.data.totalPaise+request.resource.data.deliveryPaise
+        && request.resource.data.quoteExpiresAt is timestamp && request.resource.data.quoteExpiresAt>request.time
+        && request.resource.data.quoteExpiresAt<=request.time+duration.value(2,'d'))
+        || (resource.data.status in ['requested','quoted','confirmed'] && request.resource.data.status=='cancelled'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','reviewedBy'])));
+  }
+  allow create: if signedIn() && customerOpen(request.auth.uid)
+    && exists(/databases/$(database)/documents/shopPurchaseSettings/public)
+    && get(/databases/$(database)/documents/shopPurchaseSettings/public).data.enabled==true
+    && request.resource.data.keys().hasOnly(['customerUid','lines','totalPaise','packageTargetPaise','method','status','createdAt'])
+    && request.resource.data.keys().hasAll(['customerUid','lines','totalPaise','packageTargetPaise','method','status','createdAt'])
+    && request.resource.data.customerUid==request.auth.uid
+    && request.resource.data.method in ['cash','upi'] && request.resource.data.status=='requested'
+    && request.resource.data.createdAt==request.time && validCart(request.resource.data);
+  allow get,list: if isAdmin() || (signedIn() && resource.data.customerUid==request.auth.uid);
+  allow update: if customerChange() || companyChange();
+  allow delete: if false;
+}
+
  match /{document=**}{allow read,write: if false;}
  }
 }
