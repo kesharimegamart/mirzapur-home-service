@@ -365,12 +365,35 @@ match /shopCheckoutSettings/{id}{
     && request.resource.data.testEnabled is bool
     && request.resource.data.updatedAt==request.time;
 }
+
+// Public item package selection lists; no customer or financial data.
+function packagePrice(id){return id=='basic'?99900:id=='silver'?249900:id=='gold'?499900:id=='diamond'?999900:0;}
+function packageKey(target){return target==99900?'basic':target==249900?'silver':target==499900?'gold':target==999900?'diamond':'invalid';}
+function packageIncludes(target,productId){
+  let p=get(/databases/$(database)/documents/shopPackageCatalogs/$(packageKey(target))).data;
+  return p.active==true && p.targetPaise==target && productId in p.productIds;
+}
+match /shopPackageCatalogs/{id}{
+  allow get: if packagePrice(id)>0;
+  allow list: if isAdmin();
+  allow create,update: if isAdmin() && packagePrice(id)>0
+    && request.resource.data.keys().hasOnly(['targetPaise','productIds','active','updatedAt'])
+    && request.resource.data.keys().hasAll(['targetPaise','productIds','active','updatedAt'])
+    && request.resource.data.targetPaise==packagePrice(id)
+    && request.resource.data.productIds is list && request.resource.data.productIds.size()<=100
+    && request.resource.data.productIds.toSet().size()==request.resource.data.productIds.size()
+    && request.resource.data.active is bool
+    && (!request.resource.data.active || request.resource.data.productIds.size()>0)
+    && request.resource.data.updatedAt==request.time;
+  allow delete: if false;
+}
+
 match /shopCheckoutTests/{id}{
   function validLine(l,target){
     let p=get(/databases/$(database)/documents/shopProducts/$(l.productId)).data;
     return l is map && l.keys().hasOnly(['productId','quantity','unitPaise','linePaise'])
       && l.keys().hasAll(['productId','quantity','unitPaise','linePaise'])
-      && l.productId is string && p.active==true && (target==0 || p.kind=='product')
+      && l.productId is string && p.active==true && (target==0 || (p.kind=='product' && packageIncludes(target,l.productId)))
       && l.quantity is int && l.quantity>=1 && l.quantity<=100
       && l.unitPaise is int && l.unitPaise==p.pricePaise
       && l.linePaise is int && l.linePaise==l.quantity*l.unitPaise;
