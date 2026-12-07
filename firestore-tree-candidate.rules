@@ -312,9 +312,7 @@ match /treeViews/{uid}{
   allow create,update: if isAdmin() && exists(/databases/$(database)/documents/customers/$(uid))
     && request.resource.data.keys().hasOnly(['rootId','nodes','updatedAt'])
     && request.resource.data.keys().hasAll(['rootId','nodes','updatedAt'])
-    && request.resource.data.rootId is string && request.resource.data.rootId.matches('^MHS-C[0-9]{4,8}
- }
-})
+    && request.resource.data.rootId is string && request.resource.data.rootId.matches('^MHS-C[0-9]{4,8}$')
     && request.resource.data.nodes is list && request.resource.data.nodes.size()<=510
     && request.resource.data.updatedAt==request.time;
   allow delete: if false;
@@ -340,6 +338,20 @@ match /treeJoinRequests/{uid}{
     && getAfter(/databases/$(database)/documents/referralProfiles/$(uid)).data.referrerUid==request.resource.data.parentUid
     && getAfter(/databases/$(database)/documents/customers/$(uid)).data.createdAt==request.time;
   allow update,delete: if false;
+}
+
+ 
+// Private stock register; manual counts only, no automatic fulfilment or payment.
+match /shopStock/{id}{
+  allow get,list: if isAdmin();
+  allow create,update: if isAdmin()
+    && exists(/databases/$(database)/documents/shopProducts/$(id))
+    && request.resource.data.keys().hasOnly(['quantity','note','updatedAt','updatedBy'])
+    && request.resource.data.keys().hasAll(['quantity','note','updatedAt','updatedBy'])
+    && request.resource.data.quantity is int && request.resource.data.quantity>=0 && request.resource.data.quantity<=1000000
+    && request.resource.data.note is string && request.resource.data.note.size()<=250
+    && request.resource.data.updatedAt==request.time && request.resource.data.updatedBy==request.auth.uid;
+  allow delete: if false;
 }
 
  match /{document=**}{allow read,write: if false;}
