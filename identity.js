@@ -12,7 +12,7 @@ export async function assignLabel(db,uid,kind,legacyCode){
   const id=kind==='staff'?'MHS-S'+String(number).padStart(3,'0'):'MHS-C'+String(number).padStart(4,'0');
   const code=kind==='staff'?'S'+String(number).padStart(3,'0'):'MHS'+String(1000+number);
   const alias=doc(db,'shortCodes',code),aliasSnap=await tx.get(alias);
-  if(aliasSnap.exists())throw Error('Short code collision: contact admin');
+  if(aliasSnap.exists())throw Error('Short code collision: contact support team');
   const data={kind,displayId:id,code,number};
   tx.set(counter,{last:number});tx.set(ref,{...data,createdAt:serverTimestamp()});tx.set(alias,{legacyCode,kind});
   return data;

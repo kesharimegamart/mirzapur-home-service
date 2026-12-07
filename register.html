@@ -32,7 +32,7 @@
 <p class="hint">मोबाइल नंबर और पासवर्ड से Login होगा। अभी OTP सत्यापन नहीं है। पासवर्ड सुरक्षित रखें।</p>
 <div class="form-segment">03 · Account &amp; referral</div><label for="password">पासवर्ड</label><input id="password" required type="password" minlength="8" autocomplete="new-password">
 <label for="referral">Referral / Staff Code (वैकल्पिक)</label><input id="referral" maxlength="32" placeholder="Referral या Staff Code">
-<p class="hint">Registration के बाद Subscription inactive रहेगा। Referral Code और Payment की पुष्टि Admin/सुरक्षित Backend करेगा। पुष्टि से पहले कोई Commission नहीं जुड़ेगा।</p>
+<p class="hint">Registration के बाद Subscription inactive रहेगा। Referral Code और Payment की पुष्टि हमारी टीम सुरक्षित तरीके से करेगी। पुष्टि से पहले कोई Commission नहीं जुड़ेगा।</p>
 <div class="terms"><label for="acceptTerms"><input type="checkbox" id="acceptTerms" required><span>मैं <a href="policies.html#terms" target="_blank" rel="noopener">Terms &amp; Conditions</a>, <a href="policies.html#privacy" target="_blank" rel="noopener">Privacy Policy</a>, <a href="policies.html#referral" target="_blank" rel="noopener">Referral Policy</a> और <a href="policies.html#refund" target="_blank" rel="noopener">Refund Policy</a> पढ़कर स्वीकार करता/करती हूँ।</span></label></div>
 <label><input type="checkbox" id="shareMobile" style="width:auto"> मेरे Referral देने वाले व्यक्ति को Renewal की जानकारी और मेरा मोबाइल नंबर साझा करने की अनुमति है।</label><button id="submit" type="submit">Register</button>
 </form><div id="status" role="status" aria-live="polite"></div><p class="links">पहले से Customer ID है? <a href="login.html">Customer Login</a></p>
@@ -74,7 +74,7 @@ form.addEventListener('submit',async e=>{
  let accountCreated=false;
  try{
   referredBy=await resolveCode(db,referredBy);
-  let staffUid=null,referrerUid=null;if(referredBy.startsWith('S-')){const code=await getDoc(doc(db,'staffCodes',referredBy));if(!code.exists()||code.data().active!==true)throw Error('Staff Code inactive or invalid.');staffUid=code.data().staffUid;}else if(referredBy){if(!/^MHS[A-Z0-9_-]+$/.test(referredBy))throw Error('Invalid Customer Referral Code.');const code=await getDoc(doc(db,'customerReferralCodes',referredBy));if(!code.exists()||typeof code.data().customerUid!=='string')throw Error('Referral Code उपलब्ध नहीं है। Code जाँचें या Admin से संपर्क करें।');referrerUid=code.data().customerUid;}
+  let staffUid=null,referrerUid=null;if(referredBy.startsWith('S-')){const code=await getDoc(doc(db,'staffCodes',referredBy));if(!code.exists()||code.data().active!==true)throw Error('Staff Code inactive or invalid.');staffUid=code.data().staffUid;}else if(referredBy){if(!/^MHS[A-Z0-9_-]+$/.test(referredBy))throw Error('Invalid Customer Referral Code.');const code=await getDoc(doc(db,'customerReferralCodes',referredBy));if(!code.exists()||typeof code.data().customerUid!=='string')throw Error('Referral Code उपलब्ध नहीं है। Code जाँचें या हमारी सहायता टीम से संपर्क करें।');referrerUid=code.data().customerUid;}
   const credential=await createUserWithEmailAndPassword(auth,email,password);
   accountCreated=true;
   const user=credential.user;
@@ -95,7 +95,7 @@ form.addEventListener('submit',async e=>{
  }catch(err){
   status.className='error';
   status.textContent=accountCreated
-   ? 'Login अकाउंट बन गया है, लेकिन Customer Profile सेव नहीं हुई: '+(err.code||err.message)+'। दोबारा Register न करें; Admin से सहायता लें।'
+   ? 'Login अकाउंट बन गया है, लेकिन Customer Profile सेव नहीं हुई: '+(err.code||err.message)+'। दोबारा Register न करें; हमारी सहायता टीम से सहायता लें।'
    : 'Registration विफल: '+(err.code||err.message);
  }finally{submit.disabled=false;}
 });
