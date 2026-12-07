@@ -451,11 +451,12 @@ match /shopPaymentSettings/{id}{
 match /shopPaymentRefs/{key}{
   allow get: if isAdmin();
   allow list,update,delete: if false;
-  allow create: if isAdmin() && shopPaymentOpen()
+  allow create: if isAdmin()
     && key.matches('^(UPI|CASH)-[A-Z0-9]{6,40}$')
     && request.resource.data.keys().hasOnly(['orderId','createdAt'])
     && request.resource.data.keys().hasAll(['orderId','createdAt'])
     && request.resource.data.orderId is string && request.resource.data.createdAt==request.time
+    && get(/databases/$(database)/documents/shopPurchaseRequests/$(request.resource.data.orderId)).data.status=='payment_pending'
     && getAfter(/databases/$(database)/documents/shopPurchaseRequests/$(request.resource.data.orderId)).data.status=='paid'
     && getAfter(/databases/$(database)/documents/shopPurchaseRequests/$(request.resource.data.orderId)).data.paymentKey==key;
 }
@@ -520,7 +521,7 @@ match /shopPurchaseRequests/{id}{
       && request.resource.data.paymentSubmittedAt==request.time;
   }
   function paymentReview(){
-    return isAdmin() && shopPaymentOpen() && resource.data.status=='payment_pending'
+    return isAdmin() && resource.data.status=='payment_pending'
       && request.resource.data.reviewedBy==request.auth.uid && request.resource.data.reviewedAt==request.time
       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedBy','reviewedAt','receivedPaise'])
       && ((request.resource.data.status=='paid'
