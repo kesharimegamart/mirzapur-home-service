@@ -44,7 +44,8 @@ import {createUserWithEmailAndPassword,signOut} from 'https://www.gstatic.com/fi
 import {doc,getDoc,setDoc,writeBatch,serverTimestamp,Timestamp} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
 const $=id=>document.getElementById(id);
 const form=$('registration'),status=$('status'),submit=$('submit');
-const prefill=new URLSearchParams(location.search).get('ref');
+const params=new URLSearchParams(location.search);const prefill=params.get('ref');const side=params.get('side');const requestedSide=['L','R'].includes(side)?side:null;
+if(requestedSide){const n=document.createElement('p');n.textContent='Tree preference: '+(requestedSide==='L'?'LEFT':'RIGHT')+' — कंपनी की पुष्टि पर पोजीशन मिलेगी। रजिस्ट्रेशन मुफ्त है।';n.style.cssText='background:#f1e7ff;color:#5a228f;padding:12px;border-radius:10px;font-weight:700';form.before(n)}
 if(prefill)$('referral').value=prefill.trim().slice(0,32).toUpperCase();
 let coordinates=null, gpsPending=false;
 $('gps').addEventListener('click',()=>{
@@ -75,6 +76,7 @@ form.addEventListener('submit',async e=>{
  try{
   referredBy=await resolveCode(db,referredBy);
   let staffUid=null,referrerUid=null;if(referredBy.startsWith('S-')){const code=await getDoc(doc(db,'staffCodes',referredBy));if(!code.exists()||code.data().active!==true)throw Error('Staff Code inactive or invalid.');staffUid=code.data().staffUid;}else if(referredBy){if(!/^MHS[A-Z0-9_-]+$/.test(referredBy))throw Error('Invalid Customer Referral Code.');const code=await getDoc(doc(db,'customerReferralCodes',referredBy));if(!code.exists()||typeof code.data().customerUid!=='string')throw Error('Referral Code उपलब्ध नहीं है। Code जाँचें या हमारी सहायता टीम से संपर्क करें।');referrerUid=code.data().customerUid;}
+  if(requestedSide){if(!referrerUid||!prefill||$('referral').value.trim().toUpperCase()!==prefill.trim().toUpperCase())throw Error('Tree invitation का Referral Code न बदलें। सामान्य registration के लिए बिना side वाला link खोलें।');const cfg=await getDoc(doc(db,'treeSettings','public'));if(!cfg.exists()||cfg.data().enabled!==true)throw Error('Left/Right placement अभी चालू नहीं है। सामान्य registration के लिए Home से खोलें।');}
   const credential=await createUserWithEmailAndPassword(auth,email,password);
   accountCreated=true;
   const user=credential.user;
@@ -88,6 +90,7 @@ form.addEventListener('submit',async e=>{
   batch.set(doc(db,'customerReferralCodes',profile.referralCode),{customerUid:user.uid});
   if(staffUid)batch.set(doc(db,'staffLeads',user.uid),{staffUid,customerName:name,createdAt:serverTimestamp(),endAt:null,firstPaid:false});
   if(referrerUid)batch.set(doc(db,'referralProfiles',user.uid),{referrerUid,name,planName:'Payment Pending',endAt:Timestamp.fromMillis(0),mobile:profile.shareMobile?mobile:''});
+  if(requestedSide)batch.set(doc(db,'treeJoinRequests',user.uid),{parentUid:referrerUid,side:requestedSide,createdAt:serverTimestamp()});
   await batch.commit();
   await signOut(auth);
   form.reset();coordinates=null;$('clearGps').hidden=true;$('gpsStatus').textContent='आपकी अनुमति से लोकेशन केवल डिलीवरी के लिए सेव होगी।';status.className='ok';
