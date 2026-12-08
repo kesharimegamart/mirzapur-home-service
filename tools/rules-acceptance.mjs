@@ -59,10 +59,15 @@ try{
  assert.equal(await qty(),3);
  const skus=['a1','a2','a3','a4','a5'];
  await env.withSecurityRulesDisabled(async c=>{const db=c.firestore();for(const id of skus){await setDoc(d(db,'shopProducts/'+id),{name:id,kind:'product',category:'Test',mrpPaise:10000,pricePaise:8500,active:true,availableQty:5,maxPerOrder:10,description:'',imageUrl:'',updatedAt:Timestamp.now()});await setDoc(d(db,'shopProductPrivate/'+id),{costPaise:6000,expensePaise:0,budgetBps:1500,updatedAt:Timestamp.now()})}});
+ console.log('Five-product create');
  await assertSucceeds(setDoc(d(a,'shopPurchaseRequests/multi'),{...order('buyer-a'),lines:skus.map(productId=>({productId,quantity:1,unitPaise:8500,linePaise:8500})),totalPaise:42500}));
+ await assertFails(setDoc(d(a,'shopPurchaseRequests/duplicate-multi'),{...order('buyer-a'),lines:skus.map((productId,i)=>({productId:i===4?skus[0]:productId,quantity:1,unitPaise:8500,linePaise:8500})),totalPaise:42500}));
+ await assertFails(setDoc(d(a,'shopPurchaseRequests/false-total'),{...order('buyer-a'),lines:skus.map(productId=>({productId,quantity:1,unitPaise:8500,linePaise:8500})),totalPaise:42499}));
+ console.log('Five-product quote');
  {const batch=writeBatch(admin);for(const id of skus)batch.update(d(admin,'shopProducts/'+id),stock('multi',4));batch.update(d(admin,'shopPurchaseRequests/multi'),{...quote(),itemNames:skus,payablePaise:43000});await assertSucceeds(batch.commit())}
  await assertSucceeds(updateDoc(d(a,'shopPurchaseRequests/multi'),{status:'confirmed',customerAt:serverTimestamp()}));
  await assertSucceeds(updateDoc(d(a,'shopPurchaseRequests/multi'),{status:'payment_pending',paymentKey:'UPI-MULTI001',paymentSubmittedAt:serverTimestamp()}));
+ console.log('Five-product payment');
  {const batch=writeBatch(admin);batch.set(d(admin,'shopPaymentRefs/UPI-MULTI001'),{orderId:'multi',createdAt:serverTimestamp()});batch.set(d(admin,'shopSaleSnapshots/multi'),snapshot(skus));batch.update(d(admin,'shopPurchaseRequests/multi'),{status:'paid',receivedPaise:43000,stockReserved:false,paidAt:serverTimestamp(),...audit()});await assertSucceeds(batch.commit())}
  for(const id of skus)assert.equal((await getDoc(d(admin,'shopProducts/'+id))).data().availableQty,4);
  console.log('Local candidate rules acceptance smoke tests passed');

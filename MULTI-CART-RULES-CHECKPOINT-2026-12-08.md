@@ -1,0 +1,1 @@
+The previous CI run failed at the five-product create with Firestore's 1000 expression ceiling. This revision reduces repeated cart indexing and pairwise comparisons, uses unique typed product IDs and exact total, keeps product/quantity/price checks, and separates update clauses. Added negative duplicate and wrong-total tests; results pending. No live Firebase rules changed.
