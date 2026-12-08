@@ -45,7 +45,7 @@ import {doc,getDoc,setDoc,writeBatch,serverTimestamp,Timestamp} from 'https://ww
 const $=id=>document.getElementById(id);
 const form=$('registration'),status=$('status'),submit=$('submit');
 const params=new URLSearchParams(location.search);const prefill=params.get('ref');const side=params.get('side');const requestedSide=['L','R'].includes(side)?side:null;
-if(requestedSide){const n=document.createElement('p');n.textContent='Tree preference: '+(requestedSide==='L'?'LEFT':'RIGHT')+' — कंपनी की पुष्टि पर पोजीशन मिलेगी। रजिस्ट्रेशन मुफ्त है।';n.style.cssText='background:#f1e7ff;color:#5a228f;padding:12px;border-radius:10px;font-weight:700';form.before(n)}
+if(requestedSide){const n=document.createElement('p');n.textContent='Tree preference: '+(requestedSide==='L'?'LEFT':'RIGHT')+' — सिस्टम अपने आप खाली पोजीशन खोजेगा। रजिस्ट्रेशन मुफ्त है।';n.style.cssText='background:#f1e7ff;color:#5a228f;padding:12px;border-radius:10px;font-weight:700';form.before(n)}
 if(prefill)$('referral').value=prefill.trim().slice(0,32).toUpperCase();if(requestedSide&&prefill)$('referral').readOnly=true;
 let coordinates=null,gpsPending=false,confirmation=null,sentMobile='',sending=false,submitting=false;
 const sender=otpSender('otpCaptcha');
@@ -105,7 +105,7 @@ form.addEventListener('submit',async e=>{
   await batch.commit();
   await signOut(auth);
   form.reset();confirmation=null;sentMobile='';sender.clear();$('otpStatus').textContent='';coordinates=null;$('clearGps').hidden=true;$('gpsStatus').textContent='आपकी अनुमति से लोकेशन केवल डिलीवरी के लिए सेव होगी।';status.className='ok';
-  status.textContent='Customer ID बन गई है। Subscription अभी Inactive है। Referral में नाम जुड़ गया है (यदि Referral Code इस्तेमाल किया गया है)। कमीशन केवल सत्यापित भुगतान के बाद मिलेगा।';
+  status.textContent='Registration सफल है। Subscription अभी Inactive है। Referral Code इस्तेमाल करने पर Referral रिकॉर्ड जुड़ गया है। यदि LEFT/RIGHT चुना है तो पोजीशन अपने आप निर्धारित होगी; My Network में स्थिति देखें। मुफ्त Registration से कोई कमीशन नहीं मिलता।';
  }catch(err){
   // Delete only the just-created, unlinked phone-only identity when the password identity already exists.
   if(newPhoneUser&&!linked&&phoneUser&&!phoneUser.email&&['auth/email-already-in-use','auth/credential-already-in-use'].includes(err.code)){try{await deleteUser(phoneUser)}catch{}}
