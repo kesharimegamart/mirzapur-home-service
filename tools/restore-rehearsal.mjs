@@ -1,0 +1,12 @@
+// Local rehearsal only. No production credentials, hosts or project parameters.
+import {readFile} from 'node:fs/promises';
+import {inspectSnapshot} from '../snapshot-inspector.js';
+const file=process.argv[2],apply=process.argv[3]==='--emulator-write';
+if(!file||process.argv.length>(apply?4:3))throw Error('Usage: node restore-rehearsal.mjs snapshot.json [--emulator-write]');
+const raw=JSON.parse(await readFile(file,'utf8')),report=inspectSnapshot(raw);
+const root='projects/demo-mhs-restore/databases/(default)/documents/';
+function encode(v){if(v===null)return {nullValue:null};if(typeof v==='string')return {stringValue:v};if(typeof v==='boolean')return {booleanValue:v};if(typeof v==='number'){if(!Number.isFinite(v))throw Error('Invalid number');return Number.isSafeInteger(v)?{integerValue:String(v)}:{doubleValue:v}}if(Array.isArray(v))return {arrayValue:{values:v.map(encode)}};if(v&&typeof v==='object'){if(v.type==='firestore/timestamp/1.0'||(Object.keys(v).length===2&&'seconds'in v&&'nanoseconds'in v)){if(!Number.isSafeInteger(v.seconds)||!Number.isInteger(v.nanoseconds)||v.nanoseconds<0||v.nanoseconds>=1e9)throw Error('Invalid timestamp');return {timestampValue:new Date(v.seconds*1000).toISOString().replace(/\.\d{3}Z$/,'.'+String(v.nanoseconds).padStart(9,'0')+'Z')}}if('type'in v&&typeof v.type==='string'&&v.type.startsWith('firestore/'))throw Error('Unsupported Firestore serialized type');return {mapValue:{fields:Object.fromEntries(Object.entries(v).map(([k,x])=>[k,encode(x)]))}}}throw Error('Unsupported value')}
+const writes=report.docs.map(d=>({update:{name:root+d.path,fields:Object.fromEntries(Object.entries(d.data).map(([k,v])=>[k,encode(v)]))},currentDocument:{exists:false}}));
+console.log('Snapshot schema',report.schema,'documents',writes.length,'mode',apply?'local emulator only':'dry-run');
+if(apply){const url='http://127.0.0.1:8080/v1/projects/demo-mhs-restore/databases/(default)/documents:commit';for(let i=0;i<writes.length;i+=100){const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({writes:writes.slice(i,i+100)}),redirect:'error'});if(!response.ok)throw Error('Emulator batch rejected at '+i+': '+(await response.text()).slice(0,500));console.log('Created',Math.min(i+100,writes.length))}}
+console.log(apply?'Rehearsal writes completed; verify emulator records manually.':'Dry-run complete; nothing written.');
