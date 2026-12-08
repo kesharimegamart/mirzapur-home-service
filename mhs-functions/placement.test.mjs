@@ -49,4 +49,25 @@ assert.throws(()=>checkedEdges([{parent:'x',child:'x',side:'L',parentId:'MHS-C00
 assert.equal((await db.collection('treeHistory').get()).size,1);
 assert.equal((await db.collection('walletLedger').get()).size,0);
 console.log('Prospective private tree history and retry protection passed');
+const {calculateSellerCredits,settleVerifiedServiceSale}=await import('./retail-seller-settlement.js');
+const fixture={grossPaise:100000,taxPaise:0,costPaise:60000,refundPaise:0,buyerUid:'buyer',sellers:['seller1','seller2','seller3','seller4','seller5','seller6','seller7','seller8']};
+const calc=calculateSellerCredits(fixture);assert.equal(calc.totalPaise,25000);assert.deepEqual(calc.entries.map(e=>e.amountPaise),[10000,3000,2750,2500,2250,2000,1500,1000]);
+assert.equal(calculateSellerCredits({...fixture,priorDirect:{uid:'seller1',amountPaise:10000}}).entries.length,7);
+assert.throws(()=>calculateSellerCredits({...fixture,refundPaise:1}),/final/);
+assert.throws(()=>calculateSellerCredits({...fixture,costPaise:80000}),/margin/);
+assert.throws(()=>calculateSellerCredits({...fixture,sellers:['buyer']}),/self/);
+assert.equal((await settleVerifiedServiceSale(db,'service-test')).status,'disabled');
+const {Timestamp}=await import('firebase-admin/firestore');const stamp=n=>Timestamp.fromMillis(n);
+await d('sellerSettlementSettings','private').set({enabled:true,policyVersion:'retail-service-v1',effectiveAt:stamp(1000)});
+await d('customers','buyer').set({accountStatus:'active'});
+await d('admins','reviewer').set({active:true});
+for(const uid of fixture.sellers){await d('customers',uid).set({accountStatus:'active'});await d('verifiedSellers',uid).set({status:'active',agreementRef:'test-agreement',noPurchaseRequired:true,authorizedAt:stamp(1200)})}
+await d('paymentRequests','service-test').set({status:'approved',customerUid:'buyer',amount:1000,reviewedAt:stamp(3000)});
+await d('sellerSaleAttributions','service-test').set({kind:'retail_service',buyerUid:'buyer',verified:true,recordedAt:stamp(2000),sellers:fixture.sellers.map(uid=>({uid,contributionRef:'test-evidence'}))});
+await assert.rejects(settleVerifiedServiceSale(db,'service-test'),/review required/);
+await d('verifiedServiceSaleReviews','service-test').set({status:'approved_final_sale',kind:'retail_service',buyerUid:'buyer',grossPaise:100000,taxPaise:0,costPaise:60000,refundPaise:0,entitlementVerified:true,noPurchaseToEarn:true,refundReviewComplete:true,receiptVerified:true,reviewedBy:'reviewer',reviewedAt:stamp(4000),evidenceRef:'test-receipt'});
+await d('walletLedger','ref_service-test').set({type:'referral_credit',customerUid:'seller1',sourceCustomerUid:'buyer',paymentRequestId:'service-test',amount:100});
+const results=await Promise.all([settleVerifiedServiceSale(db,'service-test'),settleVerifiedServiceSale(db,'service-test')]);assert.deepEqual(results.map(x=>x.status).sort(),['already-settled','settled']);assert.equal((await db.collection('walletLedger').get()).size,8);
+const settlement=(await d('sellerSettlements','service-test').get()).data();assert.equal(settlement.totalPaise,25000);assert.equal(settlement.entries.reduce((s,e)=>s+e.amountPaise,0),15000);
+console.log('Verified service sale settlement candidate: actual emulator transactions, disabled default, prior credit offset, cap, self-sale and replay checks passed');
 await db.terminate();

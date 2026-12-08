@@ -376,7 +376,7 @@ async function walletSnapshot(uid){
  const {query,where}=await import('https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js');
  const [l,w]=await Promise.all(['walletLedger','withdrawalRequests'].map(n=>getDocs(query(collection(db,n),where('customerUid','==',uid)))));
  const sum=rows=>rows.reduce((n,s)=>{const a=s.data().amount;if(typeof a!=='number'||!Number.isFinite(a)||a<0)throw Error('Invalid wallet ledger');return n+Math.round(a*100)},0);
- const credits=sum(l.docs.filter(s=>s.data().type==='referral_credit')),debits=sum(w.docs.filter(s=>['pending','approved','paid'].includes(s.data().status)));
+ const credits=sum(l.docs.filter(s=>['referral_credit','retail_sale_credit'].includes(s.data().type))),debits=sum(w.docs.filter(s=>['pending','approved','paid'].includes(s.data().status)));
  return {balance:credits-debits,pending:w.docs.some(s=>['pending','approved'].includes(s.data().status))};
 }
 let withdrawalBusy=false;
