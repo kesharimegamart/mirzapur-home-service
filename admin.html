@@ -422,11 +422,10 @@ async function verifyAdmin(user){
  }catch(err){if(generation!==adminAuthGeneration)return;hideDashboard();showStatus('Admin Verification Failed: '+(err.code||err.message),true)}
 }
 try{
- const config=await import('./firebase-config.js');
+ const companySession=await import('./company-session.js');
  const authLib=await import('https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js');
  const fs=await import('https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js');
- const appLib=await import('https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js');
- const adminApp=appLib.getApps().find(a=>a.name==='mhs-admin')||appLib.initializeApp(config.auth.app.options,'mhs-admin');auth=authLib.getAuth(adminApp);db=fs.getFirestore(adminApp);await authLib.setPersistence(auth,authLib.browserSessionPersistence);
+ auth=companySession.auth;db=companySession.db;
  signOut=authLib.signOut;({getDocs,collection,doc,getDoc,setDoc,updateDoc,serverTimestamp,runTransaction,Timestamp}=fs);
  $('loginForm').addEventListener('submit',async e=>{
   e.preventDefault();$('loginBtn').disabled=true;showStatus('Login जाँच रहे हैं...');
