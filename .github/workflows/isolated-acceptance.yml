@@ -31,3 +31,5 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm run test:rules
       - run: npm run test:restore
+      - run: npm install --prefix mhs-functions --no-audit --no-fund
+      - run: npm run test:placement
