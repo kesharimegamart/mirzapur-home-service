@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sales Partner | Mirzapur Home Service</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f5f7fa;color:#1e293b;font:16px system-ui,sans-serif}header{background:#143b32;color:white;padding:22px}header a{color:white}main{max-width:760px;margin:auto;padding:16px}section{background:white;padding:20px;border:1px solid #dce5e2;border-radius:15px;margin-bottom:14px}h1,h2{margin:0 0 12px}button{background:#17643f;color:white;border:0;border-radius:10px;padding:13px;font:inherit;width:100%;margin-top:14px}button:disabled{opacity:.55}label{display:flex;align-items:flex-start;gap:10px}input{width:20px;height:20px;flex-shrink:0}small{color:#52665e}article{padding:12px;border-bottom:1px solid #dce5e2;overflow-wrap:anywhere}a{color:#17643f}[hidden]{display:none!important}</style></head>
+<body><header><a id="back" href="login.html">← My Account</a><h1>Sales Partner</h1><div>Mirzapur Home Service · स्वतंत्र बिक्री सहयोग</div></header><main>
+<section id="intro"><h2>मुफ्त आवेदन</h2><p>ग्राहक के रूप में सामान और सेवा खरीदना अलग है। बिक्री सहयोगी बनने के लिए अलग, मुफ्त आवेदन करें। किसी Service Plan, Item Package, ID Upgrade या निवेश की आवश्यकता नहीं है।</p><p>यह आवेदन है, विक्रेता नियुक्ति या कमीशन की मंजूरी नहीं। कंपनी की पहचान जांच, लागू लिखित समझौता और बिक्री नीति की पुष्टि के बाद ही अलग से अधिकृत किया जा सकेगा। वास्तविक पात्र बिक्री के बिना कोई कमाई नहीं; नए सदस्य जोड़ने पर कोई भुगतान नहीं।</p><p><a href="policies.html">कंपनी की मौजूदा नीतियां</a></p></section>
+<section><p id="status" role="status" aria-live="polite">Login जांच रहे हैं…</p><div id="apply" hidden><label><input id="consent" type="checkbox">मैं केवल मुफ्त Sales Partner आवेदन करना चाहता/चाहती हूं। कोई खरीद आवश्यक नहीं और कोई निश्चित आय का वादा नहीं है।</label><button type="button" id="send" disabled>आवेदन भेजें</button></div><div id="queue" hidden></div></section></main>
+<script type="module">
+import {auth,db} from './firebase-config.js';
+import {onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
+import {doc,getDoc,setDoc,collection,getDocs,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
+const $=id=>document.getElementById(id),company=new URLSearchParams(location.search).get('mode')==='company';
+let generation=0,current=null,busy=false;
+const status=t=>$('status').textContent=t;
+if(company){$('back').href='admin.html';$('back').textContent='← Admin';$('intro').hidden=true;}
+$('consent').onchange=()=>{$('send').disabled=!$('consent').checked||busy||!current};
+onAuthStateChanged(auth,async u=>{
+ const token=++generation;current=null;busy=false;$('apply').hidden=true;$('queue').hidden=true;$('queue').replaceChildren();$('consent').checked=false;$('send').disabled=true;
+ if(!u){status('पहले Login करें।');return}
+ try{
+  if(company){
+   const a=await getDoc(doc(db,'admins',u.uid));if(token!==generation)return;
+   if(a.data()?.active!==true)throw Error('Admin access required');
+   const snap=await getDocs(collection(db,'sellerInterest'));if(token!==generation)return;
+   $('queue').hidden=false;status('आवेदन: '+snap.size+' · केवल समीक्षा। कोई नियुक्ति या Wallet भुगतान नहीं।');
+   for(const d of snap.docs){const p=document.createElement('article');p.textContent='Customer UID: '+d.id+' · आवेदन प्राप्त · '+(d.data().createdAt?.toDate?.().toLocaleString('hi-IN')||'—');$('queue').append(p)}
+   return;
+  }
+  const c=await getDoc(doc(db,'customers',u.uid));if(token!==generation)return;
+  if(!c.exists()||(c.data().accountStatus||'active')!=='active')throw Error('Customer account required');
+  const v=await getDoc(doc(db,'sellerInterest',u.uid));if(token!==generation)return;
+  if(v.exists()){status('आपका आवेदन प्राप्त है। कंपनी की अलग जांच और समझौता बाकी है। कोई नई कमीशन पात्रता अभी नहीं बनी।');return}
+  current=u.uid;status('आवेदन मुफ्त है।');$('apply').hidden=false;
+ }catch(e){if(token===generation)status('आवेदन सुविधा अभी उपलब्ध नहीं: '+(e.code||e.message))}
+});
+$('send').onclick=async()=>{
+ if(!current||busy||!$('consent').checked)return;
+ const uid=current,token=generation;busy=true;$('send').disabled=true;
+ try{await setDoc(doc(db,'sellerInterest',uid),{customerUid:uid,status:'pending',version:'interest-v1',createdAt:serverTimestamp()});if(token===generation){$('apply').hidden=true;status('आवेदन प्राप्त है। कंपनी की समीक्षा बाकी है।');current=null}}
+ catch(e){if(token===generation)status('आवेदन नहीं भेजा गया: '+(e.code||e.message))}
+ finally{if(token===generation){busy=false;$('send').disabled=!current||!$('consent').checked}}
+};
+</script></body></html>

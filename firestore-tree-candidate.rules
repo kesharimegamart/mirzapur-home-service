@@ -710,6 +710,17 @@ match /shopPurchaseRequests/{id}{
   allow delete: if false;
 }
 
+ // Independent free sales partner interest. This is not seller authorization.
+ match /sellerInterest/{uid}{
+  allow get: if isAdmin() || isOwner(uid);
+  allow list: if isAdmin();
+  allow create: if isOwner(uid) && customerOpen(uid)
+    && request.resource.data.keys().hasOnly(['customerUid','status','version','createdAt'])
+    && request.resource.data.keys().hasAll(['customerUid','status','version','createdAt'])
+    && request.resource.data.customerUid==uid && request.resource.data.status=='pending'
+    && request.resource.data.version=='interest-v1' && request.resource.data.createdAt==request.time;
+  allow update,delete: if false;
+ }
  match /{document=**}{allow read,write: if false;}
  }
 }

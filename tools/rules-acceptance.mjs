@@ -34,6 +34,15 @@ try{
  await assertSucceeds(getDoc(d(a,'walletLedger/old')));
  await assertFails(getDoc(d(b,'walletLedger/old')));
  await assertFails(setDoc(d(a,'walletLedger/new'),{type:'referral_credit',customerUid:'buyer-a',amount:1000}));
+ const interest=uid=>({customerUid:uid,status:'pending',version:'interest-v1',createdAt:serverTimestamp()});
+ await assertSucceeds(setDoc(d(a,'sellerInterest/buyer-a'),interest('buyer-a')));
+ await assertSucceeds(getDoc(d(admin,'sellerInterest/buyer-a')));
+ await assertFails(getDoc(d(b,'sellerInterest/buyer-a')));
+ await assertFails(setDoc(d(a,'sellerInterest/buyer-b'),interest('buyer-b')));
+ await assertFails(setDoc(d(a,'verifiedSellers/buyer-a'),{status:'active',noPurchaseRequired:true}));
+ await assertFails(updateDoc(d(a,'sellerInterest/buyer-a'),{status:'approved'}));
+ await assertFails(updateDoc(d(admin,'sellerInterest/buyer-a'),{status:'approved'}));
+ await assertFails(setDoc(d(b,'sellerInterest/buyer-b'),{...interest('buyer-b'),status:'approved'}));
  await assertSucceeds(setDoc(d(a,'shopPurchaseRequests/one'),order('buyer-a')));
  await assertFails(getDoc(d(b,'shopPurchaseRequests/one')));
  await assertFails(setDoc(d(b,'shopPurchaseRequests/forged'),order('buyer-a')));
