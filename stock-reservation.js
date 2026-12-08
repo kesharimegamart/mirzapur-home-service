@@ -1,0 +1,1 @@
+export function stockChange(available,quantity,release=false){if(!Number.isSafeInteger(available)||available<0||available>1000000||!Number.isSafeInteger(quantity)||quantity<1||quantity>100)throw Error('Invalid stock');const n=available+(release?quantity:-quantity);if(n<0||n>1000000)throw Error('Stock quantity out of range');return n}
