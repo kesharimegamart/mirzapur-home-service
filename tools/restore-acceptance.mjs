@@ -17,7 +17,8 @@ try{
  const dry=run();assert.equal(dry.status,0,dry.stderr);assert.equal((await read('customers/restore-fixture')).status,404);
  const applied=run('--emulator-write');assert.equal(applied.status,0,applied.stderr);
  const customer=await read('customers/restore-fixture');assert.equal(customer.status,200);const fields=(await customer.json()).fields;
- assert.equal(fields.name.stringValue,'Synthetic customer');assert.equal(fields.active.booleanValue,true);assert.equal(fields.amount.integerValue,'8500');assert.equal(fields.items.arrayValue.values[1].stringValue,'two');assert.match(fields.createdAt.timestampValue,/\.123456789Z$/);
+ assert.equal(fields.name.stringValue,'Synthetic customer');assert.equal(fields.active.booleanValue,true);assert.equal(fields.amount.integerValue,'8500');assert.equal(fields.items.arrayValue.values[1].stringValue,'two');// Firestore stores timestamp precision to microseconds, truncating sub-microsecond digits.
+ assert.equal(fields.createdAt.timestampValue,'2026-12-08T00:00:00.123456Z');
  const credit=await read('walletLedger/restore-credit');assert.equal(credit.status,200);assert.equal((await credit.json()).fields.amount.doubleValue,12.75);
  snapshot.collections.customers[0].data.name='Overwrite attempt';await writeFile(file,JSON.stringify(snapshot));
  assert.notEqual(run('--emulator-write').status,0,'Overwrite must fail');
