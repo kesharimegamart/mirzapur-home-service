@@ -1,0 +1,14 @@
+{
+  "name": "mhs-local-acceptance",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:unit": "node commission-reconcile.test.mjs && node payment-amount.test.mjs && node tools/acceptance-unit.mjs",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-mhs-acceptance --config firebase.testing.json \"node tools/rules-acceptance.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.0",
+    "firebase": "12.6.0",
+    "firebase-tools": "^14.0.0"
+  }
+}
