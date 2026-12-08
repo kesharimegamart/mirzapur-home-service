@@ -8,6 +8,7 @@ import {shoppingSummary} from '../shopping-sales-summary.js';
 import {estimateShoppingBudget} from '../shopping-budget-estimate.js';
 import {reservationReport} from '../reservation-report.js';
 import {matchMonth,allocatePool} from '../binary-matching.js';
+import {reviewOperations} from '../operations-review.js';
 assert.equal(discountedPaise(10000,1500),8500);
 assert.equal(productBudget(8500,6000,0,1500).budget,1275);
 assert.throws(()=>productBudget(8500,8000,0,1500));
@@ -28,3 +29,7 @@ assert.equal(reservationReport([{...o,status:'quoted',stockReserved:true,expiryM
 assert.equal(matchMonth(59900,69900).nominalPaise,11980);
 assert.equal(allocatePool([{uid:'a',nominalPaise:20000}],100000).preview,15000);
 console.log('Acceptance arithmetic smoke checks passed');
+
+const review=reviewOperations({payments:[{id:'p1',customerUid:'x',status:'approved',method:'upi',utr:'REF123',amount:100,reviewedMs:t},{id:'p2',customerUid:'y',status:'approved',method:'upi',utr:'ref123',amount:200,reviewedMs:t},{id:'p3',status:'pending'}],ledger:[{id:'ref_p1',type:'referral_credit',customerUid:'z',sourceCustomerUid:'x',paymentRequestId:'p1',amount:10}],withdrawals:[{customerUid:'z',status:'pending',amount:20}],orders:[o],snapshots:new Map([['a',{rates:[{productId:'x',costPaise:6000,expensePaise:0,budgetBps:1500}]}]]),joins:[{id:'a'},{id:'b',placementStatus:'review'}],edges:[{child:'a'}],month:'2026-12'});
+assert.equal(review.pendingPayments,1);assert.equal(review.pendingWithdrawals,1);assert.equal(review.pendingTree,1);assert.equal(review.treeExceptions,1);assert.equal(review.duplicateReferences,1);assert.equal(review.negativeWallets,1);assert.equal(review.treePreviewCapPaise,0);assert.equal(review.budgetPaise,1275);assert.equal(review.deliveredExcluded,0);
+console.log('Operations review checks passed');
