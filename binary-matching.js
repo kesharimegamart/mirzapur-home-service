@@ -15,9 +15,11 @@ function months(from,to){
  return out;
 }
 // Largest remainder allocation, deterministic UID tie-break. Integer arithmetic.
-export function allocatePool(rows,sales){
+export function allocatePool(rows,sales,treeLimit=null){
  if(!Number.isSafeInteger(sales)||sales<0)throw Error('Invalid sales');
- const treeBudget=Number(BigInt(sales)*15n/100n),directReserve=Math.floor(sales/10);
+ const standardBudget=Number(BigInt(sales)*15n/100n),directReserve=Math.floor(sales/10);
+ if(treeLimit!==null&&(!Number.isSafeInteger(treeLimit)||treeLimit<0))throw Error('Invalid tree limit');
+ const treeBudget=treeLimit===null?standardBudget:Math.min(standardBudget,treeLimit);
  const total=rows.reduce((a,r)=>sum(a,r.nominalPaise),0),target=Math.min(total,treeBudget);
  const ranked=rows.map((r,i)=>{const weight=BigInt(r.nominalPaise)*BigInt(target),den=BigInt(total||1);return {i,uid:r.uid,amount:Number(weight/den),remainder:weight%den}});
  let spare=target-ranked.reduce((a,r)=>sum(a,r.amount),0);
