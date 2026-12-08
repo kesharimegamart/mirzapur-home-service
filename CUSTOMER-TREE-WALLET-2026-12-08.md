@@ -1,0 +1,2 @@
+# Customer tree and wallet view — 8 Dec 2026
+Existing company-only 1:1 report now auto-loads, shows each customer's actual recorded commission and available wallet, and opens navigable left/right tree with customer labels and names plus paid/pending withdrawals and separately labelled monthly estimate. Synthetic calculator uses no database writes. All live amounts are old recorded referral ledger only; actual new 25% settlement remains disabled. No production rules, data, payout, cloud function or settings changed. CI and live browser verification pending.
