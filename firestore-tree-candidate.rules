@@ -26,11 +26,9 @@ service cloud.firestore {
  match /admins/{uid}{allow get: if isOwner(uid);allow list,create,update,delete: if false;}
  // Owner-controlled rollout: only set otpSettings/public.required=true after the OTP signup route is tested and switched live.
  function otpSignupAllowed(d){
-  return !exists(/databases/$(database)/documents/otpSettings/public)
-   || get(/databases/$(database)/documents/otpSettings/public).data.get('required',false)!=true
-   || (d.mobile is string && d.mobile.matches('^[6-9][0-9]{9}$')
-       && request.auth.token.get('phone_number','')=='+91'+d.mobile
-       && request.auth.token.get('email','')==d.mobile+'@mobile.mhs.invalid');
+  return d.mobile is string && d.mobile.matches('^[6-9][0-9]{9}$')
+    && request.auth.token.get('phone_number','')=='+91'+d.mobile
+    && request.auth.token.get('email','')==d.mobile+'@mobile.mhs.invalid';
  }
  match /otpSettings/{id}{allow get: if isAdmin() && id=='public';allow list,write: if false;}
  match /customers/{uid}{

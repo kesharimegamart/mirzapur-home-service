@@ -5,6 +5,7 @@ import {onSchedule} from 'firebase-functions/v2/scheduler';
 import {logger} from 'firebase-functions';
 import {processJoin,PlacementError} from './auto-placement.js';
 import {markException,reconcilePending} from './placement-recovery.js';
+import {initializeFreeCustomer} from './initialize-customer.js';
 initializeApp();
 const db=getFirestore();
 // This event handler never accepts public HTTP requests and never writes payments or wallets.
@@ -15,3 +16,6 @@ export const autoPlaceFreeRegistration=onDocumentCreated({region:'asia-south1',d
 
 // Optional production scheduler; no work while side registration is disabled.
 export const recoverFreeRegistrations=onSchedule({region:'asia-south1',schedule:'every 30 minutes',timeZone:'Asia/Kolkata',maxInstances:1,concurrency:1,timeoutSeconds:300},async()=>{const result=await reconcilePending(db);logger.info('Free registration recovery',result)});
+
+// Plain free registrations also get an ID and their own empty tree without admin work.
+export const initializeFreeRegistration=onDocumentCreated({region:'asia-south1',document:'customers/{uid}',retry:true,maxInstances:3,timeoutSeconds:120},async event=>{const result=await initializeFreeCustomer(db,event.params.uid);logger.info('Free customer initialization',{status:result})});
