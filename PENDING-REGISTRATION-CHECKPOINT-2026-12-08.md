@@ -1,0 +1,2 @@
+# Pending registration review — 8 December 2026
+Company panel now lists unplaced branch invitations, sponsor and plan status with a one-click review action. Uses issued short referral code when available. Adds emulator tests of both free signup branches, owner-only reading, immutable side, invalid sponsor, disabled registration and inactive subscription. Payment confirmation is separate. No payment or commission credits, no published Rules changes. Latest test result must be checked before rollout.
