@@ -1,12 +1,17 @@
 import {initializeApp} from 'firebase-admin/app';
 import {getFirestore} from 'firebase-admin/firestore';
 import {onDocumentCreated} from 'firebase-functions/v2/firestore';
+import {onSchedule} from 'firebase-functions/v2/scheduler';
 import {logger} from 'firebase-functions';
 import {processJoin,PlacementError} from './auto-placement.js';
+import {markException,reconcilePending} from './placement-recovery.js';
 initializeApp();
 const db=getFirestore();
 // This event handler never accepts public HTTP requests and never writes payments or wallets.
 export const autoPlaceFreeRegistration=onDocumentCreated({document:'treeJoinRequests/{uid}',retry:true,maxInstances:3,timeoutSeconds:120},async event=>{
  try{const result=await processJoin(db,event.params.uid);logger.info('Free placement result',{status:result.status,depth:result.depth||0});}
- catch(e){if(e instanceof PlacementError){logger.warn('Placement needs exception review',{reason:e.message});return}throw e}
+ catch(e){if(e instanceof PlacementError){await markException(db,event.params.uid);logger.warn('Placement needs exception review',{reason:e.message});return}throw e}
 });
+
+// Optional production scheduler; no work while side registration is disabled.
+export const recoverFreeRegistrations=onSchedule({schedule:'every 30 minutes',timeZone:'Asia/Kolkata',maxInstances:1,concurrency:1,timeoutSeconds:300},async()=>{const result=await reconcilePending(db);logger.info('Free registration recovery',result)});
