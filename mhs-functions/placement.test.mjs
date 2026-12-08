@@ -54,7 +54,8 @@ const fixture={grossPaise:100000,taxPaise:0,costPaise:60000,refundPaise:0,buyerU
 const calc=calculateSellerCredits(fixture);assert.equal(calc.totalPaise,13000);assert.deepEqual(calc.entries.map(e=>e.amountPaise),[10000,3000]);assert.throws(()=>calculateSellerCredits({...fixture,sellers:['seller1','seller2','seller3']}),/attribution/);
 assert.equal(calculateSellerCredits({...fixture,priorDirect:{uid:'seller1',amountPaise:10000}}).entries.length,1);
 assert.throws(()=>calculateSellerCredits({...fixture,refundPaise:1}),/final/);
-assert.throws(()=>calculateSellerCredits({...fixture,costPaise:80000}),/margin/);
+assert.equal(calculateSellerCredits({...fixture,costPaise:87000}).totalPaise,13000);
+assert.throws(()=>calculateSellerCredits({...fixture,costPaise:87001}),/margin/);
 assert.throws(()=>calculateSellerCredits({...fixture,sellers:['buyer']}),/self/);
 assert.equal((await settleVerifiedServiceSale(db,'service-test')).status,'disabled');
 const {Timestamp}=await import('firebase-admin/firestore');const stamp=n=>Timestamp.fromMillis(n);
