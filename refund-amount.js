@@ -1,0 +1,1 @@
+export function refundNext(received,previous,amount){if(![received,previous,amount].every(Number.isSafeInteger)||received<=0||previous<0||previous>=received||amount<=0||amount>received-previous)throw Error('रिफंड राशि बाकी रकम से अधिक या अमान्य है');const total=previous+amount;return {total,status:total===received?'refunded':'partially_refunded'}}

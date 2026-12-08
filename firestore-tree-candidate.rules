@@ -502,15 +502,22 @@ match /shopPaymentRefs/{key}{
     && getAfter(/databases/$(database)/documents/shopPurchaseRequests/$(request.resource.data.orderId)).data.paymentKey==key;
 }
 match /shopRefundRefs/{key}{
+  function validRefundLock(d){
+    let before=get(/databases/$(database)/documents/shopPurchaseRequests/$(d.orderId)).data;
+    let after=getAfter(/databases/$(database)/documents/shopPurchaseRequests/$(d.orderId)).data;
+    return before.status in ['refund_review','partially_refunded']
+      && after.status in ['partially_refunded','refunded']
+      && after.refundKey==key && after.refundPaise==before.get('refundPaise',0)+d.amountPaise
+      && after.reviewedAt==request.time && after.reviewedBy==request.auth.uid;
+  }
   allow get: if isAdmin();
   allow list,update,delete: if false;
   allow create: if isAdmin() && key.matches('^(UPI|CASH)-[A-Z0-9]{6,40}$')
-    && request.resource.data.keys().hasOnly(['orderId','createdAt'])
-    && request.resource.data.keys().hasAll(['orderId','createdAt'])
-    && request.resource.data.orderId is string && request.resource.data.createdAt==request.time
-    && get(/databases/$(database)/documents/shopPurchaseRequests/$(request.resource.data.orderId)).data.status=='refund_review'
-    && getAfter(/databases/$(database)/documents/shopPurchaseRequests/$(request.resource.data.orderId)).data.status=='refunded'
-    && getAfter(/databases/$(database)/documents/shopPurchaseRequests/$(request.resource.data.orderId)).data.refundKey==key;
+    && request.resource.data.keys().hasOnly(['orderId','amountPaise','createdAt'])
+    && request.resource.data.keys().hasAll(['orderId','amountPaise','createdAt'])
+    && request.resource.data.orderId is string && request.resource.data.amountPaise is int
+    && request.resource.data.amountPaise>0 && request.resource.data.createdAt==request.time
+    && validRefundLock(request.resource.data);
 }
 match /shopPurchaseRequests/{id}{
   function validLine(l,target){
@@ -622,15 +629,23 @@ match /shopPurchaseRequests/{id}{
         || (resource.data.status in ['paid','packed','dispatched','delivered'] && request.resource.data.status=='refund_review'));
   }
   function refundReview(){
-    return isAdmin() && resource.data.status=='refund_review'
-      && request.resource.data.status=='refunded'
-      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedBy','reviewedAt','refundPaise','refundKey'])
-      && request.resource.data.reviewedBy==request.auth.uid && request.resource.data.reviewedAt==request.time
-      && resource.data.receivedPaise is int && resource.data.receivedPaise>0
-      && request.resource.data.refundPaise==resource.data.receivedPaise
-      && request.resource.data.refundKey is string && request.resource.data.refundKey.matches('^(UPI|CASH)-[A-Z0-9]{6,40}$')
-      && !exists(/databases/$(database)/documents/shopRefundRefs/$(request.resource.data.refundKey))
-      && getAfter(/databases/$(database)/documents/shopRefundRefs/$(request.resource.data.refundKey)).data.orderId==id;
+    let d=request.resource.data;
+    let old=resource.data.get('refundPaise',0);
+    let keys=resource.data.get('refundKeys',[]);
+    let key=d.refundKey;
+    let lock=getAfter(/databases/$(database)/documents/shopRefundRefs/$(key)).data;
+    return isAdmin() && resource.data.status in ['refund_review','partially_refunded']
+      && d.diff(resource.data).affectedKeys().hasOnly(['status','reviewedBy','reviewedAt','refundPaise','refundKey','refundKeys'])
+      && d.reviewedBy==request.auth.uid && d.reviewedAt==request.time
+      && resource.data.receivedPaise is int && old is int && old>=0
+      && d.refundPaise is int && d.refundPaise>old && d.refundPaise<=resource.data.receivedPaise
+      && ((d.refundPaise==resource.data.receivedPaise && d.status=='refunded')
+        || (d.refundPaise<resource.data.receivedPaise && d.status=='partially_refunded'))
+      && key is string && key.matches('^(UPI|CASH)-[A-Z0-9]{6,40}$')
+      && keys is list && keys.size()<10 && !(key in keys)
+      && d.refundKeys==keys.concat([key])
+      && !exists(/databases/$(database)/documents/shopRefundRefs/$(key))
+      && lock.orderId==id && lock.amountPaise==d.refundPaise-old && lock.createdAt==request.time;
   }
   allow update: if customerChange() || companyChange() || submitEvidence() || paymentReview() || fulfilment() || refundReview();
   allow delete: if false;
