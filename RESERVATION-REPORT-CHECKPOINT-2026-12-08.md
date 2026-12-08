@@ -1,0 +1,2 @@
+# Reservation report checkpoint — 8 December 2026
+Company-only report reads all orders with stockReserved true; active/expired, cancellation, payment review and missing expiry separated. Quantity grouped by product. Dedicated reserved orders mode avoids the general 100-record cap. Five synthetic checks passed. No automatic release or payment change; manual payment reconciliation before cancellation required. Firebase rules/access and live testing pending.
