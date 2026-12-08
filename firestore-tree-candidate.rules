@@ -555,6 +555,7 @@ match /shopPurchaseRequests/{id}{
     return isAdmin() && request.resource.data.reviewedBy==request.auth.uid
       && request.resource.data.reviewedAt==request.time
       && ((resource.data.status=='requested' && request.resource.data.status=='quoted'
+        && validCart(resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','reviewedBy','deliveryPaise','payablePaise','quoteExpiresAt'])
         && request.resource.data.deliveryPaise is int && request.resource.data.deliveryPaise>=0 && request.resource.data.deliveryPaise<=1000000
         && request.resource.data.payablePaise==resource.data.totalPaise+request.resource.data.deliveryPaise
