@@ -14,8 +14,8 @@ body.mhs-premium{background:var(--mhs-surface);color:#302141;-webkit-font-smooth
 .mhs-context strong{display:block;font-size:clamp(18px,4.8vw,29px);line-height:1.25;color:white;overflow-wrap:anywhere}
 .mhs-context p{font-size:12px;margin:5px 0 0;color:#f4eaff;line-height:1.5}
 .mhs-context img{width:96px;height:90px;object-fit:contain;flex:0 0 auto}
-.mhs-page-home .brand-header{background:linear-gradient(120deg,#35104f,#5a197f);border:0;padding:9px 14px}
-.mhs-page-home .brand-header img{width:285px;max-width:88vw}
+.mhs-page-home .brand-header{background:#000;border-bottom:3px solid #59239c;padding:8px 12px;overflow:visible;height:auto;min-height:0}.mhs-page-home .brand-header h1{display:flex;justify-content:center;align-items:center;line-height:normal;margin:0;width:100%;height:auto;overflow:visible}.mhs-page-home .brand-header a{display:block;width:min(100%,480px);max-width:100%;height:auto;overflow:visible}
+.mhs-page-home .brand-header img{display:block;width:100%;max-width:100%;height:auto;max-height:none;aspect-ratio:auto;object-fit:contain;object-position:center;margin:0 auto;transform:none}
 .mhs-page-home .home-greeting{margin:10px auto;border:1px solid #e9dff2;border-radius:16px;padding:10px 12px;max-width:1100px;background:white;box-shadow:0 3px 10px #34145008}
 .mhs-page-home .hero{margin:10px auto!important;width:calc(100% - 24px);max-width:1100px;border-radius:20px;min-height:275px;overflow:hidden;box-shadow:0 8px 24px #35104f20}
 .mhs-page-home .hero h2{font-size:clamp(23px,5.8vw,42px);line-height:1.15;max-width:54%}
