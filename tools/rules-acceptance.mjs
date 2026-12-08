@@ -70,6 +70,19 @@ try{
  console.log('Five-product payment');
  {const batch=writeBatch(admin);batch.set(d(admin,'shopPaymentRefs/UPI-MULTI001'),{orderId:'multi',createdAt:serverTimestamp()});batch.set(d(admin,'shopSaleSnapshots/multi'),snapshot(skus));batch.update(d(admin,'shopPurchaseRequests/multi'),{status:'paid',receivedPaise:43000,stockReserved:false,paidAt:serverTimestamp(),...audit()});await assertSucceeds(batch.commit())}
  for(const id of skus)assert.equal((await getDoc(d(admin,'shopProducts/'+id))).data().availableQty,4);
+ console.log('Editable package prices');
+ await assertSucceeds(setDoc(d(admin,'shopPackageCatalogs/basic'),{targetPaise:17000,productIds:['a1'],active:true,updatedAt:serverTimestamp()}));
+ await assertFails(setDoc(d(a,'shopPackageCatalogs/basic'),{targetPaise:17000,productIds:['a1'],active:true,updatedAt:serverTimestamp()}));
+ await assertFails(setDoc(d(admin,'shopPackageCatalogs/basic'),{targetPaise:0,productIds:['a1'],active:true,updatedAt:serverTimestamp()}));
+ const pack={...order('buyer-a'),lines:[{productId:'a1',quantity:2,unitPaise:8500,linePaise:17000}],packageId:'basic',packageTargetPaise:17000};
+ await assertSucceeds(setDoc(d(a,'shopPurchaseRequests/custom-pack'),pack));
+ await assertFails(setDoc(d(a,'shopPurchaseRequests/forged-pack'),{...pack,packageTargetPaise:99900}));
+ await assertFails(setDoc(d(a,'shopPurchaseRequests/wrong-product-pack'),{...pack,lines:[{productId:'a2',quantity:2,unitPaise:8500,linePaise:17000}]}));
+ {const batch=writeBatch(admin);batch.update(d(admin,'shopProducts/a1'),stock('custom-pack',2));batch.update(d(admin,'shopPurchaseRequests/custom-pack'),{...quote(),itemNames:['a1']});await assertSucceeds(batch.commit())}
+ await assertSucceeds(setDoc(d(admin,'shopPackageCatalogs/basic'),{targetPaise:25500,productIds:['a1'],active:true,updatedAt:serverTimestamp()}));
+ await assertFails(setDoc(d(a,'shopPurchaseRequests/stale-pack'),pack));
+ await assertSucceeds(updateDoc(d(a,'shopPurchaseRequests/custom-pack'),{status:'confirmed',customerAt:serverTimestamp()}));
+ assert.equal((await getDoc(d(a,'shopPurchaseRequests/custom-pack'))).data().totalPaise,17000);
  console.log('Free branch registration security');
  await env.withSecurityRulesDisabled(async c=>{const db=c.firestore();await setDoc(d(db,'customers/sponsor'),{name:'Sponsor',accountStatus:'active',referralCode:'MHSSPONSOR'});await setDoc(d(db,'customerReferralCodes/MHSSPONSOR'),{customerUid:'sponsor'});await setDoc(d(db,'treeSettings/public'),{enabled:true,updatedAt:Timestamp.now()})});
  const signup=async(uid,side,parent='sponsor',ok=true)=>{const db=env.authenticatedContext(uid,{email:uid+'@example.test'}).firestore(),batch=writeBatch(db),code='MHS'+uid.toUpperCase();batch.set(d(db,'customers/'+uid),{name:'Test Buyer',mobile:'9876543210',email:uid+'@example.test',shareMobile:false,referralCode:code,referredBy:'MHSSPONSOR',subscriptionStatus:'inactive',createdAt:serverTimestamp(),deliveryAddress:{house:'1',address:'Test street',area:'Test',landmark:'',pin:'231001'},termsAcceptedAt:serverTimestamp(),termsVersion:'2026-12-v2'});batch.set(d(db,'customerReferralCodes/'+code),{customerUid:uid});batch.set(d(db,'referralProfiles/'+uid),{referrerUid:'sponsor',name:'Test Buyer',planName:'Payment Pending',endAt:Timestamp.fromMillis(0),mobile:''});batch.set(d(db,'treeJoinRequests/'+uid),{parentUid:parent,side,createdAt:serverTimestamp()});await (ok?assertSucceeds(batch.commit()):assertFails(batch.commit()));return db};

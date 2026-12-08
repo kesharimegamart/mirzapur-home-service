@@ -1,0 +1,1 @@
+Editable item package price in Company Shopping Catalogue. Price range ₹100–₹10 lakh; no live prices changed. Stable IDs independent of amount. Existing quoted orders preserve price; stale unquoted requests must be recreated. Delivery plans already editable. Candidate rules and new tests pending CI. No wallet or production rule changes.
