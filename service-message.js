@@ -12,3 +12,5 @@ export function serviceWhatsAppMessage({requestId,customerId,customerName,paid,f
  lines.push('','*वजन:* '+(weight?weight+' किलो':'WhatsApp पर बताएँगे'),'*डिलीवरी पता:* '+formatDeliveryAddress(address),'',paid?'*Delivery Charge: ₹'+fee+'* (सामान की कीमत अलग)':'*Delivery:* Subscription Plan के अंतर्गत','*Status:* हमारी टीम की पुष्टि बाकी','*Request ID:* '+requestId,'','कृपया पर्चा या सामान की सूची इसी चैट में भेजें।');
  return lines.join('\n');
 }
+
+export function shoppingSupportUrl(cfg,orderId,status){if(cfg?.whatsappEnabled!==true||!/^[1-9][0-9]{7,14}$/.test(cfg.serviceWhatsApp||'')||typeof orderId!=='string'||!orderId||orderId.length>128||/[\r\n]/.test(orderId))return null;const text='Mirzapur Home Service — Shopping सहायता\nOrder ID: '+orderId+'\nस्थिति: '+String(status||'').replace(/[\r\n]/g,' ').slice(0,100)+'\nकृपया इस ऑर्डर की जानकारी दें।';return 'https://wa.me/'+cfg.serviceWhatsApp+'?text='+encodeURIComponent(text)}

@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "test:unit": "node commission-reconcile.test.mjs && node payment-amount.test.mjs && node tools/acceptance-unit.mjs",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-mhs-acceptance --config firebase.testing.json \"node tools/rules-acceptance.mjs\""
+    "test:rules": "firebase emulators:exec --only firestore --project demo-mhs-acceptance --config firebase.testing.json \"node tools/rules-acceptance.mjs\"",
+    "test:syntax": "node tools/check-source.mjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.0",
