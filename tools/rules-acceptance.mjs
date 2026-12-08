@@ -15,6 +15,15 @@ const qty=async()=> (await getDoc(d(admin,'shopProducts/sku'))).data().available
 try{
  await env.clearFirestore();
  await env.withSecurityRulesDisabled(async c=>{const db=c.firestore();for(const [p,v] of Object.entries({'admins/company':{active:true},'customers/buyer-a':{accountStatus:'active'},'customers/buyer-b':{accountStatus:'active'},'shopProducts/sku':{name:'Test product',kind:'product',category:'Test',mrpPaise:10000,pricePaise:8500,active:true,availableQty:5,maxPerOrder:10,description:'',imageUrl:'',updatedAt:Timestamp.now()},'shopProductPrivate/sku':{costPaise:6000,expensePaise:0,budgetBps:1500,updatedAt:Timestamp.now()},'shopPurchaseSettings/public':{enabled:true},'shopPaymentSettings/public':{enabled:true},'treeViews/buyer-a':{rootId:'MHS-C0001',nodes:[],updatedAt:Timestamp.now()},'walletLedger/old':{type:'referral_credit',customerUid:'buyer-a',amount:10}}))await setDoc(d(db,p),v)});
+ const setting=rate=>({upiId:'test@upi',receiverName:'Test',upiEnabled:true,referralCommissionPercent:rate,plans:['monthly','quarterly','halfyearly','yearly'].map(id=>({id,name:id,price:399,days:30,services:15})),updatedAt:serverTimestamp()});
+ await assertSucceeds(setDoc(d(admin,'businessSettings/public'),setting(10)));
+ await assertFails(setDoc(d(admin,'businessSettings/public'),setting(10.01)));
+ await assertFails(setDoc(d(a,'businessSettings/public'),setting(10)));
+ await env.withSecurityRulesDisabled(async c=>{const db=c.firestore();await setDoc(d(db,'paymentRequests/commission-test'),{status:'approved',customerUid:'buyer-b',amount:399});await setDoc(d(db,'paymentRequests/commission-over'),{status:'approved',customerUid:'buyer-b',amount:399})});
+ const credit=id=>({customerUid:'buyer-a',sourceCustomerUid:'buyer-b',paymentRequestId:id,type:'referral_credit',amount:39.9,createdAt:serverTimestamp(),createdBy:'company'});
+ await assertSucceeds(setDoc(d(admin,'walletLedger/ref_commission-test'),credit('commission-test')));
+ await assertFails(setDoc(d(admin,'walletLedger/ref_commission-over'),{...credit('commission-over'),amount:40}));
+ await assertFails(setDoc(d(admin,'walletLedger/forged-retail'),{...credit('commission-over'),type:'retail_sale_credit'}));
  await assertSucceeds(getDoc(d(a,'customers/buyer-a')));
  await assertFails(getDoc(d(b,'customers/buyer-a')));
  await assertSucceeds(getDoc(d(guest,'shopProducts/sku')));
