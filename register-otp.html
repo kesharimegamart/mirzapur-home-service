@@ -46,7 +46,7 @@ const $=id=>document.getElementById(id);
 const form=$('registration'),status=$('status'),submit=$('submit');
 const params=new URLSearchParams(location.search);const prefill=params.get('ref');const side=params.get('side');const requestedSide=['L','R'].includes(side)?side:null;
 if(requestedSide){const n=document.createElement('p');n.textContent='Tree preference: '+(requestedSide==='L'?'LEFT':'RIGHT')+' — कंपनी की पुष्टि पर पोजीशन मिलेगी। रजिस्ट्रेशन मुफ्त है।';n.style.cssText='background:#f1e7ff;color:#5a228f;padding:12px;border-radius:10px;font-weight:700';form.before(n)}
-if(prefill)$('referral').value=prefill.trim().slice(0,32).toUpperCase();
+if(prefill)$('referral').value=prefill.trim().slice(0,32).toUpperCase();if(requestedSide&&prefill)$('referral').readOnly=true;
 let coordinates=null,gpsPending=false,confirmation=null,sentMobile='',sending=false,submitting=false;
 const sender=otpSender('otpCaptcha');
 $('phone').addEventListener('input',()=>{if($('phone').value.trim()!==sentMobile){confirmation=null;$('otpCode').value='';$('otpStatus').textContent='इस नंबर के लिए नया OTP भेजें।'}});

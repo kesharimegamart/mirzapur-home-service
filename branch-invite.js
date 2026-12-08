@@ -1,0 +1,1 @@
+export function branchInvite(code,side,otp=false){if(typeof code!=='string'||!/^MHS[A-Z0-9_-]{1,29}$/.test(code)||!['L','R'].includes(side))return null;return 'https://gomirzapurhomeservice.com/'+(otp?'register-otp.html':'register.html')+'?ref='+encodeURIComponent(code)+'&side='+side}
