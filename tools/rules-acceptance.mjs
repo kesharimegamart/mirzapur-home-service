@@ -9,6 +9,7 @@ const admin=env.authenticatedContext('company').firestore(),a=env.authenticatedC
 const order=(uid)=>({customerUid:uid,lines:[{productId:'sku',quantity:2,unitPaise:8500,linePaise:17000}],totalPaise:17000,packageTargetPaise:0,method:'upi',status:'requested',createdAt:serverTimestamp()});
 const audit=()=>({reviewedBy:'company',reviewedAt:serverTimestamp()});
 const quote=()=>({status:'quoted',stockReserved:true,itemNames:['Test product'],deliveryPaise:500,payablePaise:17500,quoteExpiresAt:Timestamp.fromMillis(Date.now()+3600000),...audit()});
+const snapshot=(ids)=>({rates:ids.map(productId=>({productId,costPaise:6000,expensePaise:0,budgetBps:1500})),createdAt:serverTimestamp(),createdBy:'company'});
 const stock=(id,n)=>({availableQty:n,stockOrderRevision:id,updatedAt:serverTimestamp()});
 const qty=async()=> (await getDoc(d(admin,'shopProducts/sku'))).data().availableQty;
 try{
@@ -40,8 +41,15 @@ try{
  {const batch=writeBatch(admin);batch.update(d(admin,'shopProducts/sku'),stock('two',3));batch.update(d(admin,'shopPurchaseRequests/two'),quote());await assertSucceeds(batch.commit())}
  await assertSucceeds(updateDoc(d(a,'shopPurchaseRequests/two'),{status:'confirmed',customerAt:serverTimestamp()}));
  await assertSucceeds(updateDoc(d(a,'shopPurchaseRequests/two'),{status:'payment_pending',paymentKey:'UPI-TEST123',paymentSubmittedAt:serverTimestamp()}));
- {const batch=writeBatch(admin);batch.set(d(admin,'shopPaymentRefs/UPI-TEST123'),{orderId:'two',createdAt:serverTimestamp()});batch.update(d(admin,'shopPurchaseRequests/two'),{status:'paid',receivedPaise:17500,stockReserved:false,...audit()});await assertSucceeds(batch.commit())}
+ {const batch=writeBatch(admin);batch.set(d(admin,'shopPaymentRefs/UPI-TEST123'),{orderId:'two',createdAt:serverTimestamp()});batch.set(d(admin,'shopSaleSnapshots/two'),snapshot(['sku']));batch.update(d(admin,'shopPurchaseRequests/two'),{status:'paid',receivedPaise:17500,stockReserved:false,paidAt:serverTimestamp(),...audit()});await assertSucceeds(batch.commit())}
  assert.equal(await qty(),3);
+ await assertSucceeds(getDoc(d(admin,'shopSaleSnapshots/two')));
+ await assertFails(getDoc(d(a,'shopSaleSnapshots/two')));
+ await assertFails(updateDoc(d(admin,'shopSaleSnapshots/two'),{rates:[]}));
+ await assertSucceeds(updateDoc(d(admin,'shopPurchaseRequests/two'),{status:'packed',...audit()}));
+ await assertSucceeds(updateDoc(d(admin,'shopPurchaseRequests/two'),{status:'dispatched',...audit()}));
+ await assertSucceeds(updateDoc(d(admin,'shopPurchaseRequests/two'),{status:'delivered',deliveredAt:serverTimestamp(),...audit()}));
+ await assertFails(updateDoc(d(admin,'shopPurchaseRequests/two'),{status:'refund_review',deliveredAt:serverTimestamp(),...audit()}));
  await assertSucceeds(updateDoc(d(admin,'shopPurchaseRequests/two'),{status:'refund_review',...audit()}));
  const refund=async(key,amount,total,keys,status,expected)=>{const batch=writeBatch(admin);batch.set(d(admin,'shopRefundRefs/'+key),{orderId:'two',amountPaise:amount,createdAt:serverTimestamp()});batch.update(d(admin,'shopPurchaseRequests/two'),{status,refundPaise:total,refundKey:key,refundKeys:keys,...audit()});await (expected?assertSucceeds(batch.commit()):assertFails(batch.commit()))};
  await refund('UPI-REF001',2500,2500,['UPI-REF001'],'partially_refunded',true);
@@ -49,5 +57,13 @@ try{
  await refund('UPI-REF002',15000,17500,['UPI-REF001','UPI-REF002'],'refunded',true);
  assert.equal((await getDoc(d(a,'shopPurchaseRequests/two'))).data().refundPaise,17500);
  assert.equal(await qty(),3);
+ const skus=['a1','a2','a3','a4','a5'];
+ await env.withSecurityRulesDisabled(async c=>{const db=c.firestore();for(const id of skus){await setDoc(d(db,'shopProducts/'+id),{name:id,kind:'product',category:'Test',mrpPaise:10000,pricePaise:8500,active:true,availableQty:5,maxPerOrder:10,description:'',imageUrl:'',updatedAt:Timestamp.now()});await setDoc(d(db,'shopProductPrivate/'+id),{costPaise:6000,expensePaise:0,budgetBps:1500,updatedAt:Timestamp.now()})}});
+ await assertSucceeds(setDoc(d(a,'shopPurchaseRequests/multi'),{...order('buyer-a'),lines:skus.map(productId=>({productId,quantity:1,unitPaise:8500,linePaise:8500})),totalPaise:42500}));
+ {const batch=writeBatch(admin);for(const id of skus)batch.update(d(admin,'shopProducts/'+id),stock('multi',4));batch.update(d(admin,'shopPurchaseRequests/multi'),{...quote(),itemNames:skus,payablePaise:43000});await assertSucceeds(batch.commit())}
+ await assertSucceeds(updateDoc(d(a,'shopPurchaseRequests/multi'),{status:'confirmed',customerAt:serverTimestamp()}));
+ await assertSucceeds(updateDoc(d(a,'shopPurchaseRequests/multi'),{status:'payment_pending',paymentKey:'UPI-MULTI001',paymentSubmittedAt:serverTimestamp()}));
+ {const batch=writeBatch(admin);batch.set(d(admin,'shopPaymentRefs/UPI-MULTI001'),{orderId:'multi',createdAt:serverTimestamp()});batch.set(d(admin,'shopSaleSnapshots/multi'),snapshot(skus));batch.update(d(admin,'shopPurchaseRequests/multi'),{status:'paid',receivedPaise:43000,stockReserved:false,paidAt:serverTimestamp(),...audit()});await assertSucceeds(batch.commit())}
+ for(const id of skus)assert.equal((await getDoc(d(admin,'shopProducts/'+id))).data().availableQty,4);
  console.log('Local candidate rules acceptance smoke tests passed');
 }finally{await env.cleanup()}

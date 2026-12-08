@@ -524,6 +524,33 @@ match /shopRefundRefs/{key}{
     && request.resource.data.amountPaise>0 && request.resource.data.createdAt==request.time
     && validRefundLock(request.resource.data);
 }
+match /shopSaleSnapshots/{id}{
+  function rateOk(ls,rs,n){
+    let x=rs[n];
+    let p=get(/databases/$(database)/documents/shopProductPrivate/$(ls[n].productId)).data;
+    return x is map && x.keys().hasOnly(['productId','costPaise','expensePaise','budgetBps'])
+      && x.keys().hasAll(['productId','costPaise','expensePaise','budgetBps'])
+      && x.productId==ls[n].productId && x.costPaise==p.costPaise && x.expensePaise==p.expensePaise && x.budgetBps==p.budgetBps
+      && x.costPaise is int && x.costPaise>=0 && x.costPaise<=100000000
+      && x.expensePaise is int && x.expensePaise>=0 && x.expensePaise<=100000000
+      && x.budgetBps is int && x.budgetBps>=0 && x.budgetBps<=10000;
+  }
+  function rateOptional(ls,rs,n){return ls.size()<=n || rateOk(ls,rs,n);}
+  function validSnapshot(){
+    let before=get(/databases/$(database)/documents/shopPurchaseRequests/$(id)).data;
+    let after=getAfter(/databases/$(database)/documents/shopPurchaseRequests/$(id)).data;
+    let rs=request.resource.data.rates;
+    let ls=before.lines;
+    return before.status=='payment_pending' && after.status=='paid' && after.paidAt==request.time
+      && after.reviewedBy==request.auth.uid && rs is list && ls is list && ls.size()>=1 && ls.size()<=5 && rs.size()==ls.size()
+      && rateOptional(ls,rs,0) && rateOptional(ls,rs,1) && rateOptional(ls,rs,2) && rateOptional(ls,rs,3) && rateOptional(ls,rs,4);
+  }
+  allow get,list: if isAdmin();
+  allow create: if isAdmin() && request.resource.data.keys().hasOnly(['rates','createdAt','createdBy'])
+    && request.resource.data.keys().hasAll(['rates','createdAt','createdBy'])
+    && request.resource.data.createdAt==request.time && request.resource.data.createdBy==request.auth.uid && validSnapshot();
+  allow update,delete: if false;
+}
 match /shopPurchaseRequests/{id}{
   function validLine(l,target){
     let p=get(/databases/$(database)/documents/shopProducts/$(l.productId)).data;
@@ -626,21 +653,26 @@ match /shopPurchaseRequests/{id}{
   function paymentReview(){
     return isAdmin() && resource.data.status=='payment_pending'
       && request.resource.data.reviewedBy==request.auth.uid && request.resource.data.reviewedAt==request.time
-      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedBy','reviewedAt','receivedPaise','stockReserved'])
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedBy','reviewedAt','receivedPaise','stockReserved','paidAt'])
       && request.resource.data.stockReserved==false
       && ((request.resource.data.status=='paid'
         && request.resource.data.receivedPaise==resource.data.payablePaise
+        && request.resource.data.paidAt==request.time
+        && !exists(/databases/$(database)/documents/shopSaleSnapshots/$(id))
+        && getAfter(/databases/$(database)/documents/shopSaleSnapshots/$(id)).data.createdAt==request.time
         && (resource.data.get('stockReserved',false)==true || allStockDebited())
         && !exists(/databases/$(database)/documents/shopPaymentRefs/$(resource.data.paymentKey))
         && getAfter(/databases/$(database)/documents/shopPaymentRefs/$(resource.data.paymentKey)).data.orderId==id)
        || (request.resource.data.status=='payment_rejected'
         && request.resource.data.receivedPaise==0
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['paidAt'])
         && (resource.data.get('stockReserved',false)==false || allStockDebited())));
   }
   function fulfilment(){
     return isAdmin() && request.resource.data.reviewedBy==request.auth.uid
       && request.resource.data.reviewedAt==request.time
-      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','reviewedBy'])
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','reviewedBy','deliveredAt'])
+      && (request.resource.data.status=='delivered' ? request.resource.data.deliveredAt==request.time : !request.resource.data.diff(resource.data).affectedKeys().hasAny(['deliveredAt']))
       && ((resource.data.status=='paid' && request.resource.data.status=='packed')
         || (resource.data.status=='packed' && request.resource.data.status=='dispatched')
         || (resource.data.status=='dispatched' && request.resource.data.status=='delivered')
@@ -665,7 +697,12 @@ match /shopPurchaseRequests/{id}{
       && !exists(/databases/$(database)/documents/shopRefundRefs/$(key))
       && lock.orderId==id && lock.amountPaise==d.refundPaise-old && lock.createdAt==request.time;
   }
-  allow update: if customerChange() || companyChange() || submitEvidence() || paymentReview() || fulfilment() || refundReview();
+  allow update: if (resource.data.status in ['requested','quoted','confirmed'] && customerChange())
+    || (resource.data.status in ['requested','quoted','confirmed','cancel_requested'] && companyChange())
+    || (resource.data.status=='confirmed' && submitEvidence())
+    || (resource.data.status=='payment_pending' && paymentReview())
+    || (resource.data.status in ['paid','packed','dispatched','delivered'] && fulfilment())
+    || (resource.data.status in ['refund_review','partially_refunded'] && refundReview());
   allow delete: if false;
 }
 
