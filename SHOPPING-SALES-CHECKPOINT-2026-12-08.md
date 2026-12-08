@@ -1,0 +1,2 @@
+# Shopping sales report — 8 December 2026
+Company-only read-only report of recorded verified receipts, cumulative refunds, net receipts and fully delivered unrefunded goods sales. Excludes malformed records and reports exceptions. Five isolated synthetic checks passed. All-time current snapshot, not a bank reconciliation, profit, GST report or commission entitlement. No production data written or live payouts enabled. Firebase access test pending.
