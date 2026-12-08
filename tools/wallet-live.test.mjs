@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {watchWalletPair} from '../wallet-live.js';
+const handlers={},output=[],errors=[],stopped=[];
+const stop=watchWalletPair((name,ok,err)=>{handlers[name]={ok,err};return ()=>stopped.push(name)},(s)=>output.push(s.balance),s=>errors.push(s));
+const snapshot=(rows,fromCache=false,hasPendingWrites=false)=>({docs:rows.map(v=>({data:()=>v})),metadata:{fromCache,hasPendingWrites}});
+const l=handlers.walletLedger,w=handlers.withdrawalRequests;
+l.ok(snapshot([{type:'referral_credit',amount:10}],true));w.ok(snapshot([]));assert.equal(output.length,0);
+l.ok(snapshot([{type:'referral_credit',amount:10}]));assert.deepEqual(output,[1000]);
+l.ok(snapshot([{type:'referral_credit',amount:10},{type:'referral_credit',amount:20}]));assert.deepEqual(output,[1000,3000]);
+w.ok(snapshot([{status:'pending',amount:5}]));assert.equal(output.at(-1),2500);
+w.ok(snapshot([],false,true));assert.equal(errors.at(-1),'waiting');assert.equal(output.at(-1),2500);
+w.err();assert.equal(errors.at(-1),'error');stop();assert.equal(stopped.length,2);l.ok(snapshot([]));assert.equal(output.at(-1),2500);
+console.log('Live wallet: server-only initial render, automatic credit/withdrawal update, stale/pending guard, failure and cleanup passed');

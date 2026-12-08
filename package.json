@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test:unit": "node commission-reconcile.test.mjs && node payment-amount.test.mjs && node tools/acceptance-unit.mjs && node tools/settlement-rehearsal.test.mjs",
+    "test:unit": "node commission-reconcile.test.mjs && node payment-amount.test.mjs && node tools/acceptance-unit.mjs && node tools/settlement-rehearsal.test.mjs && node tools/wallet-live.test.mjs",
     "test:rules": "firebase emulators:exec --only firestore --project demo-mhs-acceptance --config firebase.testing.json \"node tools/rules-acceptance.mjs\"",
     "test:syntax": "node tools/check-source.mjs",
     "test:restore": "firebase emulators:exec --only firestore --project demo-mhs-restore --config firebase.testing.json \"node tools/restore-acceptance.mjs\"",

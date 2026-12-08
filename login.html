@@ -120,12 +120,12 @@ dialog.notice-modal::backdrop{background:rgba(26,16,42,.62)}
 <section class="account-footer" aria-label="Account and support"><div class="account-feedback"><span class="feedback-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 12 4 4L19 6"/></svg></span><div id="status" role="status" aria-live="polite">Login की स्थिति जाँच रहे हैं...</div></div><div class="account-footer-links"><a href="index.html"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m3 10 9-7 9 7v10H15v-7H9v7H3Z"/></svg><span>Home Page</span></a><a href="policies.html#contact"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2-3 4m.1 3h.01"/></svg><span>Help &amp; Support</span></a></div><p class="account-footer-brand">Mirzapur Home Service</p></section>
 </main>
 <dialog id="customerNotice" class="mhs-notice notice-modal" aria-labelledby="customerNoticeTitle" aria-describedby="customerNoticeBody"><div class="notice-top"><span><span aria-hidden="true">📢</span> IMPORTANT NOTICE · जरूरी सूचना</span><button type="button" class="notice-close" id="customerNoticeClose" aria-label="Close notice">×</button></div><div class="notice-content"><h2 class="notice-title" id="customerNoticeTitle"></h2><p class="notice-body" id="customerNoticeBody"></p><small class="notice-date" id="customerNoticeDate"></small></div><div class="notice-footer"><button type="button" class="notice-ok" id="customerNoticeOK" autofocus>ठीक है · View Account</button></div></dialog><script type="module">
-import {walletSummary} from './wallet-summary.js';
+import {watchWalletPair} from './wallet-live.js';
 import {auth,db} from './firebase-config.js';
 import {formatDeliveryAddress,serviceWhatsAppMessage} from './service-message.js';
 import {readLabel,officialRegister,promoMessage,recordSeen} from './identity.js';
 import {signInWithEmailAndPassword,signOut,onAuthStateChanged,sendPasswordResetEmail,EmailAuthProvider,reauthenticateWithCredential,updatePassword} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
-import {doc,getDoc,collection,query,where,getDocs,updateDoc,addDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
+import {doc,getDoc,collection,query,where,getDocs,updateDoc,addDoc,serverTimestamp,onSnapshot} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
 const $=id=>document.getElementById(id);
 const noticeDialog=$('customerNotice'),noticeReopen=$('customerNoticeReopen'),noticeStorage='mhs.notice.customer.seen';
 let noticeSeen='',noticeUser='',noticeReturnFocus=null;
@@ -168,7 +168,7 @@ function friendly(err){const code=err?.code||'';const messages={
 'auth/wrong-password':'पुराना पासवर्ड गलत है।',
 'auth/user-disabled':'यह अकाउंट बंद है। सहायता के लिए हमारी सहायता टीम से संपर्क करें।'
 };return messages[code]||(code||err?.message||'अज्ञात समस्या')}
-let generation=0;
+let generation=0,stopWallet=()=>{};
 let restrictionNotice='';
 function setRestrictionNotice(value){restrictionNotice=value;const n=$('restrictedNotice');n.textContent=value;n.classList.toggle('hide',!value);}
 let activeReferralLink='';
@@ -235,11 +235,13 @@ async function showRefCustomers(uid,current){
  search.oninput=filter.onchange=()=>{page=0;render();};prev.onclick=()=>{page--;render();};next.onclick=()=>{page++;render();};render();
  }catch(e){if(current===generation)root.textContent='Referral सूची उपलब्ध नहीं: '+(e.code||e.message);}
 }
-async function showWallet(uid,current){
- try{const [ls,ws]=await Promise.all(['walletLedger','withdrawalRequests'].map(n=>getDocs(query(collection(db,n),where('customerUid','==',uid)))));if(current!==generation)return;
- const {earned,balance}=walletSummary(ls.docs.map(x=>x.data()),ws.docs.map(x=>x.data()));const money=n=>'₹'+(n/100).toFixed(2);
- $('earningsSummary').textContent=money(earned);$('walletSummary').textContent=money(balance)+(balance<0?' (जाँच जरूरी)':'');const root=$('withdrawalHistory');root.replaceChildren();const rows=ws.docs.map(s=>s.data()).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));for(const d of rows){const n=document.createElement('div');n.className='payment-entry';n.textContent='₹'+d.amount+' · '+d.status+' · '+(d.createdAt?.toDate?.().toLocaleDateString('en-IN')||'—');root.append(n)}if(!rows.length)root.textContent='अभी कोई Withdrawal Request नहीं है।';
- }catch(e){if(current===generation){$('walletSummary').textContent='रिकॉर्ड उपलब्ध नहीं';$('earningsSummary').textContent='रिकॉर्ड उपलब्ध नहीं'}}
+function showWallet(uid,current){
+ stopWallet();
+ const unavailable=state=>{if(current!==generation)return;const msg=state==='waiting'?'Live पुष्टि बाकी':'रिकॉर्ड उपलब्ध नहीं';$('walletSummary').textContent=msg;$('earningsSummary').textContent=msg;$('withdrawalHistory').textContent=msg};
+ stopWallet=watchWalletPair((name,ok,err)=>onSnapshot(query(collection(db,name),where('customerUid','==',uid)),{includeMetadataChanges:true},ok,err),({earned,balance},withdrawals)=>{
+ if(current!==generation)return;const money=n=>'₹'+(n/100).toFixed(2);
+ $('earningsSummary').textContent=money(earned);$('walletSummary').textContent=money(balance)+(balance<0?' (जाँच जरूरी)':'');const root=$('withdrawalHistory');root.replaceChildren();const rows=[...withdrawals].sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));for(const d of rows){const n=document.createElement('div');n.className='payment-entry';n.textContent='₹'+d.amount+' · '+d.status+' · '+(d.createdAt?.toDate?.().toLocaleDateString('en-IN')||'—');root.append(n)}if(!rows.length)root.textContent='अभी कोई Withdrawal Request नहीं है।';
+ },unavailable);
 }
 $('refreshProfile').onclick=()=>location.reload();
 async function copyText(value){
@@ -291,7 +293,7 @@ $('serviceForm').onsubmit=async e=>{e.preventDefault();const user=auth.currentUs
  }catch(err){if(current===generation)msg.textContent='Request नहीं भेजी गई: '+friendly(err);}finally{if(current===generation)btn.disabled=false;}};
 
 onAuthStateChanged(auth,async user=>{
- const current=++generation;$('paymentPendingNote').classList.add('hide');$('withdrawalHistory').replaceChildren();resetNotice(user);$('serviceForm').reset();$('sendService').disabled=false;$('requestStatus').textContent='';renderRequestEligibility(null);editToken++;savedProfile=null;pendingGps=null;$('addressPanel').classList.add('hide');$('addressForm').classList.add('hide');$('addressForm').reset();$('savedAddress').textContent='';$('myReferralCode').value='';$('myReferralLink').value='';
+ const current=++generation;stopWallet();stopWallet=()=>{};$('paymentPendingNote').classList.add('hide');$('withdrawalHistory').replaceChildren();resetNotice(user);$('serviceForm').reset();$('sendService').disabled=false;$('requestStatus').textContent='';renderRequestEligibility(null);editToken++;savedProfile=null;pendingGps=null;$('addressPanel').classList.add('hide');$('addressForm').classList.add('hide');$('addressForm').reset();$('savedAddress').textContent='';$('myReferralCode').value='';$('myReferralLink').value='';
  $('accountDetails').replaceChildren();for(const id of ['totalServices','usedServices','subSummary','serviceSummary','walletSummary','earningsSummary','validitySummary','serviceHistory'])$(id).textContent='लोड हो रहा है...';$('paymentHistory').textContent='लोड हो रही है...';$('changeForm').reset();$('referralPanel').classList.add('hide');activeReferralLink='';
  if(!user){show('loginPanel');message(restrictionNotice?'हमारी सहायता टीम से संपर्क करके Account Restore करवाएँ।':'मोबाइल नंबर या ईमेल और पासवर्ड से Login करें।',!!restrictionNotice);return}
  show('loginPanel');message('Customer Profile लोड हो रही है...');
