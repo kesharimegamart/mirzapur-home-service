@@ -8,10 +8,10 @@ import {markException,reconcilePending} from './placement-recovery.js';
 initializeApp();
 const db=getFirestore();
 // This event handler never accepts public HTTP requests and never writes payments or wallets.
-export const autoPlaceFreeRegistration=onDocumentCreated({document:'treeJoinRequests/{uid}',retry:true,maxInstances:3,timeoutSeconds:120},async event=>{
+export const autoPlaceFreeRegistration=onDocumentCreated({region:'asia-south1',document:'treeJoinRequests/{uid}',retry:true,maxInstances:3,timeoutSeconds:120},async event=>{
  try{const result=await processJoin(db,event.params.uid);logger.info('Free placement result',{status:result.status,depth:result.depth||0});}
  catch(e){if(e instanceof PlacementError){await markException(db,event.params.uid);logger.warn('Placement needs exception review',{reason:e.message});return}throw e}
 });
 
 // Optional production scheduler; no work while side registration is disabled.
-export const recoverFreeRegistrations=onSchedule({schedule:'every 30 minutes',timeZone:'Asia/Kolkata',maxInstances:1,concurrency:1,timeoutSeconds:300},async()=>{const result=await reconcilePending(db);logger.info('Free registration recovery',result)});
+export const recoverFreeRegistrations=onSchedule({region:'asia-south1',schedule:'every 30 minutes',timeZone:'Asia/Kolkata',maxInstances:1,concurrency:1,timeoutSeconds:300},async()=>{const result=await reconcilePending(db);logger.info('Free registration recovery',result)});
