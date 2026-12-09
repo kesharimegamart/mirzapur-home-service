@@ -1,8 +1,9 @@
 import {app} from './firebase-config.js';
-import {getMessaging,getToken,deleteToken,isSupported,onMessage} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-messaging.js';
-import {getFunctions,httpsCallable} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-functions.js';
+let messagingModule,functionsModule;
+const messagingSDK=()=>messagingModule??=import('https://www.gstatic.com/firebasejs/12.6.0/firebase-messaging.js').catch(e=>{messagingModule=null;throw e});
+const functionsSDK=()=>functionsModule??=import('https://www.gstatic.com/firebasejs/12.6.0/firebase-functions.js').catch(e=>{functionsModule=null;throw e});
 const VAPID='BF-pdxjWaJkFR7EU5tLTJAYIxa57_4lzE8p_aZm3mhAvxNjIuYP99jmW3_0CLc8QYgbaAntduFLXsCBi9L37BII', STORAGE='mhs-push-binding-v1';
-const call=(auth,data)=>httpsCallable(getFunctions(auth.app,'asia-south1'),'mhsPushDevice')(data);
+const call=async(auth,data)=>{const {getFunctions,httpsCallable}=await functionsSDK();return httpsCallable(getFunctions(auth.app,'asia-south1'),'mhsPushDevice')(data)};
 function binding(){try{return JSON.parse(localStorage.getItem(STORAGE)||'null')}catch{return null}}
 function save(v){if(v)localStorage.setItem(STORAGE,JSON.stringify(v));else localStorage.removeItem(STORAGE)}
 let registration;
@@ -19,6 +20,7 @@ export async function enablePush(auth,role,{prompt=true,quiet=false,preserveOthe
  if(preserveOther&&pushBoundToOther(auth,role))throw Error('Notifications already belong to another account on this browser.');
  const permission=Notification.permission==='granted'?'granted':prompt?await Notification.requestPermission():Notification.permission;
  if(permission!=='granted')throw Error('Notification permission was not granted.');
+ const {getMessaging,getToken,isSupported}=await messagingSDK();
  if(!await isSupported())throw Error('This browser does not support mobile push.');
  await listen();
  const token=await getToken(getMessaging(app),{vapidKey:VAPID,serviceWorkerRegistration:await worker()});
@@ -31,7 +33,7 @@ export async function enablePush(auth,role,{prompt=true,quiet=false,preserveOthe
 export async function disablePush(auth,role){
  const b=binding();if(!b||b.uid!==auth.currentUser?.uid||b.role!==role)return;
  try{await call(auth,{role,token:b.token,action:'disable'})}
- catch(e){if(await isSupported())await deleteToken(getMessaging(app));else throw e}
+ catch(e){const {isSupported,deleteToken,getMessaging}=await messagingSDK();if(await isSupported())await deleteToken(getMessaging(app));else throw e}
  save(null);
 }
 export async function revokePushBeforeLogout(auth,role){
@@ -39,7 +41,9 @@ export async function revokePushBeforeLogout(auth,role){
 }
 let listening=false;
 async function listen(){
- if(listening||!await isSupported())return;
+ if(listening)return;
+ const {isSupported,onMessage,getMessaging}=await messagingSDK();
+ if(listening||!await isSupported()||listening)return;
  listening=true;
  onMessage(getMessaging(app),p=>{
   if(!p.notification)return;
@@ -52,4 +56,4 @@ export async function testPush(auth,role){
  const b=binding();if(!b||b.uid!==auth.currentUser?.uid||b.role!==role)throw Error('Enable notifications first.');
  await listen();await call(auth,{role,token:b.token,action:'test'});
 }
-if(typeof Notification!=='undefined'&&Notification.permission==='granted'&&'serviceWorker' in navigator)void listen().catch(()=>{});
+if(typeof Notification!=='undefined'&&Notification.permission==='granted'&&'serviceWorker' in navigator&&binding())void listen().catch(()=>{});
