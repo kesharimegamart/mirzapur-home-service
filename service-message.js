@@ -4,19 +4,19 @@ export function formatDeliveryAddress(a){
  return ['house','address','area','landmark','pin'].map(k=>String(a[k]??'').trim()).filter(Boolean).join(', ')||'—';
 }
 const clean=v=>String(v??'').replace(/[\r\n]+/g,' ').trim();
+// Short display reference only; original document ID remains authoritative.
+export function serviceReference(id,paid){
+ const value=String(id??'').trim();
+ if(!value)return '—';
+ return 'MHS-'+(paid?'S':'P')+'-'+value.slice(0,10).toUpperCase();
+}
 export function serviceWhatsAppMessage({requestId,customerId,customerName,paid,fee,planRemaining,shop1,items1,weight,address}){
- const hasPlan=Number.isSafeInteger(planRemaining)&&planRemaining>=0;
- const lines=['*MIRZAPUR HOME SERVICE*',paid?'*Single Delivery • ₹'+fee+'*':'*Plan Delivery*','',
- '*Customer:* '+(clean(customerName)||'—')+' ('+(clean(customerId)||'ID pending')+')',
- '*Plan Balance:* '+(hasPlan?planRemaining+' सर्विस':'कोई सक्रिय प्लान नहीं')];
- if(paid&&hasPlan&&planRemaining>0)lines.push('⚠️ प्लान सर्विस बाकी है। शुल्क की पुष्टि करें।');
- lines.push('*Shop:* '+clean(shop1),'*Address:* '+formatDeliveryAddress(address));
- const items=String(items1??'').trim();
- if(items)lines.push('*सामान:* '+items);
- else lines.push('सामान की सूची इसी चैट में भेजें।');
- if(weight)lines.push('*वजन:* '+weight+' किलो');
- if(paid)lines.push('सामान की कीमत अलग।');
- lines.push('*Status:* Pending confirmation','*Request ID:* '+requestId);
+ const lines=['*MIRZAPUR HOME SERVICE*',paid?'🛵 *SINGLE DELIVERY REQUEST*':'🛒 *SUBSCRIPTION SERVICE REQUEST*','',
+ '*Customer:* '+(clean(customerName)||'—'),'*Customer ID:* '+(clean(customerId)||'ID pending'),
+ '*प्लान की बची सर्विस (Request के समय):* '+(Number.isSafeInteger(planRemaining)&&planRemaining>=0?String(planRemaining):'कोई सक्रिय प्लान नहीं'),
+ ...(paid&&Number.isSafeInteger(planRemaining)&&planRemaining>0?['⚠️ ग्राहक के पास प्लान सर्विस बाकी है; Single Delivery की पुष्टि कर लें।']:[]),
+ '', '*Shop:* '+clean(shop1),'सामान: '+(String(items1??'').trim()||'सूची इसी चैट में भेजेंगे')];
+ lines.push('','*वजन:* '+(weight?weight+' किलो':'WhatsApp पर बताएँगे'),'*डिलीवरी पता:* '+formatDeliveryAddress(address),'',paid?'*Delivery Charge: ₹'+fee+'* (सामान की कीमत अलग)':'*Delivery:* Subscription Plan के अंतर्गत','*Status:* हमारी टीम की पुष्टि बाकी','*Request ID:* '+serviceReference(requestId,paid),'','कृपया पर्चा या सामान की सूची इसी चैट में भेजें।');
  return lines.join('\n');
 }
 
