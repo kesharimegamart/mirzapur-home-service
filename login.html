@@ -123,7 +123,7 @@ dialog.notice-modal::backdrop{background:rgba(26,16,42,.62)}
 import {defaultHours,serviceOpen,serviceStatus} from './service-hours.js';
 import {watchWalletPair} from './wallet-live.js';
 import {auth,db} from './firebase-config.js';
-import {formatDeliveryAddress,serviceWhatsAppMessage} from './service-message.js';
+import {formatDeliveryAddress,serviceWhatsAppMessage,serviceReference} from './service-message.js';
 import {readLabel,officialRegister,promoMessage,recordSeen} from './identity.js';
 import {signInWithEmailAndPassword,signOut,onAuthStateChanged,sendPasswordResetEmail,EmailAuthProvider,reauthenticateWithCredential,updatePassword} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
 import {doc,getDoc,collection,query,where,getDocs,updateDoc,addDoc,serverTimestamp,onSnapshot} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
@@ -218,7 +218,7 @@ async function showServiceHistory(uid,current){
    const shops=Array.isArray(d.shops)?d.shops.filter(s=>typeof s==='string'&&s.trim()):[];
    if(shops.length)card.append(historyEl('div','history-shop','दुकान: '+shops.join(' • ')));
    const description=typeof d.description==='string'?d.description.replace(/\s*\|\s*/g,'\n'):'';
-   historyDetails(card,[description,'Request ID: '+d.requestId]);return card;
+   historyDetails(card,[description,'Request ID: '+serviceReference(d.requestId,d.isSingle)]);return card;
   },'अभी कोई Service रिकॉर्ड नहीं है।');
  }catch(e){if(current===generation){root.textContent='Service History उपलब्ध नहीं है। Refresh करें।';console.warn('Service History',e)}}
 }
@@ -296,7 +296,7 @@ $('serviceForm').onsubmit=async e=>{e.preventDefault();const user=auth.currentUs
  if(paid){const shown=singleFee;await loadSingleFee();if(shown!==singleFee){renderRequestEligibility(d);throw Error('शुल्क बदल गया है। फिर से Request भेजें।');}}
  const label=await readLabel(db,user.uid).catch(()=>null);if(current!==generation)return;
  const ref=await addDoc(collection(db,paid?'singleDeliveryRequests':'serviceRequests'),{customerUid:user.uid,serviceName:paid?'Single Delivery':'Shopping Delivery',...(paid?{fee:singleFee}:{}),description,shops,deliveryAddress:d.deliveryAddress,...(validGps(d.deliveryLocation)?{deliveryLocation:d.deliveryLocation}:{}),status:'pending',createdAt:serverTimestamp()});
- if(current!==generation)return;$('serviceForm').reset();savedProfile=d;renderRequestEligibility(d);msg.textContent='Request भेज दी गई। ID: '+ref.id+' — हमारी टीम की पुष्टि बाकी है।';const text=serviceWhatsAppMessage({requestId:ref.id,customerId:label?.kind==='customer'?label.displayId:'',customerName:d.name,paid,fee:singleFee,planRemaining,shop1,items1,weight,address:d.deliveryAddress});const url='https://wa.me/'+cfg.serviceWhatsApp+'?text='+encodeURIComponent(text);const link=document.createElement('a');link.href=url;link.textContent=' WhatsApp खोलें';msg.append(link);void showServiceHistory(user.uid,current);location.href=url;
+ if(current!==generation)return;$('serviceForm').reset();savedProfile=d;renderRequestEligibility(d);msg.textContent='Request भेज दी गई। ID: '+serviceReference(ref.id,paid)+' — हमारी टीम की पुष्टि बाकी है।';const text=serviceWhatsAppMessage({requestId:ref.id,customerId:label?.kind==='customer'?label.displayId:'',customerName:d.name,paid,fee:singleFee,planRemaining,shop1,items1,weight,address:d.deliveryAddress});const url='https://wa.me/'+cfg.serviceWhatsApp+'?text='+encodeURIComponent(text);const link=document.createElement('a');link.href=url;link.textContent=' WhatsApp खोलें';msg.append(link);void showServiceHistory(user.uid,current);location.href=url;
  }catch(err){if(current===generation)msg.textContent='Request नहीं भेजी गई: '+friendly(err);}finally{if(current===generation)btn.disabled=false;}};
 
 onAuthStateChanged(auth,async user=>{
