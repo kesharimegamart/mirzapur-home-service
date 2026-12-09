@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {serviceOpen,defaultHours} from '../service-hours.js';
+const at=t=>Date.parse('2026-12-09T'+t+':00+05:30');
+const hours={enabled:true,openMinute:540,closeMinute:1260};
+assert.equal(serviceOpen(defaultHours,at('03:00')),true);
+assert.equal(serviceOpen({...hours,enabled:false},at('12:00')),false);
+for(const [t,v] of [['08:59',false],['09:00',true],['20:59',true],['21:00',false]])assert.equal(serviceOpen(hours,at(t)),v);
+const night={enabled:true,openMinute:1320,closeMinute:120};
+for(const [t,v] of [['21:59',false],['22:00',true],['00:00',true],['02:00',false]])assert.equal(serviceOpen(night,at(t)),v);
+console.log('IST service hours and emergency closure passed');

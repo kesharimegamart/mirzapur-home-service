@@ -53,11 +53,32 @@ service cloud.firestore {
  allow update: if validReview() && request.resource.data.status in ['approved','rejected'] && (request.resource.data.status=='rejected'||customerOpen(resource.data.customerUid));
  allow delete: if false;
  }
+ // Daily IST service hours; server-side gate on new delivery requests only.
+ function serviceHoursAllow(c){
+   let m=(request.time.hours()*60+request.time.minutes()+330)%1440;
+   return c.enabled==true && (c.openMinute==c.closeMinute ||
+     (c.openMinute<c.closeMinute ? m>=c.openMinute && m<c.closeMinute : m>=c.openMinute || m<c.closeMinute));
+ }
+ function deliveryOpen(){
+   return !exists(/databases/$(database)/documents/serviceHours/public) ||
+      serviceHoursAllow(get(/databases/$(database)/documents/serviceHours/public).data);
+ }
+ match /serviceHours/{id}{
+   allow get: if id=='public';
+   allow list,delete: if false;
+   allow create,update: if isAdmin() && id=='public'
+     && request.resource.data.keys().hasOnly(['enabled','openMinute','closeMinute','updatedAt'])
+     && request.resource.data.keys().hasAll(['enabled','openMinute','closeMinute','updatedAt'])
+     && request.resource.data.enabled is bool
+     && request.resource.data.openMinute is int && request.resource.data.openMinute>=0 && request.resource.data.openMinute<1440
+     && request.resource.data.closeMinute is int && request.resource.data.closeMinute>=0 && request.resource.data.closeMinute<1440
+     && request.resource.data.updatedAt==request.time;
+ }
  match /serviceRequests/{id}{
  function validService(d){return d.keys().hasOnly(['customerUid','serviceName','description','shops','deliveryAddress','deliveryLocation','status','createdAt']) && d.keys().hasAll(['customerUid','serviceName','description','shops','deliveryAddress','status','createdAt']) && d.customerUid is string && customerOpen(d.customerUid) && activeSubscription(customerData(d.customerUid)) && d.status=='pending' && d.createdAt==request.time && d.serviceName=='Shopping Delivery' && d.description is string && d.description.size()>0 && d.description.size()<=5000 && d.shops is list && d.shops.size()>=1 && d.shops.size()<=2 && d.shops[0] is string && d.shops[0].size()>0 && (d.shops.size()==1||(d.shops[1] is string && d.shops[1].size()>0)) && validAddress(d.deliveryAddress) && d.deliveryAddress==customerData(d.customerUid).deliveryAddress && (!('deliveryLocation' in d)||(validLocation(d.deliveryLocation)&&d.deliveryLocation==customerData(d.customerUid).deliveryLocation));}
  function completion(){let uid=resource.data.customerUid;let before=customerData(uid);let after=getAfter(/databases/$(database)/documents/customers/$(uid)).data;return resource.data.status=='accepted' && request.resource.data.status=='completed' && activeSubscription(before) && after.remainingServices==before.remainingServices-1 && after.remainingServices>=0 && after.diff(before).affectedKeys().hasOnly(['remainingServices']);}
  allow get,list: if signedIn() && (isAdmin()||resource.data.customerUid==request.auth.uid);
- allow create: if signedIn() && (isAdmin()||request.resource.data.customerUid==request.auth.uid) && validService(request.resource.data);
+ allow create: if signedIn() && (isAdmin()||request.resource.data.customerUid==request.auth.uid) && deliveryOpen() && validService(request.resource.data);
  allow update: if isAdmin() && request.resource.data.reviewedBy==request.auth.uid && request.resource.data.reviewedAt==request.time && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','reviewedBy']) && ((resource.data.status=='pending' && request.resource.data.status=='accepted' && activeSubscription(customerData(resource.data.customerUid))) || (resource.data.status in ['pending','accepted'] && request.resource.data.status=='rejected') || completion());
  allow delete: if false;
  }
@@ -116,7 +137,7 @@ service cloud.firestore {
  function singleDeliveryFee(){return exists(/databases/$(database)/documents/deliverySettings/public) ? get(/databases/$(database)/documents/deliverySettings/public).data.fee : 60;}
  match /singleDeliveryRequests/{id}{
  allow get,list: if signedIn() && (isAdmin()||resource.data.customerUid==request.auth.uid);
- allow create: if signedIn() && customerOpen(request.auth.uid) && request.resource.data.keys().hasOnly(['customerUid','serviceName','fee','description','shops','deliveryAddress','deliveryLocation','status','createdAt']) && request.resource.data.customerUid==request.auth.uid && request.resource.data.serviceName=='Single Delivery' && request.resource.data.fee==singleDeliveryFee() && request.resource.data.description is string && request.resource.data.description.size()<=2500 && request.resource.data.shops is list && request.resource.data.shops.size()>=1 && request.resource.data.shops.size()<=2 && request.resource.data.shops[0] is string && request.resource.data.shops[0].size()<=200 && (request.resource.data.shops.size()==1 || (request.resource.data.shops[1] is string && request.resource.data.shops[1].size()<=200)) && request.resource.data.deliveryAddress==customerData(request.auth.uid).deliveryAddress && (!('deliveryLocation' in request.resource.data) || request.resource.data.deliveryLocation==customerData(request.auth.uid).deliveryLocation) && request.resource.data.status=='pending' && request.resource.data.createdAt==request.time;
+ allow create: if signedIn() && deliveryOpen() && customerOpen(request.auth.uid) && request.resource.data.keys().hasOnly(['customerUid','serviceName','fee','description','shops','deliveryAddress','deliveryLocation','status','createdAt']) && request.resource.data.customerUid==request.auth.uid && request.resource.data.serviceName=='Single Delivery' && request.resource.data.fee==singleDeliveryFee() && request.resource.data.description is string && request.resource.data.description.size()<=2500 && request.resource.data.shops is list && request.resource.data.shops.size()>=1 && request.resource.data.shops.size()<=2 && request.resource.data.shops[0] is string && request.resource.data.shops[0].size()<=200 && (request.resource.data.shops.size()==1 || (request.resource.data.shops[1] is string && request.resource.data.shops[1].size()<=200)) && request.resource.data.deliveryAddress==customerData(request.auth.uid).deliveryAddress && (!('deliveryLocation' in request.resource.data) || request.resource.data.deliveryLocation==customerData(request.auth.uid).deliveryLocation) && request.resource.data.status=='pending' && request.resource.data.createdAt==request.time;
  allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedBy','reviewedAt']) && request.resource.data.reviewedBy==request.auth.uid && request.resource.data.reviewedAt==request.time && ((resource.data.status=='pending' && request.resource.data.status in ['accepted','rejected']) || (resource.data.status=='accepted' && request.resource.data.status in ['completed','rejected']));
  allow delete: if false;
  }
