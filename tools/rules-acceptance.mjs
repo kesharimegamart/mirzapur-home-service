@@ -58,6 +58,8 @@ try{
  await assertSucceeds(setDoc(d(admin,'serviceHours/public'),cfg(true)));
  await assertSucceeds(setDoc(d(a,'singleDeliveryRequests/reopened'),delivery(true)));
  await assertSucceeds(setDoc(d(a,'serviceRequests/reopened'),delivery(false)));
+ await assertFails(setDoc(d(a,'serviceRequests/two-shops'),{...delivery(false),shops:['Shop A','Shop B']}));
+ await assertFails(setDoc(d(a,'singleDeliveryRequests/two-shops'),{...delivery(true),shops:['Shop A','Shop B']}));
  const now=new Date(),m=(now.getUTCHours()*60+now.getUTCMinutes()+330)%1440;
  await assertSucceeds(setDoc(d(admin,'serviceHours/public'),cfg(true,(m+60)%1440,(m+120)%1440)));
  await assertFails(setDoc(d(a,'singleDeliveryRequests/outside'),delivery(true)));
