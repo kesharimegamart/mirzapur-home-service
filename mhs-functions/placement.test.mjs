@@ -35,7 +35,7 @@ assert.equal((await d('treeState','current').get()).data().edges.length,7);
 assert.equal((await db.collection('walletLedger').get()).size,0);
 assert.equal((await d('customers','paused').get()).data().subscriptionStatus,'inactive');
 console.log('Automatic placement and bounded recovery: concurrency, retries, exception isolation, pagination and no payments passed');
-await customer('standalone');assert.equal(await initializeFreeCustomer(db,'standalone'),'ready');const standalone=(await d('accountLabels','standalone').get()).data();assert.equal((await d('treeViews','standalone').get()).data().rootId,standalone.displayId);assert.equal(await initializeFreeCustomer(db,'standalone'),'ready');assert.equal((await d('accountLabels','standalone').get()).data().displayId,standalone.displayId);
+await customer('standalone');assert.equal(await initializeFreeCustomer(db,'standalone'),'ready');const standalone=(await d('accountLabels','standalone').get()).data();assert.equal((await d('treeViews','standalone').get()).exists,false);assert.equal(await initializeFreeCustomer(db,'standalone'),'ready');assert.equal((await d('accountLabels','standalone').get()).data().displayId,standalone.displayId);
 assert.equal(await initializeFreeCustomer(db,'first'),'branch-request');assert.equal((await d('treeViews','root').get()).data().nodes.length>0,true);
 console.log('Standalone customer identity initialization passed');
 const oldTree=await d('treeState','current').get();

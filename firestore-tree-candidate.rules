@@ -329,50 +329,18 @@ match /shopOrders/{id}{
 }
 
  
-// Binary tree pilot. Registration is free; placement never creates a commission.
-match /treeState/{id}{
-  allow get: if isAdmin() && id=='current';
-  allow list: if false;
-  allow create,update: if isAdmin() && id=='current'
-    && request.resource.data.keys().hasOnly(['edges','updatedAt'])
-    && request.resource.data.keys().hasAll(['edges','updatedAt'])
-    && request.resource.data.edges is list && request.resource.data.edges.size()<=1000
-    && request.resource.data.updatedAt==request.time;
-  allow delete: if false;
-}
-match /treeViews/{uid}{
-  allow get: if isAdmin() || (isOwner(uid) && customerOpen(uid));
-  allow list: if false;
-  allow create,update: if isAdmin() && exists(/databases/$(database)/documents/customers/$(uid))
-    && request.resource.data.keys().hasOnly(['rootId','nodes','updatedAt'])
-    && request.resource.data.keys().hasAll(['rootId','nodes','updatedAt'])
-    && request.resource.data.rootId is string && request.resource.data.rootId.matches('^MHS-C[0-9]{4,8}$')
-    && request.resource.data.nodes is list && request.resource.data.nodes.size()<=510
-    && request.resource.data.updatedAt==request.time;
-  allow delete: if false;
-}
+// Retired tree pilot: historical records are read-only for audit.
+match /treeState/{id}{allow get: if isAdmin() && id=='current';allow list,write: if false;}
+match /treeViews/{uid}{allow get: if isAdmin() || (isOwner(uid) && customerOpen(uid));allow list,write: if false;}
 match /treeSettings/{id}{
-  allow get: if id=='public';
-  allow list,delete: if false;
-  allow create,update: if isAdmin() && id=='public'
-    && request.resource.data.keys().hasOnly(['enabled','updatedAt'])
-    && request.resource.data.keys().hasAll(['enabled','updatedAt'])
-    && request.resource.data.enabled is bool && request.resource.data.updatedAt==request.time;
+ allow get: if id=='public';
+ allow list,delete: if false;
+ allow create,update: if isAdmin() && id=='public'
+   && request.resource.data.keys().hasOnly(['enabled','updatedAt'])
+   && request.resource.data.keys().hasAll(['enabled','updatedAt'])
+   && request.resource.data.enabled==false && request.resource.data.updatedAt==request.time;
 }
-match /treeJoinRequests/{uid}{
-  allow get: if isAdmin() || isOwner(uid);
-  allow list: if isAdmin();
-  allow create: if isOwner(uid) && !exists(/databases/$(database)/documents/customers/$(uid))
-    && exists(/databases/$(database)/documents/treeSettings/public)
-    && get(/databases/$(database)/documents/treeSettings/public).data.enabled==true
-    && request.resource.data.keys().hasOnly(['parentUid','side','createdAt'])
-    && request.resource.data.keys().hasAll(['parentUid','side','createdAt'])
-    && request.resource.data.parentUid is string && request.resource.data.parentUid!=uid
-    && request.resource.data.side in ['L','R'] && request.resource.data.createdAt==request.time
-    && getAfter(/databases/$(database)/documents/referralProfiles/$(uid)).data.referrerUid==request.resource.data.parentUid
-    && getAfter(/databases/$(database)/documents/customers/$(uid)).data.createdAt==request.time;
-  allow update,delete: if false;
-}
+match /treeJoinRequests/{uid}{allow get: if isAdmin() || isOwner(uid);allow list: if isAdmin();allow write: if false;}
 
  
 // Private stock register; manual counts only, no automatic fulfilment or payment.
@@ -711,16 +679,7 @@ match /shopPurchaseRequests/{id}{
 }
 
  // Independent free sales partner interest. This is not seller authorization.
- match /sellerInterest/{uid}{
-  allow get: if isAdmin() || isOwner(uid);
-  allow list: if isAdmin();
-  allow create: if isOwner(uid) && customerOpen(uid)
-    && request.resource.data.keys().hasOnly(['customerUid','status','version','createdAt'])
-    && request.resource.data.keys().hasAll(['customerUid','status','version','createdAt'])
-    && request.resource.data.customerUid==uid && request.resource.data.status=='pending'
-    && request.resource.data.version=='interest-v1' && request.resource.data.createdAt==request.time;
-  allow update,delete: if false;
- }
+ match /sellerInterest/{uid}{allow get: if isAdmin() || isOwner(uid);allow list: if isAdmin();allow write: if false;}
  match /{document=**}{allow read,write: if false;}
  }
 }

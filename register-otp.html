@@ -35,7 +35,7 @@
 <p class="hint">Registration के बाद Subscription inactive रहेगा। Referral Code और Payment की पुष्टि हमारी टीम सुरक्षित तरीके से करेगी। पुष्टि से पहले कोई Commission नहीं जुड़ेगा।</p>
 <div class="terms"><label for="acceptTerms"><input type="checkbox" id="acceptTerms" required><span>मैं <a href="policies.html#terms" target="_blank" rel="noopener">Terms &amp; Conditions</a>, <a href="policies.html#privacy" target="_blank" rel="noopener">Privacy Policy</a>, <a href="policies.html#referral" target="_blank" rel="noopener">Referral Policy</a> और <a href="policies.html#refund" target="_blank" rel="noopener">Refund Policy</a> पढ़कर स्वीकार करता/करती हूँ।</span></label></div>
 <label><input type="checkbox" id="shareMobile" style="width:auto"> मेरे Referral देने वाले व्यक्ति को Renewal की जानकारी और मेरा मोबाइल नंबर साझा करने की अनुमति है।</label><button id="submit" type="submit">Register</button>
-</form><section id="registrationReceipt" hidden style="padding:16px;background:#f5effc;border-radius:16px;margin-top:12px"><h2>✓ Registration सफल</h2><p id="receiptName"></p><p>Customer ID: <strong id="receiptId">बन रही है…</strong></p><p id="receiptPlacement" role="status" aria-live="polite">Tree रिकॉर्ड तैयार हो रहा है…</p><div id="receiptTree" hidden style="text-align:center"><div id="receiptRoot" style="background:#512078;color:white;padding:12px;border-radius:12px;font-weight:700"></div><div aria-hidden="true" style="height:18px;width:50%;border-bottom:2px solid #b49acb;border-left:2px solid #b49acb;border-right:2px solid #b49acb;margin:auto"></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div style="background:white;padding:12px;border-radius:10px">LEFT<br><strong id="receiptLeft"></strong></div><div style="background:white;padding:12px;border-radius:10px">RIGHT<br><strong id="receiptRight"></strong></div></div></div><p>Subscription: Inactive · Registration मुफ्त है। कोई Commission नहीं जुड़ा।</p><a href="login.html">Customer Login →</a></section><div id="status" role="status" aria-live="polite"></div><p class="links">पहले से Customer ID है? <a href="login.html">Customer Login</a></p>
+</form><section id="registrationReceipt" hidden style="padding:16px;background:#f5effc;border-radius:16px;margin-top:12px"><h2>✓ Registration सफल</h2><p id="receiptName"></p><p>Customer ID: <strong id="receiptId">बन रही है…</strong></p><p id="receiptPlacement" role="status" aria-live="polite">Customer ID तैयार हो रही है…</p><p>Subscription: Inactive · Registration मुफ्त है। कोई Commission नहीं जुड़ा।</p><a href="login.html">Customer Login →</a></section><div id="status" role="status" aria-live="polite"></div><p class="links">पहले से Customer ID है? <a href="login.html">Customer Login</a></p>
 </div></main><footer class="mhs-foot">Mirzapur Home Service · Powered by Keshari Wholesale<br><a href="policies.html">Company policies</a><a href="policies.html#contact">Help &amp; Contact</a></footer>
 <script type="module">
 import {auth,db,otpSender,clearSession} from './phone-session.js';
@@ -44,9 +44,8 @@ import {EmailAuthProvider,linkWithCredential,getAdditionalUserInfo,deleteUser,si
 import {doc,getDoc,setDoc,writeBatch,serverTimestamp,Timestamp,onSnapshot} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
 const $=id=>document.getElementById(id);
 const form=$('registration'),status=$('status'),submit=$('submit');
-const params=new URLSearchParams(location.search);const prefill=params.get('ref');const side=params.get('side');const requestedSide=['L','R'].includes(side)?side:null;
-if(requestedSide){const n=document.createElement('p');n.textContent='Tree preference: '+(requestedSide==='L'?'LEFT':'RIGHT')+' — सिस्टम अपने आप खाली पोजीशन खोजेगा। रजिस्ट्रेशन मुफ्त है।';n.style.cssText='background:#f1e7ff;color:#5a228f;padding:12px;border-radius:10px;font-weight:700';form.before(n)}
-if(prefill)$('referral').value=prefill.trim().slice(0,32).toUpperCase();if(requestedSide&&prefill)$('referral').readOnly=true;
+const params=new URLSearchParams(location.search);const prefill=params.get('ref');
+if(prefill)$('referral').value=prefill.trim().slice(0,32).toUpperCase();
 let coordinates=null,gpsPending=false,confirmation=null,sentMobile='',sending=false,submitting=false,completed=false,otpAbort=null;const autoAttempted=new Set();
 const sender=otpSender('otpCaptcha');
 function stopOtpRead(){otpAbort?.abort();otpAbort=null}
@@ -75,20 +74,8 @@ $('sendOtp').onclick=()=>sendOtp();
 let receiptStops=[];
 function showReceipt(uid,name){
  completed=true;form.hidden=true;form.style.display='none';$('registrationReceipt').hidden=false;$('receiptName').textContent=name;
- let label=null,view=null,request=null;
- const render=()=>{
-  const id=label?.displayId;
-  if(typeof id==='string')$('receiptId').textContent=id;
-  if(view&&typeof view.rootId==='string'&&Array.isArray(view.nodes)){
-   $('receiptId').textContent=view.rootId;$('receiptRoot').textContent=view.rootId;
-   for(const [side,target] of [['L','receiptLeft'],['R','receiptRight']])$(target).textContent=view.nodes.find(n=>n.parentId===view.rootId&&n.side===side)?.id||'खाली जगह';
-   $('receiptTree').hidden=false;$('receiptPlacement').textContent=requestedSide?'आपकी चुनी हुई '+(requestedSide==='L'?'LEFT':'RIGHT')+' शाखा में Tree तैयार है।':'आपका Tree तैयार है।';
-  }else $('receiptPlacement').textContent=request?.placementStatus==='review'?'Registration सफल; पोजीशन की विशेष जांच बाकी है। दोबारा Register न करें।':(requestedSide?'चुनी हुई '+(requestedSide==='L'?'LEFT':'RIGHT')+' शाखा में पोजीशन बन रही है…':'आपकी ID और Tree तैयार हो रहे हैं…');
- };
- const err=()=>{$('receiptPlacement').textContent='Registration सुरक्षित है। Tree अपडेट अभी उपलब्ध नहीं है। बाद में Customer Login से देख सकते हैं।'};
- receiptStops.push(onSnapshot(doc(db,'accountLabels',uid),s=>{label=s.data();render()},err));
- receiptStops.push(onSnapshot(doc(db,'treeViews',uid),s=>{view=s.data();render()},err));
- if(requestedSide)receiptStops.push(onSnapshot(doc(db,'treeJoinRequests',uid),s=>{request=s.data();render()},err));
+ const err=()=>{$('receiptPlacement').textContent='Registration सुरक्षित है। Customer ID बाद में Login से देख सकते हैं।'};
+ receiptStops.push(onSnapshot(doc(db,'accountLabels',uid),s=>{const id=s.data()?.displayId;if(typeof id==='string'){$('receiptId').textContent=id;$('receiptPlacement').textContent='Customer ID तैयार है।'}},err));
  $('registrationReceipt').scrollIntoView({block:'start',behavior:'smooth'});
 }
 window.addEventListener('pagehide',()=>{stopOtpRead();for(const stop of receiptStops)stop();receiptStops=[]});
@@ -122,7 +109,6 @@ form.addEventListener('submit',async e=>{
  try{
   referredBy=await resolveCode(db,referredBy);
   let staffUid=null,referrerUid=null;if(referredBy.startsWith('S-')){const code=await getDoc(doc(db,'staffCodes',referredBy));if(!code.exists()||code.data().active!==true)throw Error('Staff Code inactive or invalid.');staffUid=code.data().staffUid;}else if(referredBy){if(!/^MHS[A-Z0-9_-]+$/.test(referredBy))throw Error('Invalid Customer Referral Code.');const code=await getDoc(doc(db,'customerReferralCodes',referredBy));if(!code.exists()||typeof code.data().customerUid!=='string')throw Error('Referral Code उपलब्ध नहीं है। Code जाँचें या हमारी सहायता टीम से संपर्क करें।');referrerUid=code.data().customerUid;}
-  if(requestedSide){if(!referrerUid||!prefill||$('referral').value.trim().toUpperCase()!==prefill.trim().toUpperCase())throw Error('Tree invitation का Referral Code न बदलें। सामान्य registration के लिए बिना side वाला link खोलें।');const cfg=await getDoc(doc(db,'treeSettings','public'));if(!cfg.exists()||cfg.data().enabled!==true)throw Error('Left/Right placement अभी चालू नहीं है। सामान्य registration के लिए Home से खोलें।');}
   stopOtpRead();const credential=await confirmation.confirm($('otpCode').value.trim());
   phoneUser=credential.user;newPhoneUser=getAdditionalUserInfo(credential)?.isNewUser===true;
   if(phoneUser.phoneNumber!=='+91'+mobile)throw Error('मोबाइल सत्यापन मेल नहीं खाता।');
@@ -142,12 +128,11 @@ form.addEventListener('submit',async e=>{
   batch.set(doc(db,'customerReferralCodes',profile.referralCode),{customerUid:user.uid});
   if(staffUid)batch.set(doc(db,'staffLeads',user.uid),{staffUid,customerName:name,createdAt:serverTimestamp(),endAt:null,firstPaid:false});
   if(referrerUid)batch.set(doc(db,'referralProfiles',user.uid),{referrerUid,name,planName:'Payment Pending',endAt:Timestamp.fromMillis(0),mobile:profile.shareMobile?mobile:''});
-  if(requestedSide)batch.set(doc(db,'treeJoinRequests',user.uid),{parentUid:referrerUid,side:requestedSide,createdAt:serverTimestamp()});
   await batch.commit();
   profileSaved=true;completed=true;confirmation=null;sentMobile='';stopOtpRead();$('password').value='';$('otpCode').value='';sender.clear();status.className='ok';status.textContent='मोबाइल सत्यापित है और Registration सुरक्षित रूप से सेव हो गया।';
   showReceipt(user.uid,name);
  }catch(err){
-  if(profileSaved){completed=true;form.hidden=true;status.className='ok';status.textContent='Registration सफल है। Tree स्क्रीन अभी उपलब्ध नहीं है। Customer Login से देखें।';return}
+  if(profileSaved){completed=true;form.hidden=true;status.className='ok';status.textContent='Registration सफल है। Customer Login से ID देखें।';return}
   // Delete only the just-created, unlinked phone-only identity when the password identity already exists.
   if(newPhoneUser&&!linked&&phoneUser&&!phoneUser.email&&['auth/email-already-in-use','auth/credential-already-in-use'].includes(err.code)){try{await deleteUser(phoneUser)}catch{}}
   if(phoneUser){await signOut(auth).catch(()=>{});confirmation=null;$('otpCode').value='';}

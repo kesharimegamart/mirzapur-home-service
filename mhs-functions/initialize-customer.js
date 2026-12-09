@@ -18,7 +18,7 @@ export async function initializeFreeCustomer(db,uid){
    const alias=d('shortCodes',code);if((await tx.get(alias)).exists)throw Error('Identity collision');
    tx.set(d('identityCounters','customer'),{last:n});tx.create(d('accountLabels',uid),{kind:'customer',displayId:rootId,code,number:n,createdAt:stamp()});tx.create(alias,{kind:'customer',legacyCode:legacy});
   }
-  if(!view.exists)tx.create(d('treeViews',uid),{rootId,nodes:[],updatedAt:stamp()});
+  // Tree retired: customer labels and short codes only; never create a new tree view.
   return 'ready';
  });
 }

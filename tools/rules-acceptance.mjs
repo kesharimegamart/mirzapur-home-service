@@ -35,7 +35,7 @@ try{
  await assertFails(getDoc(d(b,'walletLedger/old')));
  await assertFails(setDoc(d(a,'walletLedger/new'),{type:'referral_credit',customerUid:'buyer-a',amount:1000}));
  const interest=uid=>({customerUid:uid,status:'pending',version:'interest-v1',createdAt:serverTimestamp()});
- await assertSucceeds(setDoc(d(a,'sellerInterest/buyer-a'),interest('buyer-a')));
+ await assertFails(setDoc(d(a,'sellerInterest/buyer-a'),interest('buyer-a')));
  await assertSucceeds(getDoc(d(admin,'sellerInterest/buyer-a')));
  await assertFails(getDoc(d(b,'sellerInterest/buyer-a')));
  await assertFails(setDoc(d(a,'sellerInterest/buyer-b'),interest('buyer-b')));
@@ -103,19 +103,17 @@ try{
  assert.equal((await getDoc(d(a,'shopPurchaseRequests/custom-pack'))).data().totalPaise,17000);
  console.log('Free branch registration security');
  await env.withSecurityRulesDisabled(async c=>{const db=c.firestore();await setDoc(d(db,'customers/sponsor'),{name:'Sponsor',accountStatus:'active',referralCode:'MHSSPONSOR'});await setDoc(d(db,'customerReferralCodes/MHSSPONSOR'),{customerUid:'sponsor'});await setDoc(d(db,'treeSettings/public'),{enabled:true,updatedAt:Timestamp.now()})});
- const signup=async(uid,side,parent='sponsor',ok=true,proof=true)=>{const mobile='9876543210',email=mobile+'@mobile.mhs.invalid',db=env.authenticatedContext(uid,{email,...(proof===true?{phone_number:'+91'+mobile}:proof==='wrong'?{phone_number:'+919876543211'}:{})}).firestore(),batch=writeBatch(db),code='MHS'+uid.toUpperCase();batch.set(d(db,'customers/'+uid),{name:'Test Buyer',mobile,email,shareMobile:false,referralCode:code,referredBy:'MHSSPONSOR',subscriptionStatus:'inactive',createdAt:serverTimestamp(),deliveryAddress:{house:'1',address:'Test street',area:'Test',landmark:'',pin:'231001'},termsAcceptedAt:serverTimestamp(),termsVersion:'2026-12-v2'});batch.set(d(db,'customerReferralCodes/'+code),{customerUid:uid});batch.set(d(db,'referralProfiles/'+uid),{referrerUid:'sponsor',name:'Test Buyer',planName:'Payment Pending',endAt:Timestamp.fromMillis(0),mobile:''});batch.set(d(db,'treeJoinRequests/'+uid),{parentUid:parent,side,createdAt:serverTimestamp()});await (ok?assertSucceeds(batch.commit()):assertFails(batch.commit()));return db};
- const left=await signup('left-buyer','L');const right=await signup('right-buyer','R');
- assert.equal((await getDoc(d(left,'treeJoinRequests/left-buyer'))).data().side,'L');
- assert.equal((await getDoc(d(right,'treeJoinRequests/right-buyer'))).data().side,'R');
- await assertFails(getDoc(d(left,'treeJoinRequests/right-buyer')));
- await assertFails(updateDoc(d(left,'treeJoinRequests/left-buyer'),{side:'R'}));
+ const signup=async(uid,side,parent='sponsor',ok=true,proof=true)=>{const mobile='9876543210',email=mobile+'@mobile.mhs.invalid',db=env.authenticatedContext(uid,{email,...(proof===true?{phone_number:'+91'+mobile}:proof==='wrong'?{phone_number:'+919876543211'}:{})}).firestore(),batch=writeBatch(db),code='MHS'+uid.toUpperCase();batch.set(d(db,'customers/'+uid),{name:'Test Buyer',mobile,email,shareMobile:false,referralCode:code,referredBy:'MHSSPONSOR',subscriptionStatus:'inactive',createdAt:serverTimestamp(),deliveryAddress:{house:'1',address:'Test street',area:'Test',landmark:'',pin:'231001'},termsAcceptedAt:serverTimestamp(),termsVersion:'2026-12-v2'});batch.set(d(db,'customerReferralCodes/'+code),{customerUid:uid});batch.set(d(db,'referralProfiles/'+uid),{referrerUid:'sponsor',name:'Test Buyer',planName:'Payment Pending',endAt:Timestamp.fromMillis(0),mobile:''});if(side)batch.set(d(db,'treeJoinRequests/'+uid),{parentUid:parent,side,createdAt:serverTimestamp()});await (ok?assertSucceeds(batch.commit()):assertFails(batch.commit()));return db};
+ const direct=await signup('direct-buyer',null);
+ assert.equal((await getDoc(d(direct,'customers/direct-buyer'))).data().subscriptionStatus,'inactive');
+ await signup('left-buyer','L','sponsor',false);
+ await signup('right-buyer','R','sponsor',false);
  await signup('forged-buyer','L','buyer-a',false);
- await signup('invalid-side','X','sponsor',false);
- await signup('no-otp','L','sponsor',false,false);
- await signup('wrong-otp','R','sponsor',false,'wrong');
+ await signup('no-otp',null,'sponsor',false,false);
+ await signup('wrong-otp',null,'sponsor',false,'wrong');
  await assertSucceeds(getDoc(d(a,'customers/buyer-a')));
+ await assertFails(setDoc(d(admin,'treeSettings/public'),{enabled:true,updatedAt:serverTimestamp()}));
  await assertSucceeds(setDoc(d(admin,'treeSettings/public'),{enabled:false,updatedAt:serverTimestamp()}));
  await signup('disabled-buyer','L','sponsor',false);
- assert.equal((await getDoc(d(left,'customers/left-buyer'))).data().subscriptionStatus,'inactive');
  console.log('Local candidate rules acceptance smoke tests passed');
 }finally{await env.cleanup()}
