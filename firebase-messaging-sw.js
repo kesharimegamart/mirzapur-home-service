@@ -1,4 +1,10 @@
 // Public Firebase web configuration; never include service-account or private VAPID keys.
+self.addEventListener('notificationclick',event=>{
+ const path=event.notification.data?.mhsLocalPath;
+ if(!['/admin.html','/login.html','/orders.html'].includes(path))return;
+ event.stopImmediatePropagation();event.notification.close();
+ event.waitUntil(self.clients.openWindow(new URL(path,self.location.origin).href));
+});
 importScripts('https://www.gstatic.com/firebasejs/12.6.0/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/12.6.0/firebase-messaging-compat.js');
 firebase.initializeApp({

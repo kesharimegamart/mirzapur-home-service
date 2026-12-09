@@ -14,6 +14,7 @@ export async function enablePush(auth,role){
  const permission=await Notification.requestPermission();
  if(permission!=='granted')throw Error('Notification permission was not granted.');
  if(!await isSupported())throw Error('This browser does not support mobile push.');
+ await listen();
  const token=await getToken(getMessaging(app),{vapidKey:VAPID,serviceWorkerRegistration:await worker()});
  if(!token||auth.currentUser?.uid!==uid)throw Error('Account changed. Please sign in again.');
  await call(auth,{role,token,action:'enable'});
@@ -29,10 +30,19 @@ export async function disablePush(auth,role){
 export async function revokePushBeforeLogout(auth,role){
  try{await disablePush(auth,role)}catch(e){console.warn('Push revocation failed',e.code||e.message);throw Error('Turn off notifications in browser settings, then sign out.')}
 }
-if(typeof Notification!=='undefined'&&Notification.permission==='granted'&&'serviceWorker' in navigator){
- void isSupported().then(ok=>{if(ok)onMessage(getMessaging(app),p=>{
+let listening=false;
+async function listen(){
+ if(listening||!await isSupported())return;
+ listening=true;
+ onMessage(getMessaging(app),p=>{
   if(!p.notification)return;
   const b=binding();if(!b)return;
-  void worker().then(r=>r.showNotification(p.notification.title||'Mirzapur Home Service',{body:p.notification.body||'',icon:'./mhs-logo.webp',tag:p.messageId||'mhs-message'})).catch(()=>{});
- })}).catch(()=>{});
+  const path=b.role==='admin'?'/admin.html':(p.fcmOptions?.link?.endsWith('/orders.html')?'/orders.html':'/login.html');
+  void worker().then(r=>r.showNotification(p.notification.title||'Mirzapur Home Service',{body:p.notification.body||'',icon:'./mhs-logo.webp',tag:p.messageId||'mhs-message',data:{mhsLocalPath:path}})).catch(()=>{});
+ });
 }
+export async function testPush(auth,role){
+ const b=binding();if(!b||b.uid!==auth.currentUser?.uid||b.role!==role)throw Error('Enable notifications first.');
+ await listen();await call(auth,{role,token:b.token,action:'test'});
+}
+if(typeof Notification!=='undefined'&&Notification.permission==='granted'&&'serviceWorker' in navigator)void listen().catch(()=>{});

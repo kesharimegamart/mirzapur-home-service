@@ -1,5 +1,5 @@
 # Mobile notifications — deployment pending
-Admin and customer can opt in from their account settings. The device binding is private, server-side, and one account per browser. Existing Operations > Customer notice publishes a generic push whenever a new or changed enabled notice is saved. No personal information is shown on the lock screen. A new customer must enable notifications after registration before receiving customer pushes. The local enable confirmation tests browser display only, not remote FCM delivery.
+Admin and customer can opt in from their account settings. The device binding is private, server-side, and one account per browser. Existing Operations > Customer notice publishes a generic push whenever a new or changed enabled notice is saved. No personal information is shown on the lock screen. A new customer must enable notifications after registration before receiving customer pushes. The local enable confirmation tests browser display only; use Send Test Notification for actual remote FCM delivery.
 
 Cloud Shell, authenticated as an authorized project deployer:
 

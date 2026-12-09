@@ -16,9 +16,19 @@ function message(role,title,body,route,tag){return {notification:{title,body},we
 export const mhsPushDevice=onCall({region,enforceAppCheck:true,maxInstances:3,timeoutSeconds:30},async req=>{
  const uid=req.auth?.uid,{role,token,action}=req.data||{};
  if(!uid)throw new HttpsError('unauthenticated','Sign in first.');
- if(!validRole(role)||!validToken(token)||!['enable','disable'].includes(action))throw new HttpsError('invalid-argument','Invalid notification request.');
+ if(!validRole(role)||!validToken(token)||!['enable','disable','test'].includes(action))throw new HttpsError('invalid-argument','Invalid notification request.');
  const ref=devices().doc(hash(token));
  if(action==='disable'){await db().runTransaction(async tx=>{const s=await tx.get(ref);if(s.exists&&s.data().uid===uid&&s.data().role===role)tx.delete(ref)});return {enabled:false}}
+ if(action==='test'){
+  await db().runTransaction(async tx=>{
+   const [profile,s]=await Promise.all([tx.get(roleDoc(uid,role)),tx.get(ref)]);
+   if(!active(profile,role)||!s.exists||s.data().uid!==uid||s.data().role!==role)throw new HttpsError('permission-denied','Enable notifications first.');
+   if(Date.now()-(s.data().lastTestAt?.toMillis()||0)<60000)throw new HttpsError('resource-exhausted','One test per minute.');
+   tx.update(ref,{lastTestAt:FieldValue.serverTimestamp()});
+  });
+  await getMessaging().send({...message(role,'Mirzapur Home Service','Test notification — your mobile push is working.','account',uid+'-test'),token});
+  return {sent:true};
+ }
  await db().runTransaction(async tx=>{
   const [profile,old,list]=await Promise.all([tx.get(roleDoc(uid,role)),tx.get(ref),tx.get(devices().where('uid','==',uid).limit(12))]);
   if(!active(profile,role))throw new HttpsError('permission-denied','Account not active.');
