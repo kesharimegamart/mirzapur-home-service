@@ -1,9 +1,9 @@
 /* MHS storefront, mobile-first. Original brand and existing checkout logic retained. */
 :root{--mhs-store:#512181;--mhs-store-dark:#35145c;--mhs-store-warm:#fff5df;--mhs-store-ink:#221b2c}
 html{scroll-padding-top:155px}body.mhs-store-home,body.mhs-store-shop{background:#fff;color:var(--mhs-store-ink)}
-.mhs-store-home .brand-header{background:var(--mhs-store);padding:8px 12px!important;min-height:0!important}
+.mhs-store-home .brand-header{background:#000!important;padding:5px 8px!important;min-height:0!important;border-bottom:3px solid var(--mhs-store)}
 .mhs-store-home .brand-header h1{margin:0!important;line-height:1!important}
-.mhs-store-home .brand-header img{width:min(230px,62vw)!important;height:auto!important;max-height:65px!important;object-fit:contain}
+.mhs-store-home .brand-header a{display:block;width:min(100%,480px)!important;margin:0 auto}.mhs-store-home .brand-header img{display:block;width:100%!important;max-width:100%!important;height:auto!important;max-height:none!important;object-fit:contain;margin:0 auto}
 .mhs-store-home .store-top{background:var(--mhs-store-warm);padding:14px max(14px,calc((100% - 1120px)/2));color:var(--mhs-store-ink)}
 .store-topline{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.store-topline small{display:block;font-size:12px;color:#6b5b70}.store-topline strong{font-size:21px;display:block;line-height:1.2}.store-topline a{display:grid;place-items:center;background:white;color:var(--mhs-store);width:42px;height:42px;border-radius:50%;font-size:23px;text-decoration:none}
 .store-search{display:flex;align-items:center;gap:9px;border:1px solid #e7dfd0;border-radius:28px;background:#fff;padding:7px 9px 7px 15px;box-shadow:0 2px 4px #41205208}.store-search input{width:100%;min-width:0;border:0!important;outline:0;background:transparent;font:inherit;color:#241b35;padding:7px 0!important}.store-search button{border:0;background:var(--mhs-store);color:white;border-radius:20px;font:inherit;font-size:13px;font-weight:750;padding:8px 14px;cursor:pointer}
