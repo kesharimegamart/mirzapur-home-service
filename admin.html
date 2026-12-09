@@ -62,7 +62,7 @@
 </main>
 <script type="module">
 import {assignLabel} from "./identity.js";
-import {formatDeliveryAddress} from "./service-message.js";
+import {formatDeliveryAddress,serviceReference} from "./service-message.js";
 import {upgradeQuote} from "./upgrade-quote.js";
 let identityLabels=new Map();
 const $=id=>document.getElementById(id);
@@ -316,19 +316,19 @@ function renderServices(){
  const counts={all:serviceRecords.length};for(const state of svcStates)counts[state]=serviceRecords.filter(r=>r.data.status===state).length;
  for(const [s,id] of Object.entries({all:'svcTotal',pending:'svcPending',accepted:'svcAccepted',completed:'svcCompleted',rejected:'svcRejected'}))$(id).textContent=String(counts[s]);
  const term=$('serviceSearch').value.trim().toLowerCase(),type=$('serviceType').value;
- const filtered=serviceRecords.filter(r=>{const c=customers.find(x=>x.uid===r.data.customerUid);return (serviceFilter==='all'||r.data.status===serviceFilter)&&(type==='all'||(type==='paid')===r.paid)&&[c?.name,c?.mobile,c?.phone,identityLabels.get(r.data.customerUid)?.displayId,r.id,...(Array.isArray(r.data.shops)?r.data.shops:[])].some(x=>String(x??'').toLowerCase().includes(term))});
+ const filtered=serviceRecords.filter(r=>{const c=customers.find(x=>x.uid===r.data.customerUid);return (serviceFilter==='all'||r.data.status===serviceFilter)&&(type==='all'||(type==='paid')===r.paid)&&[c?.name,c?.mobile,c?.phone,identityLabels.get(r.data.customerUid)?.displayId,r.id,serviceReference(r.id,r.paid),...(Array.isArray(r.data.shops)?r.data.shops:[])].some(x=>String(x??'').toLowerCase().includes(term))});
  const size=5,pages=Math.max(1,Math.ceil(filtered.length/size));servicePage=Math.max(0,Math.min(servicePage,pages-1));$('serviceRows').replaceChildren();$('serviceMessage').textContent=filtered.length+' / '+serviceRecords.length+' requests';$('servicePager').hidden=pages<=1;$('servicePageInfo').textContent=(servicePage+1)+' / '+pages;$('servicePrev').disabled=servicePage===0;$('serviceNext').disabled=servicePage>=pages-1;
  if(!filtered.length)$('serviceRows').append(svcEl('p','muted','कोई Request नहीं मिली।'));
  for(const item of filtered.slice(servicePage*size,(servicePage+1)*size)){
  const r=item.data,paid=item.paid,c=customers.find(x=>x.uid===r.customerUid),label=identityLabels.get(r.customerUid)?.displayId||'ID pending',phone=String(c?.mobile||c?.phone||'').trim(),state=String(r.status||'unknown');
  const card=svcEl('article','service-record'),top=svcEl('div','service-top'),person=svcEl('div','service-person'),side=svcEl('div','service-side');person.append(svcEl('strong','service-name',c?.name||'Customer'),svcEl('small','service-sub',label+(phone?' · '+phone:'')),svcEl('small','service-sub',svcDate(r.createdAt)));side.append(svcEl('span','service-state'+(svcStates.includes(state)?' '+state:''),state.charAt(0).toUpperCase()+state.slice(1)));top.append(person,side);card.append(top);
- const kind=paid?'Single Delivery · ₹'+(r.fee??'—'):'Subscription Delivery';card.append(svcEl('div','service-kind',kind));
+ const kind=paid?'Single Delivery · ₹'+(r.fee??'—'):'Subscription Delivery';card.append(svcEl('div','service-kind',kind));card.append(svcEl('div','service-line','Request ID: '+serviceReference(item.id,paid)));
  if(Array.isArray(r.shops)&&r.shops.length)card.append(svcEl('div','service-line','दुकान: '+r.shops.map(String).join(' • ')));
  card.append(svcEl('div','service-line','पता: '+formatAddress(r.deliveryAddress)));
  const planActive=c?.subscriptionStatus==='active'&&c.subscriptionEndAt?.toMillis?.()>Date.now(),balance=planActive&&Number.isSafeInteger(c.remainingServices)&&c.remainingServices>=0?c.remainingServices:null;
  card.append(svcEl('div','service-line','वर्तमान प्लान सर्विस: '+(balance!==null?balance:c?'कोई सक्रिय प्लान नहीं':'जानकारी उपलब्ध नहीं')));
  if(paid&&balance>0&&['pending','accepted'].includes(state)){const warning=svcEl('div','service-line','⚠ ग्राहक के पास '+balance+' प्लान सर्विस बाकी हैं। ₹'+(r.fee??'—')+' की Single Delivery की पुष्टि कर लें।');warning.style.cssText='color:#92400e;background:#fff7e0;padding:8px;border-radius:8px;font-weight:600';card.append(warning);}
- const details=svcEl('details','service-details');details.append(svcEl('summary','','View Details'));if(r.description)details.append(svcEl('p','',String(r.description).replace(/\s*\|\s*/g,'\n')));details.append(svcEl('p','','Request ID: '+item.id));card.append(details);
+ const details=svcEl('details','service-details');details.append(svcEl('summary','','View Details'));if(r.description)details.append(svcEl('p','',String(r.description).replace(/\s*\|\s*/g,'\n')));details.append(svcEl('p','','Internal ID: '+item.id));card.append(details);
  const actions=svcEl('div','service-actions'),g=r.deliveryLocation;
  if(g&&Number.isFinite(g.latitude)&&Number.isFinite(g.longitude)&&Math.abs(g.latitude)<=90&&Math.abs(g.longitude)<=180){const link=svcEl('a','service-contact','GPS Map');link.href='https://www.google.com/maps?q='+g.latitude+','+g.longitude;link.target='_blank';link.rel='noopener noreferrer';actions.append(link)}
  if(/^[6-9]\d{9}$/.test(phone)){const call=svcEl('a','service-contact','Call');call.href='tel:+91'+phone;actions.append(call)}
