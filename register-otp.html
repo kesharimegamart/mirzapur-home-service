@@ -15,27 +15,27 @@
 <meta property="og:image" content="https://gomirzapurhomeservice.com/share-banner.webp">
 <meta property="og:image:type" content="image/webp">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="./mhs-premium.css?v=20261208"></head>
+<link rel="stylesheet" href="./mhs-premium.css?v=20261208"><style>.mhs-page-register .mhs-context{min-height:72px;padding:10px 14px}.mhs-page-register .mhs-context img{width:64px;height:60px}.mhs-page-register .card{padding:16px}.mhs-page-register .form-segment{margin:14px 0 4px;padding-top:10px}.mhs-page-register .form-segment:first-child{margin-top:0;padding-top:0}.mhs-page-register label.consent{display:flex;align-items:flex-start;gap:8px;font-size:12px;line-height:1.5;font-weight:400}.mhs-page-register .consent input{width:17px;height:17px;flex:0 0 17px;margin:1px 0 0;padding:0}.mhs-page-register .terms label{margin:0;font-weight:400}.mhs-page-register #otpStatus:empty,.mhs-page-register #status:empty{display:none}.mhs-page-register #sendOtp{margin-top:10px}.mhs-page-register #gpsStatus{margin:6px 0;font-size:11px}.mhs-page-register .links{margin-bottom:0}</style></head>
 <body class="mhs-premium mhs-page-register">
-<header><h1>Mirzapur Home Service</h1><p>Customer Registration</p></header>
-<main><div class="mhs-context"><div class="mhs-context-copy"><small>MIRZAPUR HOME SERVICE</small><strong>Mobile OTP Registration</strong><p>मोबाइल सत्यापन और मुफ्त Registration</p></div><img src="ui-art-register.svg" alt="" width="96" height="90" decoding="async"></div><div class="card">
-<span class="mhs-kicker">MHS · CUSTOMER MEMBERSHIP</span><h2>नई Customer ID बनाएँ — मुफ्त</h2><p class="hint">Registration मुफ्त है। कोई खरीद अनिवार्य नहीं।</p><p class="mhs-intro">अपना Customer Account बनाएं।</p>
-<form id="registration"><div class="form-segment">01 · Personal details</div>
+<header><h1>Mirzapur Home Service</h1></header>
+<main><div class="mhs-context"><div class="mhs-context-copy"><small>MIRZAPUR HOME SERVICE</small><strong>Customer Registration</strong><p>Free Registration</p></div><img src="ui-art-register.svg" alt="" width="96" height="90" decoding="async"></div><div class="card">
+
+<form id="registration"><div class="form-segment">Personal Details</div>
 <label for="name">पूरा नाम</label><input id="name" required maxlength="80" autocomplete="name">
-<label for="phone">मोबाइल नंबर</label><input id="phone" required inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" placeholder="10 अंकों का मोबाइल नंबर" autocomplete="tel"><label><input id="smsConsent" type="checkbox" required style="width:auto"> मैं OTP SMS भेजने और मोबाइल सत्यापन के लिए अपना नंबर Google Firebase को देने की सहमति देता/देती हूं।</label><button type="button" id="sendOtp">OTP भेजें / फिर भेजें</button><div id="otpCaptcha"></div><p class="hint" id="otpStatus" role="status"></p><label for="otpCode">6 अंकों का OTP</label><input id="otpCode" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code">
-<div class="form-segment">02 · Delivery address</div><label for="house">मकान नंबर (यदि उपलब्ध हो)</label><input id="house" maxlength="80" autocomplete="address-line1">
+<label for="phone">मोबाइल नंबर</label><input id="phone" required inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" placeholder="10 अंकों का मोबाइल नंबर" autocomplete="tel"><label class="consent"><input id="smsConsent" type="checkbox" required> OTP के लिए Google Firebase से मोबाइल नंबर साझा करने की सहमति।</label><button type="button" id="sendOtp">Send OTP / Resend</button><div id="otpCaptcha"></div><p class="hint" id="otpStatus" role="status"></p><label for="otpCode">6 अंकों का OTP</label><input id="otpCode" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code">
+<div class="form-segment">Delivery Address</div><label for="house">मकान नंबर (वैकल्पिक)</label><input id="house" maxlength="80" autocomplete="address-line1">
 <label for="area">मोहल्ला / कॉलोनी</label><input id="area" required maxlength="100">
 <label for="address">पूरा डिलीवरी पता</label><input id="address" required maxlength="300" autocomplete="street-address">
-<label for="landmark">नजदीकी पहचान (Landmark)</label><input id="landmark" maxlength="120">
+<label for="landmark">Landmark (वैकल्पिक)</label><input id="landmark" maxlength="120">
 <label for="pin">पिन कोड</label><input id="pin" required inputmode="numeric" pattern="[1-9][0-9]{5}" maxlength="6" autocomplete="postal-code">
-<button type="button" id="gps">📍 Use My Current Location (वैकल्पिक)</button><p class="hint" id="gpsStatus" role="status">आपकी अनुमति से लोकेशन केवल डिलीवरी के लिए सेव होगी।</p><button type="button" id="clearGps" hidden>लोकेशन हटाएँ</button>
-<p class="hint">OTP Verify करें · मोबाइल और पासवर्ड से Login करें।</p>
-<div class="form-segment">03 · Account &amp; referral</div><label for="password">पासवर्ड</label><input id="password" required type="password" minlength="8" autocomplete="new-password">
+<button type="button" id="gps">📍 Use Current Location</button><p class="hint" id="gpsStatus" role="status">लोकेशन वैकल्पिक है, केवल डिलीवरी के लिए।</p><button type="button" id="clearGps" hidden>लोकेशन हटाएँ</button>
+
+<div class="form-segment">Account Details</div><label for="password">पासवर्ड (कम से कम 8 अक्षर)</label><input id="password" required type="password" minlength="8" autocomplete="new-password">
 <label for="referral">Referral / Staff Code (वैकल्पिक)</label><input id="referral" maxlength="32" placeholder="Referral या Staff Code">
-<p class="hint">Plan भुगतान की पुष्टि के बाद सक्रिय होगा।</p>
-<div class="terms"><label for="acceptTerms"><input type="checkbox" id="acceptTerms" required><span>मैं <a href="policies.html#terms" target="_blank" rel="noopener">Terms &amp; Conditions</a>, <a href="policies.html#privacy" target="_blank" rel="noopener">Privacy Policy</a>, <a href="policies.html#referral" target="_blank" rel="noopener">Referral Policy</a> और <a href="policies.html#refund" target="_blank" rel="noopener">Refund Policy</a> पढ़कर स्वीकार करता/करती हूँ।</span></label></div>
-<label><input type="checkbox" id="shareMobile" style="width:auto"> मेरे Referral देने वाले व्यक्ति को Renewal की जानकारी और मेरा मोबाइल नंबर साझा करने की अनुमति है।</label><button id="submit" type="submit">Register</button>
-</form><section id="registrationReceipt" hidden style="padding:16px;background:#f5effc;border-radius:16px;margin-top:12px"><h2>✓ Registration सफल</h2><p id="receiptName"></p><p>Customer ID: <strong id="receiptId">बन रही है…</strong></p><p id="receiptPlacement" role="status" aria-live="polite">Customer ID तैयार हो रही है…</p><p>Subscription: Inactive</p><a href="login.html">Customer Login →</a></section><div id="status" role="status" aria-live="polite"></div><p class="links">पहले से Customer ID है? <a href="login.html">Customer Login</a></p>
+
+<div class="terms"><label for="acceptTerms"><input type="checkbox" id="acceptTerms" required><span>मैं <a href="policies.html#terms" target="_blank" rel="noopener">Terms</a>, <a href="policies.html#privacy" target="_blank" rel="noopener">Privacy</a>, <a href="policies.html#referral" target="_blank" rel="noopener">Referral</a> और <a href="policies.html#refund" target="_blank" rel="noopener">Refund Policy</a> स्वीकार करता/करती हूँ।</span></label></div>
+<label class="consent"><input type="checkbox" id="shareMobile"> Referrer से मोबाइल नंबर और Renewal की जानकारी साझा करें (वैकल्पिक)।</label><button id="submit" type="submit">Register</button>
+</form><section id="registrationReceipt" hidden style="padding:16px;background:#f5effc;border-radius:16px;margin-top:12px"><h2>✓ Registration सफल</h2><p id="receiptName"></p><p>Customer ID: <strong id="receiptId">बन रही है…</strong></p><p id="receiptPlacement" role="status" aria-live="polite">Customer ID तैयार हो रही है…</p><p>Subscription: Inactive</p><a href="login.html">Customer Login →</a></section><div id="status" role="status" aria-live="polite"></div><p class="links">Already registered? <a href="login.html">Customer Login</a></p>
 </div></main><footer class="mhs-foot">Mirzapur Home Service · Powered by Keshari Wholesale<br><a href="policies.html">Company policies</a><a href="policies.html#contact">Help &amp; Contact</a></footer>
 <script type="module">
 import {auth,db,otpSender,clearSession} from './phone-session.js';
@@ -55,7 +55,7 @@ function autoReadOtp(mobile){
  const controller=new AbortController();otpAbort=controller;
  const timer=setTimeout(()=>controller.abort(),60000);
  navigator.credentials.get({otp:{transport:['sms']},signal:controller.signal}).then(c=>{
-  if(c?.code&&/^[0-9]{6}$/.test(c.code)&&$('phone').value.trim()===mobile&&$('smsConsent').checked&&!completed){$('otpCode').value=c.code;$('otpStatus').textContent='OTP अपने आप भर गया। बाकी जानकारी भरकर Register करें।'}
+  if(c?.code&&/^[0-9]{6}$/.test(c.code)&&$('phone').value.trim()===mobile&&$('smsConsent').checked&&!completed){$('otpCode').value=c.code;$('otpStatus').textContent='OTP भर गया।'}
  }).catch(()=>{}).finally(()=>{clearTimeout(timer);if(otpAbort===controller)otpAbort=null});
 }
 async function sendOtp(){
@@ -63,12 +63,12 @@ async function sendOtp(){
  if(!$('smsConsent').checked){$('otpStatus').textContent='पहले SMS सत्यापन की सहमति दें।';return}
  const mobile=$('phone').value.trim();if(!/^[6-9][0-9]{9}$/.test(mobile)){$('otpStatus').textContent='सही 10 अंकों का मोबाइल नंबर भरें।';return}
  sending=true;autoAttempted.add(mobile);$('sendOtp').disabled=true;$('phone').readOnly=true;confirmation=null;$('otpCode').value='';$('otpStatus').textContent='OTP भेज रहे हैं…';
- try{await clearSession();autoReadOtp(mobile);confirmation=await sender.send(mobile);sentMobile=mobile;if(!$('otpCode').value)$('otpStatus').textContent='OTP भेजा गया। यदि अपने आप न भरे तो SMS का कोड भरें।';}
+ try{await clearSession();autoReadOtp(mobile);confirmation=await sender.send(mobile);sentMobile=mobile;if(!$('otpCode').value)$('otpStatus').textContent='OTP भेजा गया।';}
  catch(e){stopOtpRead();$('otpStatus').textContent='OTP नहीं भेजा गया: '+(e.code||e.message)}
  finally{sending=false;$('sendOtp').disabled=false;$('phone').readOnly=false}
 }
 function maybeSend(){const mobile=$('phone').value.trim();if($('smsConsent').checked&&/^[6-9][0-9]{9}$/.test(mobile)&&!autoAttempted.has(mobile))void sendOtp()}
-$('phone').addEventListener('input',()=>{if($('phone').value.trim()!==sentMobile){stopOtpRead();confirmation=null;$('otpCode').value='';$('otpStatus').textContent='इस नंबर के लिए नया OTP भेजें।'}maybeSend()});
+$('phone').addEventListener('input',()=>{if($('phone').value.trim()!==sentMobile){stopOtpRead();confirmation=null;$('otpCode').value='';$('otpStatus').textContent=''}maybeSend()});
 $('smsConsent').addEventListener('change',()=>{if(!$('smsConsent').checked){stopOtpRead();confirmation=null;$('otpCode').value=''}else maybeSend()});
 $('sendOtp').onclick=()=>sendOtp();
 let receiptStops=[];
