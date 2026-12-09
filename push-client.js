@@ -8,18 +8,25 @@ function save(v){if(v)localStorage.setItem(STORAGE,JSON.stringify(v));else local
 let registration;
 async function worker(){if(!registration)registration=await navigator.serviceWorker.register('./firebase-messaging-sw.js',{scope:'./'});await navigator.serviceWorker.ready;return registration}
 export function pushEnabled(auth,role){const b=binding();return !!(typeof Notification!=='undefined'&&Notification.permission==='granted'&&b&&b.uid===auth.currentUser?.uid&&b.role===role)}
-export async function enablePush(auth,role){
+export function pushBoundToOther(auth,role){const b=binding();return !!(b&&(b.role!==role||(auth.currentUser&&b.uid!==auth.currentUser.uid)))}
+export function customerRegistrationPermission(){
+ if(typeof Notification==='undefined'||!('serviceWorker' in navigator)||binding())return Promise.resolve(false);
+ try{return (Notification.permission==='granted'?Promise.resolve('granted'):Notification.permission==='default'?Notification.requestPermission():Promise.resolve('denied')).then(p=>p==='granted').catch(()=>false)}catch{return Promise.resolve(false)}
+}
+export async function enablePush(auth,role,{prompt=true,quiet=false,preserveOther=false}={}){
  const uid=auth.currentUser?.uid;if(!uid)throw Error('Please sign in first.');
  if(!('Notification' in window)||!('serviceWorker' in navigator))throw Error('Use a supported browser, such as Chrome on Android.');
- const permission=await Notification.requestPermission();
+ if(preserveOther&&pushBoundToOther(auth,role))throw Error('Notifications already belong to another account on this browser.');
+ const permission=Notification.permission==='granted'?'granted':prompt?await Notification.requestPermission():Notification.permission;
  if(permission!=='granted')throw Error('Notification permission was not granted.');
  if(!await isSupported())throw Error('This browser does not support mobile push.');
  await listen();
  const token=await getToken(getMessaging(app),{vapidKey:VAPID,serviceWorkerRegistration:await worker()});
  if(!token||auth.currentUser?.uid!==uid)throw Error('Account changed. Please sign in again.');
+ if(preserveOther&&pushBoundToOther(auth,role))throw Error('Another account has notifications enabled.');
  await call(auth,{role,token,action:'enable'});
  save({uid,role,token});
- await (await worker()).showNotification('Mirzapur Home Service',{body:'Mobile notifications enabled on this device.',icon:'./mhs-logo.webp',tag:'mhs-enabled'});
+ if(!quiet)await (await worker()).showNotification('Mirzapur Home Service',{body:'Mobile notifications enabled on this device.',icon:'./mhs-logo.webp',tag:'mhs-enabled'});
 }
 export async function disablePush(auth,role){
  const b=binding();if(!b||b.uid!==auth.currentUser?.uid||b.role!==role)return;

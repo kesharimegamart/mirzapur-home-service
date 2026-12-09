@@ -6,6 +6,8 @@ const role=new URLSearchParams(location.search).get('role')==='admin'?'admin':'c
 const {auth,db}=await import(role==='admin'?'./company-session.js':'./firebase-config.js');
 const $=id=>document.getElementById(id);
 $('heading').textContent=role==='admin'?'Admin Notifications':'Customer Notifications';
+// Customers use the single inline switch on My Account; test screen is admin only.
+if(role==='customer'){location.replace('login.html');$('test').hidden=true;}
 $('back').href=role==='admin'?'admin.html':'login.html';
 let allowed=false,busy=false,generation=0;
 function render(){const enabled=allowed&&pushEnabled(auth,role);$('enable').disabled=!allowed||busy||enabled;$('disable').disabled=!allowed||busy||!enabled;$('test').disabled=!allowed||busy||!enabled}
