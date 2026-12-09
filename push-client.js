@@ -1,0 +1,38 @@
+import {app} from './firebase-config.js';
+import {getMessaging,getToken,deleteToken,isSupported,onMessage} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-messaging.js';
+import {getFunctions,httpsCallable} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-functions.js';
+const VAPID='BF-pdxjWaJkFR7EU5tLTJAYIxa57_4lzE8p_aZm3mhAvxNjIuYP99jmW3_0CLc8QYgbaAntduFLXsCBi9L37BII', STORAGE='mhs-push-binding-v1';
+const call=(auth,data)=>httpsCallable(getFunctions(auth.app,'asia-south1'),'mhsPushDevice')(data);
+function binding(){try{return JSON.parse(localStorage.getItem(STORAGE)||'null')}catch{return null}}
+function save(v){if(v)localStorage.setItem(STORAGE,JSON.stringify(v));else localStorage.removeItem(STORAGE)}
+let registration;
+async function worker(){if(!registration)registration=await navigator.serviceWorker.register('./firebase-messaging-sw.js',{scope:'./'});await navigator.serviceWorker.ready;return registration}
+export function pushEnabled(auth,role){const b=binding();return !!(typeof Notification!=='undefined'&&Notification.permission==='granted'&&b&&b.uid===auth.currentUser?.uid&&b.role===role)}
+export async function enablePush(auth,role){
+ const uid=auth.currentUser?.uid;if(!uid)throw Error('Please sign in first.');
+ if(!('Notification' in window)||!('serviceWorker' in navigator))throw Error('Use a supported browser, such as Chrome on Android.');
+ const permission=await Notification.requestPermission();
+ if(permission!=='granted')throw Error('Notification permission was not granted.');
+ if(!await isSupported())throw Error('This browser does not support mobile push.');
+ const token=await getToken(getMessaging(app),{vapidKey:VAPID,serviceWorkerRegistration:await worker()});
+ if(!token||auth.currentUser?.uid!==uid)throw Error('Account changed. Please sign in again.');
+ await call(auth,{role,token,action:'enable'});
+ save({uid,role,token});
+ await (await worker()).showNotification('Mirzapur Home Service',{body:'Mobile notifications enabled on this device.',icon:'./mhs-logo.webp',tag:'mhs-enabled'});
+}
+export async function disablePush(auth,role){
+ const b=binding();if(!b||b.uid!==auth.currentUser?.uid||b.role!==role)return;
+ try{await call(auth,{role,token:b.token,action:'disable'})}
+ catch(e){if(await isSupported())await deleteToken(getMessaging(app));else throw e}
+ save(null);
+}
+export async function revokePushBeforeLogout(auth,role){
+ try{await disablePush(auth,role)}catch(e){console.warn('Push revocation failed',e.code||e.message);throw Error('Turn off notifications in browser settings, then sign out.')}
+}
+if(typeof Notification!=='undefined'&&Notification.permission==='granted'&&'serviceWorker' in navigator){
+ void isSupported().then(ok=>{if(ok)onMessage(getMessaging(app),p=>{
+  if(!p.notification)return;
+  const b=binding();if(!b)return;
+  void worker().then(r=>r.showNotification(p.notification.title||'Mirzapur Home Service',{body:p.notification.body||'',icon:'./mhs-logo.webp',tag:p.messageId||'mhs-message'})).catch(()=>{});
+ })}).catch(()=>{});
+}
