@@ -601,7 +601,7 @@ match /shopPurchaseRequests/{id}{
       && reservedLineOptional(ls,names,3,t,p.productIds) && reservedLineOptional(ls,names,4,t,p.productIds);
   }
   function companyChange(){
-    return isAdmin() && request.resource.data.reviewedBy==request.auth.uid
+    return resource.data.lines.size()<=5 && isAdmin() && request.resource.data.reviewedBy==request.auth.uid
       && request.resource.data.reviewedAt==request.time
       && ((resource.data.status=='requested' && request.resource.data.status=='quoted'
         && request.resource.data.stockReserved==true && reservationValid()
@@ -644,7 +644,7 @@ match /shopPurchaseRequests/{id}{
       && stockDebited(resource.data.lines,4);
   }
   function paymentReview(){
-    return isAdmin() && resource.data.status=='payment_pending'
+    return resource.data.lines.size()<=5 && isAdmin() && resource.data.status=='payment_pending'
       && request.resource.data.reviewedBy==request.auth.uid && request.resource.data.reviewedAt==request.time
       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedBy','reviewedAt','receivedPaise','stockReserved','paidAt'])
       && request.resource.data.stockReserved==false
