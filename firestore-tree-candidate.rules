@@ -269,10 +269,11 @@ service cloud.firestore {
  
 // Shopping V3: isolated collections. No new financial ledger or payout writes.
 function shopPublicValid(d){
-  return d.keys().hasOnly(['name','category','kind','mrpPaise','pricePaise','description','imageUrl','active','updatedAt','availableQty','maxPerOrder'])
+  return d.keys().hasOnly(['name','category','kind','mrpPaise','pricePaise','description','imageUrl','active','updatedAt','availableQty','maxPerOrder','quickDelivery'])
     && d.keys().hasAll(['name','category','kind','mrpPaise','pricePaise','description','imageUrl','active','updatedAt'])
     && d.name is string && d.name.size()>0 && d.name.size()<=100
     && d.category is string && d.category.size()>0 && d.category.size()<=80
+    && (!('quickDelivery' in d) || d.quickDelivery is bool)
     && d.kind in ['product','package'] && d.mrpPaise is int && d.pricePaise is int
     && d.pricePaise>0 && d.mrpPaise>=d.pricePaise && d.mrpPaise<=100000000
     && d.description is string && d.description.size()<=2000
