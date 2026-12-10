@@ -17,8 +17,46 @@ export const mhsLargeShopping=onCall({region:'asia-south1',maxInstances:5,timeou
  if(data.action==='create'){
   const lines=inputLines(data.lines).map(l=>({productId:l.productId,quantity:l.quantity,unitPaise:l.unitPaise,linePaise:l.quantity*l.unitPaise}));
   const total=sumLines(lines),test=data.testOnly===true;assert(['cash','upi'].includes(data.method));assert(validId(data.requestId),'Invalid request identifier');
-  const order=ref(test?'shopCheckoutTests':'shopPurchaseRequests',uid+'_'+data.requestId);const fields={customerUid:uid,lines,totalPaise:total,packageTargetPaise:data.packageTargetPaise,...(data.packageId?{packageId:data.packageId}:{}),method:data.method,status:test?'pending':'requested',...(test?{testOnly:true}:{}),createdAt:stamp()};
-  return db.runTransaction(async tx=>{const [customer,flag,prior]=await Promise.all([tx.get(ref('customers',uid)),tx.get(ref(test?'shopCheckoutSettings':'shopPurchaseSettings','public')),tx.get(order)]);assert(customer.exists&&(customer.data().accountStatus||'active')==='active','Customer unavailable');assert(flag.data()?.[test?'testEnabled':'enabled']===true,'Checkout closed');if(prior.exists){const p=prior.data();assert(p.customerUid===uid&&p.totalPaise===total&&Array.isArray(p.lines)&&p.lines.length===lines.length&&p.lines.every((l,i)=>l.productId===lines[i].productId&&l.quantity===lines[i].quantity&&l.unitPaise===lines[i].unitPaise&&l.linePaise===lines[i].linePaise)&&p.method===data.method&&p.packageTargetPaise===data.packageTargetPaise&&(p.packageId||'')===(data.packageId||''),'Request identifier already used');return {id:order.id}}const pack=await packageCheck(tx,ref,fields,lines);assert(!pack||total===fields.packageTargetPaise,'Package total mismatch');await stock(tx,ref,lines,{pack});tx.create(order,fields);return {id:order.id}});
+  const order=ref(test?'shopCheckoutTests':'shopPurchaseRequests',uid+'_'+data.requestId);const fields={customerUid:uid,lines,totalPaise:total,packageTargetPaise:data.packageTargetPaise,...(data.packageId?{packageId:data.packageId}:{}),method:data.method,status:test?'pending':'requested',...(test?{testOnly:true}:{}),...(!test&&data.whatsappOrderOptIn===true?{whatsappOrderOptIn:true}:{}),createdAt:stamp()};
+  return db.runTransaction(async tx=>{const [customer,flag,prior]=await Promise.all([tx.get(ref('customers',uid)),tx.get(ref(test?'shopCheckoutSettings':'shopPurchaseSettings','public')),tx.get(order)]);assert(customer.exists&&(customer.data().accountStatus||'active')==='active','Customer unavailable');assert(flag.data()?.[test?'testEnabled':'enabled']===true,'Checkout closed');if(prior.exists){const p=prior.data();assert(p.customerUid===uid&&p.totalPaise===total&&Array.isArray(p.lines)&&p.lines.length===lines.length&&p.lines.every((l,i)=>l.productId===lines[i].productId&&l.quantity===lines[i].quantity&&l.unitPaise===lines[i].unitPaise&&l.linePaise===lines[i].linePaise)&&p.method===data.method&&p.packageTargetPaise===data.packageTargetPaise&&(p.packageId||'')===(data.packageId||'')&&(p.whatsappOrderOptIn===true)===(!test&&data.whatsappOrderOptIn===true),'Request identifier already used');return {id:order.id}}const pack=await packageCheck(tx,ref,fields,lines);assert(!pack||total===fields.packageTargetPaise,'Package total mismatch');await stock(tx,ref,lines,{pack});tx.create(order,fields);return {id:order.id}});
+ }
+
+ if(['scheduleQuote','chooseDelivery','deliveryProgress'].includes(data.action)){
+  assert(validId(data.id),'Invalid order ID');
+  return db.runTransaction(async tx=>{
+   const order=ref('shopPurchaseRequests',data.id),snap=await tx.get(order);
+   assert(snap.exists,'Order unavailable');const d=snap.data(),lines=inputLines(d.lines),total=sumLines(lines);
+   assert(d.totalPaise===total&&lines.every(l=>l.linePaise===l.quantity*l.unitPaise),'Order total invalid');
+   const audit={reviewedBy:uid,reviewedAt:stamp()};
+   if(data.action==='chooseDelivery'){
+    const cust=await tx.get(ref('customers',uid));assert(d.customerUid===uid&&cust.exists&&(cust.data().accountStatus||'active')==='active','Customer unavailable');
+    assert(d.status==='quoted'&&d.stockReserved===true&&d.quoteExpiresAt?.toMillis()>Date.now()&&Array.isArray(d.deliverySchedule)&&d.deliverySchedule.length===lines.length,'Quote unavailable or expired');
+    assert(Array.isArray(data.keepIds)&&new Set(data.keepIds).size===data.keepIds.length&&data.keepIds.every(x=>lines.some(l=>l.productId===x)),'Invalid selection');
+    const kept=lines.filter(l=>data.keepIds.includes(l.productId)),removed=lines.filter(l=>!data.keepIds.includes(l.productId));
+    assert(!d.packageTargetPaise||!kept.length||!removed.length,'Package must be accepted in full or cancelled');
+    const newTotal=kept.reduce((a,l)=>a+l.linePaise,0);assert(!kept.length||newTotal>=10000,'Remaining items must total at least ₹100, or cancel all');
+    const releases=removed.length?await stock(tx,ref,removed,{release:true}):[];
+    writeStock(tx,releases,order.id);
+    if(!kept.length){tx.update(order,{status:'cancelled',stockReserved:false,customerAt:stamp()});return {status:'cancelled'}}
+    const keep=new Set(data.keepIds),schedule=d.deliverySchedule.filter(s=>keep.has(s.productId)),names=lines.map((l,i)=>({id:l.productId,name:d.itemNames[i]})).filter(x=>keep.has(x.id)).map(x=>x.name),fee=feeFor(newTotal);
+    tx.update(order,{lines:kept,itemNames:names,totalPaise:newTotal,deliveryPaise:fee,payablePaise:newTotal+fee,deliverySchedule:schedule,cancelledLines:removed.map(l=>({...l,name:d.itemNames[lines.findIndex(x=>x.productId===l.productId)]})),status:'confirmed',customerAt:stamp()});
+    return {status:'confirmed',payablePaise:newTotal+fee};
+   }
+   const admin=await tx.get(ref('admins',uid));if(admin.data()?.active!==true)throw new HttpsError('permission-denied','Company login required');
+   if(data.action==='scheduleQuote'){
+    assert(d.status==='requested'&&d.stockReserved!==true,'Status changed');assert(Array.isArray(data.schedule)&&data.schedule.length===lines.length,'Enter time for every item');
+    const now=Date.now(),seen=new Set(),schedule=data.schedule.map(s=>{assert(s&&lines.some(l=>l.productId===s.productId)&&!seen.has(s.productId)&&integer(s.minutes,1,43200),'Delivery time must be 1 minute to 30 days');seen.add(s.productId);return {productId:s.productId,eta:Timestamp.fromMillis(now+s.minutes*60000),minutes:s.minutes,status:'pending'}});
+    const pack=await packageCheck(tx,ref,d,lines);assert(!pack||total===d.packageTargetPaise,'Package total mismatch');const rows=await stock(tx,ref,lines,{reserve:true,pack}),fee=feeFor(total);
+    const profile=await tx.get(ref('customers',d.customerUid));const mobile=String(profile.data()?.mobile||profile.data()?.phone||'').replace(/\D/g,'');const recipient=/^[6-9]\d{9}$/.test(mobile)?'91'+mobile:/^91[6-9]\d{9}$/.test(mobile)?mobile:'';
+    writeStock(tx,rows,order.id);tx.update(order,{status:'quoted',stockReserved:true,itemNames:rows.map(r=>r.name),deliverySchedule:schedule,deliveryPaise:fee,payablePaise:total+fee,quoteExpiresAt:Timestamp.fromMillis(now+23*3600000),...audit});
+    return {status:'quoted',recipient: d.whatsappOrderOptIn===true?recipient:'',schedule:schedule.map(s=>({productId:s.productId,minutes:s.minutes}))};
+   }
+   assert(['paid','packed','dispatched'].includes(d.status)&&Array.isArray(d.deliverySchedule)&&d.deliverySchedule.length===lines.length,'Delivery unavailable before verified payment');
+   assert(validId(data.productId)&&['packed','dispatched','delivered'].includes(data.next),'Invalid delivery action');
+   const transitions={pending:'packed',packed:'dispatched',dispatched:'delivered'};let found=false;
+   const schedule=d.deliverySchedule.map(s=>{if(s.productId!==data.productId)return s;assert(transitions[s.status]===data.next,'Delivery status changed');found=true;return {...s,status:data.next,changedAt:Timestamp.now()}});
+   assert(found,'Product not found');const allDelivered=schedule.every(s=>s.status==='delivered'),someSent=schedule.some(s=>['dispatched','delivered'].includes(s.status)),somePacked=schedule.some(s=>s.status==='packed');const status=allDelivered?'delivered':someSent?'dispatched':somePacked?'packed':'paid';tx.update(order,{deliverySchedule:schedule,status,...(allDelivered?{deliveredAt:stamp()}:{}),...audit});return {status};
+  });
  }
  assert(data.action==='admin'&&validId(data.id),'Invalid operation');
  return db.runTransaction(async tx=>{
