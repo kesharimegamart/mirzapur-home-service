@@ -27,3 +27,5 @@ export const recordTreeHistory=onDocumentWritten({region:'asia-south1',document:
 });
 
 export {mhsPushDevice,mhsPushNewCustomer,mhsPushPayment,mhsPushPlanDelivery,mhsPushSingleDelivery,mhsPushShopping,mhsPushShopOrder,mhsPushWithdrawal,mhsPushNotice} from './push-notifications.js';
+
+export {mhsLargeShopping} from './large-shopping.js';
