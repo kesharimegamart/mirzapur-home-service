@@ -25,7 +25,7 @@ const tools=[
  {name:'get_product',description:'Read one MHS catalog product and current revision before editing.',inputSchema:schema({productId:{type:'string'}},['productId']),annotations:readOnly},
  {name:'create_product',description:'Create a new draft catalog product with zero commission budget. Require owner approval before using. Prices in paise; no automatic publication. Idempotent using requestId.',inputSchema:schema({...editable,requestId:{type:'string',description:'Unique ID for this operation; reuse on retry.'}},['requestId','name','category','mrpPaise','pricePaise','availableQty','maxPerOrder']),annotations:{...write,idempotentHint:true}},
  {name:'update_product',description:'Update one approved product. Read current revision first; fails on concurrent changes. No payments, wallet, or commission edits. Prices in paise. Require owner approval.',inputSchema:schema({productId:{type:'string'},expectedRevision:{type:'string'},changes:schema(editable)},['productId','expectedRevision','changes']),annotations:write},
- {name:'list_order_summaries',description:'Read shopping order summaries with masked order references, status, totals and delivery schedule, without customer identity or payment references.',inputSchema:schema(pagination),annotations:readOnly}
+ {name:'list_order_summaries',description:'Read shopping order summaries with masked order references, status, totals and delivery schedule, without customer identity or payment references.',inputSchema:schema({limit:pagination.limit}),annotations:readOnly}
 ];
 const byName=new Map(tools.map(t=>[t.name,t]));
 function checkKeys(x,keys){assert(isObject(x)&&Object.keys(x).every(k=>keys.includes(k)),'Invalid arguments')}
@@ -44,7 +44,7 @@ async function page(db,collection,args,mapper){const limit=args.limit??25;assert
 export async function catalogAction(db,name,args){
  const spec=byName.get(name);assert(spec,'Unknown tool');checkKeys(args,Object.keys(spec.inputSchema.properties));for(const k of spec.inputSchema.required)assert(Object.hasOwn(args,k),'Missing '+k);
  if(name==='list_catalog')return page(db,'shopProducts',args,product);
- if(name==='list_order_summaries')return page(db,'shopPurchaseRequests',args,orderSummary);
+ if(name==='list_order_summaries'){const n=args.limit??25;assert(integer(n,1,50),'Invalid limit');const s=await db.collection('shopPurchaseRequests').orderBy('createdAt','desc').limit(n).get();return {items:s.docs.map(orderSummary)}}
  const pub=db.collection('shopProducts'),priv=db.collection('shopProductPrivate'),audit=db.collection('privateAiAdminAudit');
  if(name==='get_product'){assert(id(args.productId),'Invalid ID');const s=await pub.doc(args.productId).get();assert(s.exists,'Product not found');return product(s)}
  if(name==='create_product'){
