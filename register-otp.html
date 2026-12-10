@@ -35,7 +35,7 @@
 
 <div class="terms"><label for="acceptTerms"><input type="checkbox" id="acceptTerms" required><span>मैं <a href="policies.html#terms" target="_blank" rel="noopener">Terms</a>, <a href="policies.html#privacy" target="_blank" rel="noopener">Privacy</a>, <a href="policies.html#referral" target="_blank" rel="noopener">Referral</a> और <a href="policies.html#refund" target="_blank" rel="noopener">Refund Policy</a> स्वीकार करता/करती हूँ।</span></label></div>
 <label class="consent"><input type="checkbox" id="shareMobile"> Referrer से मोबाइल नंबर और Renewal की जानकारी साझा करें (वैकल्पिक)।</label><button id="submit" type="submit">Register</button><p class="hint">ऑर्डर व जरूरी सूचनाओं के लिए Notification की अनुमति दें। यह वैकल्पिक है।</p>
-</form><section id="registrationReceipt" hidden style="padding:16px;background:#f5effc;border-radius:16px;margin-top:12px"><h2>✓ Registration सफल</h2><p id="receiptName"></p><p>Customer ID: <strong id="receiptId">बन रही है…</strong></p><p id="receiptPlacement" role="status" aria-live="polite">Customer ID तैयार हो रही है…</p><p>Subscription: Inactive</p><a href="login.html">Customer Login →</a></section><div id="status" role="status" aria-live="polite"></div><p class="links">Already registered? <a href="login.html">Customer Login</a></p>
+</form><section id="registrationReceipt" hidden style="padding:16px;background:#f5effc;border-radius:16px;margin-top:12px"><h2>✓ Registration सफल</h2><p id="receiptName"></p><p>Customer ID: <strong id="receiptId">बन रही है…</strong></p><p id="receiptPlacement" role="status" aria-live="polite">Customer ID तैयार हो रही है…</p><p>Subscription: Inactive</p><a id="receiptContinue" href="login.html">Customer Login →</a></section><div id="status" role="status" aria-live="polite"></div><p class="links">Already registered? <a id="existingLogin" href="login.html">Customer Login</a></p>
 </div></main><footer class="mhs-foot">Mirzapur Home Service · Powered by Keshari Wholesale<br><a href="policies.html">Company policies</a><a href="policies.html#contact">Help &amp; Contact</a></footer>
 <script type="module">
 import {auth,db,otpSender,clearSession} from './phone-session.js';
@@ -45,7 +45,7 @@ import {EmailAuthProvider,linkWithCredential,getAdditionalUserInfo,deleteUser,si
 import {doc,getDoc,setDoc,writeBatch,serverTimestamp,Timestamp,onSnapshot} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
 const $=id=>document.getElementById(id);
 const form=$('registration'),status=$('status'),submit=$('submit');
-const params=new URLSearchParams(location.search);const prefill=params.get('ref');
+const params=new URLSearchParams(location.search);if(params.get('from')==='checkout'){document.getElementById('receiptContinue').href='login.html?from=checkout';document.getElementById('receiptContinue').textContent='Continue to Checkout →';document.getElementById('existingLogin').href='login.html?from=checkout';}const prefill=params.get('ref');
 if(prefill)$('referral').value=prefill.trim().slice(0,32).toUpperCase();
 let coordinates=null,gpsPending=false,confirmation=null,sentMobile='',sending=false,submitting=false,completed=false,otpAbort=null;const autoAttempted=new Set();
 const sender=otpSender('otpCaptcha');
