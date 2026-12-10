@@ -11,7 +11,7 @@ const roleDoc=(uid,role)=>db().collection(role==='admin'?'admins':'customers').d
 function active(s,role){return s.exists&&(role==='admin'?s.data().active===true:(s.data().accountStatus||'active')==='active')}
 const validToken=t=>typeof t==='string'&&t.length>=20&&t.length<=4096&&/^[A-Za-z0-9_:.-]+$/.test(t);
 const validRole=r=>r==='admin'||r==='customer';
-const url=(role,route)=>origin+(role==='admin'?'/admin.html':route==='shopping'?'/orders.html':'/login.html');
+const url=(role,route)=>origin+(role==='admin'?(route==='shopping'?'/orders.html?mode=company':'/admin.html'):route==='shopping'?'/orders.html':'/login.html');
 function message(role,title,body,route,tag){return {notification:{title,body},webpush:{headers:{TTL:'3600',Urgency:'normal'},notification:{icon:origin+'/mhs-logo.webp',tag:hash(tag).slice(0,24)},fcmOptions:{link:url(role,route)}}}}
 export const mhsPushDevice=onCall({region,enforceAppCheck:true,maxInstances:3,timeoutSeconds:30},async req=>{
  const uid=req.auth?.uid,{role,token,action}=req.data||{};
@@ -83,7 +83,22 @@ function requests(collection,label,route){return onDocumentWritten(opts(collecti
 export const mhsPushPayment=requests('paymentRequests','Payment','account');
 export const mhsPushPlanDelivery=requests('serviceRequests','Plan delivery','account');
 export const mhsPushSingleDelivery=requests('singleDeliveryRequests','Single delivery','account');
-export const mhsPushShopping=requests('shopPurchaseRequests','Shopping','shopping');
+const itemName=(v,id)=>{const i=(v.lines||[]).findIndex(l=>l.productId===id);return String(v.itemNames?.[i]||'सामान').replace(/[\r\n]/g,' ').slice(0,45)};
+const etaText=s=>{const t=s?.eta?.toDate?.();return t instanceof Date&&!Number.isNaN(t.getTime())?new Intl.DateTimeFormat('hi-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}).format(t):'समय देखें'};
+const orderSummary=(v,items)=>items.slice(0,2).map(s=>itemName(v,s.productId)+' — '+etaText(s)).join(' · ')+(items.length>2?' +'+(items.length-2)+' सामान':'');
+export const mhsPushShopping=onDocumentWritten(opts('shopPurchaseRequests/{id}'),async e=>{
+ if(!fresh(e)||!e.data?.after?.exists)return;const v=e.data.after.data(),old=e.data.before?.exists?e.data.before.data():null;
+ if(!old){await deliver('admin',null,'नया Shopping Order','नया ऑर्डर आया है। डिलीवरी समय तय करें।','shopping',e.id);return}
+ if(typeof v.customerUid!=='string')return;
+ const schedule=Array.isArray(v.deliverySchedule)?v.deliverySchedule:[],prior=Array.isArray(old.deliverySchedule)?old.deliverySchedule:[];
+ let title='',body='';
+ if(v.status==='quoted'&&old.status!=='quoted'){title='आपका ऑर्डर स्वीकार हुआ';body=(schedule.length?orderSummary(v,schedule)+'. ':'')+'डिलीवरी समय और सामान की पुष्टि करें।'}
+ else if(v.status==='confirmed'&&old.status!=='confirmed'){title='ऑर्डर की पुष्टि हो गई';body='आपका अंतिम बिल और डिलीवरी समय My Orders में देखें।'}
+ else if(v.status==='cancelled'&&old.status!=='cancelled'){title='ऑर्डर रद्द हुआ';body='विवरण My Orders में देखें।'}
+ else {const changed=schedule.filter(s=>{const p=prior.find(x=>x.productId===s.productId);return p&&p.status!==s.status&&['packed','dispatched','delivered'].includes(s.status)});if(changed.length){const s=changed[0],label={packed:'पैक हो गया',dispatched:'रास्ते में है',delivered:'डिलीवर हो गया'}[s.status];title=v.status==='delivered'?'पूरा ऑर्डर डिलीवर हुआ':'सामान की डिलीवरी अपडेट';body=itemName(v,s.productId)+' — '+label+(changed.length>1?' और अन्य सामान':'')+'। My Orders देखें।'}else if(old.status!==v.status&&Object.hasOwn(labels,v.status)){title='Shopping Order Update';body=labels[v.status]+' · My Orders देखें।'}}
+ if(title)await deliver('customer',v.customerUid,title,body,'shopping',e.id);
+ if(old.status!==v.status&&['confirmed','payment_pending','cancel_requested'].includes(v.status))await deliver('admin',null,'Shopping Order Update',v.status==='confirmed'?'ग्राहक ने सामान और समय स्वीकार किया।':'ऑर्डर की समीक्षा करें।','shopping',e.id+'-admin');
+});
 export const mhsPushShopOrder=requests('shopOrders','Shopping order','shopping');
 export const mhsPushWithdrawal=requests('withdrawalRequests','Withdrawal','account');
 export const mhsPushNotice=onDocumentWritten(opts('companyNotices/customers'),async e=>{
