@@ -575,7 +575,7 @@ match /shopPurchaseRequests/{id}{
   }
 
   function customerChange(){
-    return isOwner(resource.data.customerUid) && customerOpen(request.auth.uid)
+    return (!('deliverySchedule' in resource.data) || resource.data.status!='quoted') && isOwner(resource.data.customerUid) && customerOpen(request.auth.uid)
       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','customerAt'])
       && request.resource.data.customerAt==request.time
       && (((resource.data.status in ['requested','quoted'] && resource.data.get('stockReserved',false)==false && request.resource.data.status=='cancelled') || (resource.data.status in ['quoted','confirmed'] && resource.data.get('stockReserved',false)==true && request.resource.data.status=='cancel_requested'))
@@ -662,7 +662,7 @@ match /shopPurchaseRequests/{id}{
         && (resource.data.get('stockReserved',false)==false || allStockDebited())));
   }
   function fulfilment(){
-    return isAdmin() && request.resource.data.reviewedBy==request.auth.uid
+    return (!('deliverySchedule' in resource.data) || request.resource.data.status=='refund_review') && isAdmin() && request.resource.data.reviewedBy==request.auth.uid
       && request.resource.data.reviewedAt==request.time
       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','reviewedBy','deliveredAt'])
       && (request.resource.data.status=='delivered' ? request.resource.data.deliveredAt==request.time : !request.resource.data.diff(resource.data).affectedKeys().hasAny(['deliveredAt']))
