@@ -25,7 +25,7 @@ const tools=[
  {name:'get_product',description:'Read one MHS catalog product and current revision before editing.',inputSchema:schema({productId:{type:'string'}},['productId']),annotations:readOnly},
  {name:'create_product',description:'Create a new draft catalog product with zero commission budget. Require owner approval before using. Prices in paise; no automatic publication. Idempotent using requestId.',inputSchema:schema({...editable,requestId:{type:'string',description:'Unique ID for this operation; reuse on retry.'}},['requestId','name','category','mrpPaise','pricePaise','availableQty','maxPerOrder']),annotations:{...write,idempotentHint:true}},
  {name:'update_product',description:'Update one approved product. Read current revision first; fails on concurrent changes. No payments, wallet, or commission edits. Prices in paise. Require owner approval.',inputSchema:schema({productId:{type:'string'},expectedRevision:{type:'string'},changes:schema(editable)},['productId','expectedRevision','changes']),annotations:write},
- {name:'list_order_summaries',description:'Read shopping order references, status, totals and delivery schedule without customer identity or payment references.',inputSchema:schema(pagination),annotations:readOnly}
+ {name:'list_order_summaries',description:'Read shopping order summaries with masked order references, status, totals and delivery schedule, without customer identity or payment references.',inputSchema:schema(pagination),annotations:readOnly}
 ];
 const byName=new Map(tools.map(t=>[t.name,t]));
 function checkKeys(x,keys){assert(isObject(x)&&Object.keys(x).every(k=>keys.includes(k)),'Invalid arguments')}
@@ -33,13 +33,13 @@ function validate(p){
  assert(textField(p.name,100)&&textField(p.category,80),'Name/category required');
  assert(p.kind==='product','Only retail products supported');
  assert(integer(p.mrpPaise,1,100000000)&&integer(p.pricePaise,1,p.mrpPaise),'Invalid price');
- assert(str(p.description,2000)&&image(p.imageUrl),'Invalid description or photo URL');
+ assert(str(p.description,2000)&&(image(p.imageUrl)||(str(p.imageUrl,65000)&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.imageUrl))),'Invalid description or photo URL');
  assert(integer(p.availableQty,0,1000000)&&integer(p.maxPerOrder,1,100),'Invalid quantity');
  assert(typeof p.active==='boolean'&&typeof p.quickDelivery==='boolean','Invalid visibility or delivery type');
 }
 function product(s){const p=s.data();return {id:s.id,revision:revision(s),name:p.name,category:p.category,kind:p.kind,mrpPaise:p.mrpPaise,pricePaise:p.pricePaise,description:p.description,imageUrl:typeof p.imageUrl==='string'&&p.imageUrl.startsWith('https://')?p.imageUrl:'',availableQty:p.availableQty,maxPerOrder:p.maxPerOrder,active:p.active===true,quickDelivery:p.quickDelivery===true}}
 const iso=t=>t?.toDate?.()?.toISOString?.()||null;
-function orderSummary(s){const p=s.data();return {id:s.id,status:p.status,totalPaise:p.totalPaise,deliveryPaise:p.deliveryPaise??null,payablePaise:p.payablePaise??null,createdAt:iso(p.createdAt),items:(p.lines||[]).map((l,i)=>({productId:l.productId,name:p.itemNames?.[i]||'',quantity:l.quantity,linePaise:l.linePaise,deliveryAt:iso(p.deliverySchedule?.find(v=>v.productId===l.productId)?.eta),deliveryStatus:p.deliverySchedule?.find(v=>v.productId===l.productId)?.status||null}))}}
+function orderSummary(s){const p=s.data();return {orderReference:'MHS-'+hash(s.id).toString('hex').slice(0,12).toUpperCase(),status:p.status,totalPaise:p.totalPaise,deliveryPaise:p.deliveryPaise??null,payablePaise:p.payablePaise??null,createdAt:iso(p.createdAt),items:(p.lines||[]).map((l,i)=>({productId:l.productId,name:p.itemNames?.[i]||'',quantity:l.quantity,linePaise:l.linePaise,deliveryAt:iso(p.deliverySchedule?.find(v=>v.productId===l.productId)?.eta),deliveryStatus:p.deliverySchedule?.find(v=>v.productId===l.productId)?.status||null}))}}
 async function page(db,collection,args,mapper){const limit=args.limit??25;assert(integer(limit,1,50),'Invalid limit');let q=db.collection(collection).orderBy(FieldPath.documentId());if(args.afterId!==undefined){assert(id(args.afterId),'Invalid cursor');q=q.startAfter(args.afterId)}const snap=await q.limit(limit+1).get();const rows=snap.docs.slice(0,limit);return {items:rows.map(mapper),nextAfterId:snap.docs.length>limit?rows.at(-1).id:null}}
 export async function catalogAction(db,name,args){
  const spec=byName.get(name);assert(spec,'Unknown tool');checkKeys(args,Object.keys(spec.inputSchema.properties));for(const k of spec.inputSchema.required)assert(Object.hasOwn(args,k),'Missing '+k);
@@ -50,13 +50,14 @@ export async function catalogAction(db,name,args){
  if(name==='create_product'){
   assert(id(args.requestId),'Invalid request ID');
   assert(args.active!==true,'New products must be drafts; publish separately');
+  assert(args.imageUrl===undefined||image(args.imageUrl),'Use an HTTPS photo URL');
   const p={kind:'product',description:'',imageUrl:'',quickDelivery:false,...Object.fromEntries(Object.entries(args).filter(([k])=>k!=='requestId')),active:false};validate(p);
   const key='ai_'+hash(args.requestId).toString('hex').slice(0,40),ref=pub.doc(key),log=audit.doc(key);
   const fingerprint=hash(JSON.stringify(Object.keys(p).sort().map(k=>[k,p[k]]))).toString('hex');
   await db.runTransaction(async tx=>{const [s,a]=await Promise.all([tx.get(ref),tx.get(log)]);if(a.exists){assert(s.exists&&a.data().fingerprint===fingerprint,'Request ID already used');return}assert(!s.exists,'Product ID collision');tx.create(ref,{...p,updatedAt:stamp()});tx.create(priv.doc(key),{costPaise:p.pricePaise,expensePaise:0,budgetBps:0,updatedAt:stamp()});tx.create(log,{action:'create_product',productId:key,fingerprint,createdAt:stamp()})});
   return {created:true,product:product(await ref.get()),note:'Draft. Cost placeholder equals selling price; confirm actual costing in admin before profit reporting.'};
  }
- assert(name==='update_product'&&id(args.productId)&&textField(args.expectedRevision,80),'Invalid revision or product ID');checkKeys(args.changes,Object.keys(editable));assert(Object.keys(args.changes).length>0,'No changes');const ref=pub.doc(args.productId),costRef=priv.doc(args.productId),log=audit.doc();
+ assert(name==='update_product'&&id(args.productId)&&textField(args.expectedRevision,80),'Invalid revision or product ID');checkKeys(args.changes,Object.keys(editable));assert(Object.keys(args.changes).length>0,'No changes');assert(args.changes.imageUrl===undefined||image(args.changes.imageUrl),'Use an HTTPS photo URL');const ref=pub.doc(args.productId),costRef=priv.doc(args.productId),log=audit.doc();
  await db.runTransaction(async tx=>{const [s,c]=await Promise.all([tx.get(ref),tx.get(costRef)]);assert(s.exists&&c.exists,'Product or costing missing');assert(revision(s)===args.expectedRevision,'Product changed; fetch again');const old=s.data(),cost=c.data();const merged={...old,quickDelivery:old.quickDelivery===true,...args.changes};validate(merged);
  assert(integer(cost.costPaise,0,100000000)&&integer(cost.expensePaise,0,100000000)&&integer(cost.budgetBps,0,10000),'Invalid existing costing');
  assert(BigInt(merged.pricePaise)*10000n>=BigInt(cost.costPaise+cost.expensePaise)*10000n+BigInt(merged.pricePaise)*BigInt(cost.budgetBps),'Selling price violates existing cost/budget; review costing in Admin');
