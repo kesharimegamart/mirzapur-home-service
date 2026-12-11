@@ -269,13 +269,16 @@ service cloud.firestore {
  
 // Shopping V3: isolated collections. No new financial ledger or payout writes.
 function shopPublicValid(d){
-  return d.keys().hasOnly(['name','category','kind','mrpPaise','pricePaise','description','imageUrl','active','updatedAt','availableQty','maxPerOrder','quickDelivery'])
+  return d.keys().hasOnly(['name','category','kind','mrpPaise','pricePaise','description','imageUrl','active','updatedAt','availableQty','maxPerOrder','quickDelivery','audience','memberPricePaise'])
     && d.keys().hasAll(['name','category','kind','mrpPaise','pricePaise','description','imageUrl','active','updatedAt'])
     && d.name is string && d.name.size()>0 && d.name.size()<=100
     && d.category is string && d.category.size()>0 && d.category.size()<=80
     && (!('quickDelivery' in d) || d.quickDelivery is bool)
     && d.kind in ['product','package'] && d.mrpPaise is int && d.pricePaise is int
     && d.pricePaise>0 && d.mrpPaise>=d.pricePaise && d.mrpPaise<=100000000
+    && d.get('audience','normal') in ['normal','members','both']
+    && (d.get('audience','normal')=='normal' ? !('memberPricePaise' in d) :
+       (d.kind=='product' && d.memberPricePaise is int && d.memberPricePaise>0 && d.memberPricePaise<=d.pricePaise))
     && d.description is string && d.description.size()<=2000
     && d.imageUrl is string && ((d.imageUrl.size()<=500 && (d.imageUrl=='' || d.imageUrl.matches('^https://.*$'))) || (d.imageUrl.size()<=65000 && d.imageUrl.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')))
     && d.availableQty is int && d.availableQty>=0 && d.availableQty<=1000000
@@ -291,6 +294,7 @@ function shopPrivateValid(d,id){
     && d.budgetBps is int && d.budgetBps>=0 && d.budgetBps<=10000
     && d.updatedAt==request.time
     && product.pricePaise*10000 >= (d.costPaise+d.expensePaise)*10000 + product.pricePaise*d.budgetBps
+    && (product.get('audience','normal')=='normal' || product.memberPricePaise*10000 >= (d.costPaise+d.expensePaise)*10000 + product.memberPricePaise*d.budgetBps)
     && (product.kind!='package'||d.budgetBps==2500);
 }
 function orderedQty(lines,id,i){
@@ -336,7 +340,7 @@ match /shopOrders/{id}{
     return d.keys().hasOnly(['customerUid','productId','productName','kind','unitPaise','quantity','totalPaise','status','createdAt'])
       && d.keys().hasAll(['customerUid','productId','productName','kind','unitPaise','quantity','totalPaise','status','createdAt'])
       && d.customerUid==request.auth.uid && customerOpen(request.auth.uid)
-      && d.productId is string && p.active==true && d.productName==p.name && d.kind==p.kind
+      && d.productId is string && p.active==true && p.get('audience','normal')!='members' && d.productName==p.name && d.kind==p.kind
       && d.unitPaise==p.pricePaise && d.quantity is int && d.quantity>=1 && d.quantity<=100 && d.quantity<=p.get('maxPerOrder',0) && d.quantity<=p.get('availableQty',0)
       && d.totalPaise==d.unitPaise*d.quantity && d.totalPaise>=10000 && d.totalPaise<=100000000
       && d.status=='pending' && d.createdAt==request.time;
@@ -423,7 +427,7 @@ match /shopCheckoutTests/{id}{
     let p=get(/databases/$(database)/documents/shopProducts/$(l.productId)).data;
     let q=l.quantity;
     return l is map && l.keys().hasOnly(['productId','quantity','unitPaise','linePaise'])
-      && l.productId is string && p.active==true
+      && l.productId is string && p.active==true && p.get('audience','normal')!='members'
       && q is int && q>=1 && q<=100 && q<=p.get('maxPerOrder',0) && q<=p.get('availableQty',0)
       && l.unitPaise is int && l.unitPaise==p.pricePaise
       && l.linePaise is int && l.linePaise==q*l.unitPaise
@@ -550,7 +554,7 @@ match /shopPurchaseRequests/{id}{
     let p=get(/databases/$(database)/documents/shopProducts/$(l.productId)).data;
     let q=l.quantity;
     return l is map && l.keys().hasOnly(['productId','quantity','unitPaise','linePaise'])
-      && l.productId is string && p.active==true
+      && l.productId is string && p.active==true && p.get('audience','normal')!='members'
       && q is int && q>=1 && q<=100 && q<=p.get('maxPerOrder',0) && q<=p.get('availableQty',0)
       && l.unitPaise is int && l.unitPaise==p.pricePaise
       && l.linePaise is int && l.linePaise==q*l.unitPaise
@@ -602,7 +606,7 @@ match /shopPurchaseRequests/{id}{
       && reservedLineOptional(ls,names,3,t,p.productIds) && reservedLineOptional(ls,names,4,t,p.productIds);
   }
   function companyChange(){
-    return resource.data.lines.size()<=5 && isAdmin() && request.resource.data.reviewedBy==request.auth.uid
+    return resource.data.get('checkoutVersion',1)!=2 && resource.data.lines.size()<=5 && isAdmin() && request.resource.data.reviewedBy==request.auth.uid
       && request.resource.data.reviewedAt==request.time
       && ((resource.data.status=='requested' && request.resource.data.status=='quoted'
         && request.resource.data.stockReserved==true && reservationValid()
@@ -626,7 +630,7 @@ match /shopPurchaseRequests/{id}{
     && request.resource.data.createdAt==request.time && validCart(request.resource.data);
   allow get,list: if isAdmin() || (signedIn() && resource.data.customerUid==request.auth.uid);
   function submitEvidence(){
-    return isOwner(resource.data.customerUid) && customerOpen(request.auth.uid) && shopPaymentOpen()
+    return resource.data.get('checkoutVersion',1)!=2 && isOwner(resource.data.customerUid) && customerOpen(request.auth.uid) && shopPaymentOpen()
       && resource.data.status=='confirmed' && resource.data.quoteExpiresAt>request.time
       && request.resource.data.status=='payment_pending'
       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','paymentKey','paymentSubmittedAt'])
@@ -663,7 +667,7 @@ match /shopPurchaseRequests/{id}{
         && (resource.data.get('stockReserved',false)==false || allStockDebited())));
   }
   function fulfilment(){
-    return (!('deliverySchedule' in resource.data) || request.resource.data.status=='refund_review') && isAdmin() && request.resource.data.reviewedBy==request.auth.uid
+    return (!('deliverySchedule' in resource.data) || (request.resource.data.status=='refund_review' && resource.data.get('receivedPaise',0)>0)) && isAdmin() && request.resource.data.reviewedBy==request.auth.uid
       && request.resource.data.reviewedAt==request.time
       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','reviewedBy','deliveredAt'])
       && (request.resource.data.status=='delivered' ? request.resource.data.deliveredAt==request.time : !request.resource.data.diff(resource.data).affectedKeys().hasAny(['deliveredAt']))
@@ -714,7 +718,7 @@ match /localShops/{id} {
       && d.keys().hasAll(['name','category','imageUrl','active','updatedAt'])
       && d.name is string && d.name.size()>0 && d.name.size()<=180
       && d.category is string && d.category.size()<=80
-      && d.imageUrl is string && ((d.imageUrl.size()<=500 && (d.imageUrl=='' || d.imageUrl.matches('^https://.+
+      && d.imageUrl is string && ((d.imageUrl.size()<=500 && (d.imageUrl=='' || d.imageUrl.matches('^https://.+$'))) || (d.imageUrl.size()<=65000 && d.imageUrl.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')))
       && d.active is bool && d.updatedAt==request.time;
   }
 }
@@ -735,83 +739,20 @@ match /memberOffers/{id} {
       && d.memberPaise is int && d.memberPaise>0 && d.memberPaise<d.regularPaise
       && d.availableQty is int && d.availableQty>=0 && d.availableQty<=1000000
       && d.maxPerOrder is int && d.maxPerOrder>=1 && d.maxPerOrder<=100
-      && d.imageUrl is string && d.imageUrl.size()<=500
-      && (d.imageUrl=='' || d.imageUrl.matches('^https://.+$'))
+      && d.imageUrl is string && ((d.imageUrl.size()<=500 && (d.imageUrl=='' || d.imageUrl.matches('^https://.+$'))) || (d.imageUrl.size()<=65000 && d.imageUrl.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')))
       && d.active is bool && d.updatedAt==request.time;
   }
 }
 
- match /{document=**}{allow read,write: if false;}
+ // V2 rollout is disabled until the new callable is deployed and checked.
+ match /shopV2Settings/{id}{
+  allow get: if id=='public';
+  allow list,delete: if false;
+  allow create,update: if isAdmin() && id=='public'
+    && request.resource.data.keys().hasOnly(['enabled','updatedAt'])
+    && request.resource.data.keys().hasAll(['enabled','updatedAt'])
+    && request.resource.data.enabled is bool && request.resource.data.updatedAt==request.time;
  }
-}))) || (d.imageUrl.size()<=65000 && d.imageUrl.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+
-      && d.active is bool && d.updatedAt==request.time;
-  }
-}
-match /memberOffers/{id} {
-  function eligibleMember() {
-    return signedIn() && customerOpen(request.auth.uid)
-      && customerData(request.auth.uid).get('subscriptionStatus','')=='active'
-      && customerData(request.auth.uid).get('subscriptionEndAt',timestamp.date(1970,1,1))>request.time;
-  }
-  allow read: if isAdmin() || (resource.data.active==true && eligibleMember());
-  allow create, update: if isAdmin() && validOffer(request.resource.data);
-  allow delete: if false;
-  function validOffer(d) {
-    return d.keys().hasOnly(['name','regularPaise','memberPaise','availableQty','maxPerOrder','imageUrl','active','updatedAt'])
-      && d.keys().hasAll(['name','regularPaise','memberPaise','availableQty','maxPerOrder','imageUrl','active','updatedAt'])
-      && d.name is string && d.name.size()>0 && d.name.size()<=180
-      && d.regularPaise is int && d.regularPaise<=10000000
-      && d.memberPaise is int && d.memberPaise>0 && d.memberPaise<d.regularPaise
-      && d.availableQty is int && d.availableQty>=0 && d.availableQty<=1000000
-      && d.maxPerOrder is int && d.maxPerOrder>=1 && d.maxPerOrder<=100
-      && d.imageUrl is string && d.imageUrl.size()<=500
-      && (d.imageUrl=='' || d.imageUrl.matches('^https://.+$'))
-      && d.active is bool && d.updatedAt==request.time;
-  }
-}
-
- match /{document=**}{allow read,write: if false;}
- }
-})))
-      && d.active is bool && d.updatedAt==request.time;
-  }
-}
-match /memberOffers/{id} {
-  function eligibleMember() {
-    return signedIn() && customerOpen(request.auth.uid)
-      && customerData(request.auth.uid).get('subscriptionStatus','')=='active'
-      && customerData(request.auth.uid).get('subscriptionEndAt',timestamp.date(1970,1,1))>request.time;
-  }
-  allow read: if isAdmin() || (resource.data.active==true && eligibleMember());
-  allow create, update: if isAdmin() && validOffer(request.resource.data);
-  allow delete: if false;
-  function validOffer(d) {
-    return d.keys().hasOnly(['name','regularPaise','memberPaise','availableQty','maxPerOrder','imageUrl','active','updatedAt'])
-      && d.keys().hasAll(['name','regularPaise','memberPaise','availableQty','maxPerOrder','imageUrl','active','updatedAt'])
-      && d.name is string && d.name.size()>0 && d.name.size()<=180
-      && d.regularPaise is int && d.regularPaise<=10000000
-      && d.memberPaise is int && d.memberPaise>0 && d.memberPaise<d.regularPaise
-      && d.availableQty is int && d.availableQty>=0 && d.availableQty<=1000000
-      && d.maxPerOrder is int && d.maxPerOrder>=1 && d.maxPerOrder<=100
-      && d.imageUrl is string && ((d.imageUrl.size()<=500 && (d.imageUrl=='' || d.imageUrl.matches('^https://.+
-      && d.active is bool && d.updatedAt==request.time;
-  }
-}
-
- match /{document=**}{allow read,write: if false;}
- }
-}))) || (d.imageUrl.size()<=65000 && d.imageUrl.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+
-      && d.active is bool && d.updatedAt==request.time;
-  }
-}
-
- match /{document=**}{allow read,write: if false;}
- }
-})))
-      && d.active is bool && d.updatedAt==request.time;
-  }
-}
-
  match /{document=**}{allow read,write: if false;}
  }
 }
