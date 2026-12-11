@@ -429,28 +429,40 @@ match /shopCheckoutTests/{id}{
     let q=l.quantity;
     return l is map && l.keys().hasOnly(['productId','quantity','unitPaise','linePaise'])
       && l.productId is string && p.active==true && p.get('audience','normal')!='members'
-      && q is int && q>=1 && q<=100 && q<=p.get('maxPerOrder',0) && q<=p.get('availableQty',0)
+      && q is int && q>=1 && q<=100 && q<=p.maxPerOrder && q<=p.availableQty
       && l.unitPaise is int && l.unitPaise==p.pricePaise
       && l.linePaise is int && l.linePaise==q*l.unitPaise
       && (target==0 || (p.kind=='product' && l.productId in items));
   }
-  function lineOk(ls,i,target,items){return ls.size()<=i || validLine(ls[i],target,items);}
   function uniqueAndTotal(ls,total){
     let pad=ls.concat([{'productId':-1,'linePaise':0},{'productId':-2,'linePaise':0},{'productId':-3,'linePaise':0},{'productId':-4,'linePaise':0}]);
     let ids=[pad[0].productId,pad[1].productId,pad[2].productId,pad[3].productId,pad[4].productId];
     return ids.toSet().size()==5
       && total==pad[0].linePaise+pad[1].linePaise+pad[2].linePaise+pad[3].linePaise+pad[4].linePaise;
   }
+  // Avoid expanding package lookups for an ordinary cart on every line.
+  function linesValid(ls,target,items){
+    return validLine(ls[0],target,items)
+      && (ls.size()<2 || validLine(ls[1],target,items))
+      && (ls.size()<3 || validLine(ls[2],target,items))
+      && (ls.size()<4 || validLine(ls[3],target,items))
+      && (ls.size()<5 || validLine(ls[4],target,items));
+  }
+  function packageCart(d){
+    let p=packageSpec(d);
+    return packageMatches(d,p) && d.totalPaise==d.packageTargetPaise
+      && linesValid(d.lines,d.packageTargetPaise,p.productIds);
+  }
   function validCart(d){
     let ls=d.lines;
-    let target=d.packageTargetPaise;
     let total=d.totalPaise;
-    let p=packageSpec(d);
     return ls is list && ls.size()>=1 && ls.size()<=5
-      && packageMatches(d,p)
+      && d.packageTargetPaise is int
       && total is int && total>=10000 && total<=100000000
-      && (target==0 || total==target) && uniqueAndTotal(ls,total)
-      && lineOk(ls,0,target,p.productIds) && lineOk(ls,1,target,p.productIds) && lineOk(ls,2,target,p.productIds) && lineOk(ls,3,target,p.productIds) && lineOk(ls,4,target,p.productIds);
+      && uniqueAndTotal(ls,total)
+      && (d.packageTargetPaise==0
+        ? (!('packageId' in d) && linesValid(ls,0,[]))
+        : packageCart(d));
   }
 
   allow create: if signedIn() && !shopV2Enabled() && customerOpen(request.auth.uid)
@@ -556,28 +568,40 @@ match /shopPurchaseRequests/{id}{
     let q=l.quantity;
     return l is map && l.keys().hasOnly(['productId','quantity','unitPaise','linePaise'])
       && l.productId is string && p.active==true && p.get('audience','normal')!='members'
-      && q is int && q>=1 && q<=100 && q<=p.get('maxPerOrder',0) && q<=p.get('availableQty',0)
+      && q is int && q>=1 && q<=100 && q<=p.maxPerOrder && q<=p.availableQty
       && l.unitPaise is int && l.unitPaise==p.pricePaise
       && l.linePaise is int && l.linePaise==q*l.unitPaise
       && (target==0 || (p.kind=='product' && l.productId in items));
   }
-  function lineOk(ls,i,target,items){return ls.size()<=i || validLine(ls[i],target,items);}
   function uniqueAndTotal(ls,total){
     let pad=ls.concat([{'productId':-1,'linePaise':0},{'productId':-2,'linePaise':0},{'productId':-3,'linePaise':0},{'productId':-4,'linePaise':0}]);
     let ids=[pad[0].productId,pad[1].productId,pad[2].productId,pad[3].productId,pad[4].productId];
     return ids.toSet().size()==5
       && total==pad[0].linePaise+pad[1].linePaise+pad[2].linePaise+pad[3].linePaise+pad[4].linePaise;
   }
+  // Avoid expanding package lookups for an ordinary cart on every line.
+  function linesValid(ls,target,items){
+    return validLine(ls[0],target,items)
+      && (ls.size()<2 || validLine(ls[1],target,items))
+      && (ls.size()<3 || validLine(ls[2],target,items))
+      && (ls.size()<4 || validLine(ls[3],target,items))
+      && (ls.size()<5 || validLine(ls[4],target,items));
+  }
+  function packageCart(d){
+    let p=packageSpec(d);
+    return packageMatches(d,p) && d.totalPaise==d.packageTargetPaise
+      && linesValid(d.lines,d.packageTargetPaise,p.productIds);
+  }
   function validCart(d){
     let ls=d.lines;
-    let target=d.packageTargetPaise;
     let total=d.totalPaise;
-    let p=packageSpec(d);
     return ls is list && ls.size()>=1 && ls.size()<=5
-      && packageMatches(d,p)
+      && d.packageTargetPaise is int
       && total is int && total>=10000 && total<=100000000
-      && (target==0 || total==target) && uniqueAndTotal(ls,total)
-      && lineOk(ls,0,target,p.productIds) && lineOk(ls,1,target,p.productIds) && lineOk(ls,2,target,p.productIds) && lineOk(ls,3,target,p.productIds) && lineOk(ls,4,target,p.productIds);
+      && uniqueAndTotal(ls,total)
+      && (d.packageTargetPaise==0
+        ? (!('packageId' in d) && linesValid(ls,0,[]))
+        : packageCart(d));
   }
 
   function customerChange(){
