@@ -1,0 +1,9 @@
+{
+  "functions": {
+    "source": "mhs-functions",
+    "runtime": "nodejs22"
+  },
+  "firestore": {
+    "rules": "firestore-tree-candidate.rules"
+  }
+}
