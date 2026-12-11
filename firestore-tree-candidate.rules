@@ -334,6 +334,7 @@ match /shopProductPrivate/{id}{
     && shopPublicValid(getAfter(/databases/$(database)/documents/shopProducts/$(id)).data);
   allow delete: if false;
 }
+ function shopV2Enabled(){return exists(/databases/$(database)/documents/shopV2Settings/public) && get(/databases/$(database)/documents/shopV2Settings/public).data.enabled==true;}
 match /shopOrders/{id}{
   function validOrder(d){
     let p=get(/databases/$(database)/documents/shopProducts/$(d.productId)).data;
@@ -345,7 +346,7 @@ match /shopOrders/{id}{
       && d.totalPaise==d.unitPaise*d.quantity && d.totalPaise>=10000 && d.totalPaise<=100000000
       && d.status=='pending' && d.createdAt==request.time;
   }
-  allow create: if signedIn() && validOrder(request.resource.data);
+  allow create: if signedIn() && !shopV2Enabled() && validOrder(request.resource.data);
   allow get,list: if isAdmin()||(signedIn()&&resource.data.customerUid==request.auth.uid);
   allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedBy','reviewedAt'])
     && request.resource.data.reviewedBy==request.auth.uid && request.resource.data.reviewedAt==request.time
@@ -452,7 +453,7 @@ match /shopCheckoutTests/{id}{
       && lineOk(ls,0,target,p.productIds) && lineOk(ls,1,target,p.productIds) && lineOk(ls,2,target,p.productIds) && lineOk(ls,3,target,p.productIds) && lineOk(ls,4,target,p.productIds);
   }
 
-  allow create: if signedIn() && customerOpen(request.auth.uid)
+  allow create: if signedIn() && !shopV2Enabled() && customerOpen(request.auth.uid)
     && exists(/databases/$(database)/documents/shopCheckoutSettings/public)
     && get(/databases/$(database)/documents/shopCheckoutSettings/public).data.testEnabled==true
     && request.resource.data.keys().hasOnly(['customerUid','lines','totalPaise','packageTargetPaise','packageId','method','status','testOnly','createdAt'])
@@ -620,7 +621,7 @@ match /shopPurchaseRequests/{id}{
           && (resource.data.get('stockReserved',false)==false || allStockDebited())
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','reviewedBy','stockReserved'])));
   }
-  allow create: if signedIn() && customerOpen(request.auth.uid)
+  allow create: if signedIn() && !shopV2Enabled() && customerOpen(request.auth.uid)
     && exists(/databases/$(database)/documents/shopPurchaseSettings/public)
     && get(/databases/$(database)/documents/shopPurchaseSettings/public).data.enabled==true
     && request.resource.data.keys().hasOnly(['customerUid','lines','totalPaise','packageTargetPaise','packageId','method','status','createdAt'])
