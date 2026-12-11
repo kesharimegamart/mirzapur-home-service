@@ -1,0 +1,39 @@
+// STAGED: insert these matches inside /databases/{database}/documents.
+// Requires existing isAdmin(), signedIn(), customerOpen(uid), customerData(uid).
+// No member purchase permission is added. Offers are read-only for eligible members.
+match /localShops/{id} {
+  allow read: if isAdmin() || resource.data.active == true;
+  allow create, update: if isAdmin() && validShop(request.resource.data);
+  allow delete: if false;
+  function validShop(d) {
+    return d.keys().hasOnly(['name','category','imageUrl','active','updatedAt'])
+      && d.keys().hasAll(['name','category','imageUrl','active','updatedAt'])
+      && d.name is string && d.name.size()>0 && d.name.size()<=180
+      && d.category is string && d.category.size()<=80
+      && d.imageUrl is string && d.imageUrl.size()<=500
+      && (d.imageUrl=='' || d.imageUrl.matches('^https://.+$'))
+      && d.active is bool && d.updatedAt==request.time;
+  }
+}
+match /memberOffers/{id} {
+  function eligibleMember() {
+    return signedIn() && customerOpen(request.auth.uid)
+      && customerData(request.auth.uid).get('subscriptionStatus','')=='active'
+      && customerData(request.auth.uid).get('subscriptionEndAt',timestamp.date(1970,1,1))>request.time;
+  }
+  allow read: if isAdmin() || (resource.data.active==true && eligibleMember());
+  allow create, update: if isAdmin() && validOffer(request.resource.data);
+  allow delete: if false;
+  function validOffer(d) {
+    return d.keys().hasOnly(['name','regularPaise','memberPaise','availableQty','maxPerOrder','imageUrl','active','updatedAt'])
+      && d.keys().hasAll(['name','regularPaise','memberPaise','availableQty','maxPerOrder','imageUrl','active','updatedAt'])
+      && d.name is string && d.name.size()>0 && d.name.size()<=180
+      && d.regularPaise is int && d.regularPaise<=10000000
+      && d.memberPaise is int && d.memberPaise>0 && d.memberPaise<d.regularPaise
+      && d.availableQty is int && d.availableQty>=0 && d.availableQty<=1000000
+      && d.maxPerOrder is int && d.maxPerOrder>=1 && d.maxPerOrder<=100
+      && d.imageUrl is string && d.imageUrl.size()<=500
+      && (d.imageUrl=='' || d.imageUrl.matches('^https://.+$'))
+      && d.active is bool && d.updatedAt==request.time;
+  }
+}
