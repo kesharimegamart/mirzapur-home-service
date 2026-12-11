@@ -17,7 +17,7 @@ const sumLines=lines=>{const n=lines.reduce((a,l)=>a+l.unitPaise*l.quantity,0);a
 export const mhsLargeShopping=onCall({region:'asia-south1',maxInstances:5,timeoutSeconds:90},async req=>{
  const uid=req.auth?.uid;if(!uid)throw new HttpsError('unauthenticated','Login required');
  const db=getFirestore(),ref=(c,id)=>db.collection(c).doc(id),data=req.data||{};
- if(data.action==='capabilities')return {version:2};
+ if(data.action==='capabilities')return {version:2,quickComplete:true};
  if(data.action==='createV2'){
   const lines=inputLines(data.lines).map(l=>({productId:l.productId,quantity:l.quantity,unitPaise:l.unitPaise,linePaise:l.quantity*l.unitPaise})),total=sumLines(lines),test=data.testOnly===true,store=data.store;
   assert(['normal','members'].includes(store)&&['cash','upi'].includes(data.method)&&validId(data.requestId),'Invalid checkout');
@@ -42,6 +42,24 @@ export const mhsLargeShopping=onCall({region:'asia-south1',maxInstances:5,timeou
   return db.runTransaction(async tx=>{const [customer,flag,prior,gate]=await Promise.all([tx.get(ref('customers',uid)),tx.get(ref(test?'shopCheckoutSettings':'shopPurchaseSettings','public')),tx.get(order),tx.get(ref('shopV2Settings','public'))]);assert(gate.data()?.enabled!==true,'Refresh the shopping page for the new checkout');assert(customer.exists&&(customer.data().accountStatus||'active')==='active','Customer unavailable');assert(flag.data()?.[test?'testEnabled':'enabled']===true,'Checkout closed');if(prior.exists){const p=prior.data();assert(p.customerUid===uid&&p.totalPaise===total&&Array.isArray(p.lines)&&p.lines.length===lines.length&&p.lines.every((l,i)=>l.productId===lines[i].productId&&l.quantity===lines[i].quantity&&l.unitPaise===lines[i].unitPaise&&l.linePaise===lines[i].linePaise)&&p.method===data.method&&p.packageTargetPaise===data.packageTargetPaise&&(p.packageId||'')===(data.packageId||'')&&(p.whatsappOrderOptIn===true)===(!test&&data.whatsappOrderOptIn===true),'Request identifier already used');return {id:order.id}}const pack=await packageCheck(tx,ref,fields,lines);assert(!pack||total===fields.packageTargetPaise,'Package total mismatch');await stock(tx,ref,lines,{pack});tx.create(order,fields);return {id:order.id}});
  }
 
+ // Quick delivery action: admin-only, atomic across every item, never records payment.
+ if(data.action==='quickCompleteV2'){
+  assert(validId(data.id),'Invalid order ID');
+  return db.runTransaction(async tx=>{
+   const order=ref('shopPurchaseRequests',data.id),[admin,snap]=await Promise.all([tx.get(ref('admins',uid)),tx.get(order)]);
+   if(admin.data()?.active!==true)throw new HttpsError('permission-denied','Company login required');
+   assert(snap.exists,'Order unavailable');const d=snap.data(),lines=inputLines(d.lines),total=sumLines(lines);
+   assert(d.checkoutVersion===2&&d.totalPaise===total&&lines.every(l=>l.linePaise===l.quantity*l.unitPaise),'Order total invalid');
+   assert(['confirmed','paid','packed','dispatched'].includes(d.status),'Order already closed or not accepted');
+   assert(['cash','upi'].includes(d.method)&&(d.method==='cash'||d.receivedPaise===d.payablePaise),'UPI payment must be verified first');
+   assert(d.payablePaise===total+d.deliveryPaise&&d.deliveryPaise===feeFor(total),'Order amount invalid');
+   assert(Array.isArray(d.deliverySchedule)&&d.deliverySchedule.length===lines.length&&new Set(d.deliverySchedule.map(x=>x.productId)).size===lines.length&&d.deliverySchedule.every(x=>lines.some(l=>l.productId===x.productId)&&['pending','packed','dispatched','delivered'].includes(x.status)),'Delivery schedule invalid');
+   assert(d.stockReserved===true||d.receivedPaise===d.payablePaise,'Stock not reserved or paid');
+   const schedule=d.deliverySchedule.map(x=>x.status==='delivered'?x:{...x,status:'delivered',changedAt:Timestamp.now()});
+   tx.update(order,{deliverySchedule:schedule,status:'delivered',deliveredAt:stamp(),reviewedAt:stamp(),reviewedBy:uid});
+   return {status:'delivered'};
+  });
+ }
  if(['scheduleQuote','chooseDelivery','deliveryProgress'].includes(data.action)){
   assert(validId(data.id),'Invalid order ID');
   return db.runTransaction(async tx=>{
