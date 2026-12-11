@@ -1,0 +1,707 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+ function signedIn(){return request.auth != null;}
+ function isOwner(uid){return signedIn() && request.auth.uid == uid;}
+ function isAdmin(){return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)) && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true;}
+ function customerData(uid){return get(/databases/$(database)/documents/customers/$(uid)).data;}
+ function customerOpen(uid){return exists(/databases/$(database)/documents/customers/$(uid)) && customerData(uid).get('accountStatus','active')=='active';}
+ function staffOpen(uid){return exists(/databases/$(database)/documents/staff/$(uid)) && get(/databases/$(database)/documents/staff/$(uid)).data.status=='active';}
+ function validAddress(a){
+ return a is map && a.keys().hasOnly(['house','area','address','landmark','pin']) && a.keys().hasAll(['house','area','address','landmark','pin']) && a.house is string && a.house.size()<=100 && a.area is string && a.area.size()>0 && a.area.size()<=150 && a.address is string && a.address.size()>0 && a.address.size()<=500 && a.landmark is string && a.landmark.size()<=150 && a.pin is string && a.pin.matches('^[1-9][0-9]{5}$');}
+ function validLocation(l){return l is map && l.keys().hasOnly(['latitude','longitude']) && l.keys().hasAll(['latitude','longitude']) && l.latitude is number && l.longitude is number && l.latitude>=-90 && l.latitude<=90 && l.longitude>=-180 && l.longitude<=180;}
+ function settingsExist(){return exists(/databases/$(database)/documents/businessSettings/public);}
+ function settings(){return get(/databases/$(database)/documents/businessSettings/public).data;}
+ function planIndex(id){return id=='monthly'?0:id=='quarterly'?1:id=='halfyearly'?2:id=='yearly'?3:-1;}
+ function validPlan(d){return d.planId is string && planIndex(d.planId)>=0 && settingsExist() && settings().plans is list && settings().plans.size()==4 && settings().plans[planIndex(d.planId)].id==d.planId && d.planName==settings().plans[planIndex(d.planId)].name && d.amount is int && d.amount>0 && ((d.get('requestType','new')!='upgrade' && d.amount==settings().plans[planIndex(d.planId)].price) || (d.get('requestType','new')=='upgrade' && validUpgradeRequest(d))) && d.validityDays==settings().plans[planIndex(d.planId)].days && d.services==settings().plans[planIndex(d.planId)].services;}
+ function validUpgradeRequest(d){
+ let c=customerData(request.auth.uid);
+ return d.method=='cash' && d.planPrice==settings().plans[planIndex(d.planId)].price && d.amount<=d.planPrice && d.baseRequestId is string && d.baseRequestId==c.lastApprovedRequestId && c.subscriptionStatus=='active' && c.subscriptionEndAt is timestamp && c.subscriptionEndAt>request.time && planIndex(c.subscriptionPlanId)>=0 && planIndex(d.planId)>planIndex(c.subscriptionPlanId) && c.subscriptionPurchasePrice is int && c.subscriptionPurchasePrice>0 && c.subscriptionPurchasedDays is int && c.subscriptionPurchasedDays>0;
+ }
+ function validPaymentRequest(d){return signedIn() && customerOpen(request.auth.uid) && d.keys().hasOnly(['customerUid','customerEmail','planId','planName','amount','validityDays','services','method','utr','note','status','createdAt','requestType','planPrice','baseRequestId']) && d.keys().hasAll(['customerUid','customerEmail','planId','planName','amount','validityDays','services','method','utr','note','status','createdAt']) && d.customerUid==request.auth.uid && d.customerEmail==request.auth.token.email && d.status=='pending' && d.createdAt==request.time && d.method in ['cash','upi'] && d.utr is string && d.utr.size()<=70 && d.note is string && d.note.size()<=250 && ((d.method=='cash' && d.utr=='') || (d.method=='upi' && settingsExist() && settings().upiEnabled==true && settings().upiId is string && settings().upiId.size()>0 && d.utr.size()>=6)) && (!('requestType' in d) || d.requestType in ['new','renewal','upgrade']) && validPlan(d);}
+ function validReview(){return isAdmin() && resource.data.status=='pending' && request.resource.data.reviewedBy==request.auth.uid && request.resource.data.reviewedAt==request.time && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','reviewedBy']);}
+ function activeSubscription(c){return c.subscriptionStatus=='active' && c.subscriptionEndAt is timestamp && c.subscriptionEndAt>request.time && c.remainingServices is int && c.remainingServices>0;}
+ function validWhatsAppSettings(d){return (!('serviceWhatsApp' in d) && !('whatsappEnabled' in d)) || (d.keys().hasAll(['serviceWhatsApp','whatsappEnabled']) && d.serviceWhatsApp is string && d.whatsappEnabled is bool && (d.serviceWhatsApp.matches('^[1-9][0-9]{7,14}$') || (d.whatsappEnabled==false && d.serviceWhatsApp=='')));}
+ function validStaffReferral(code){return code is string && (!code.matches('^S-.*') || (exists(/databases/$(database)/documents/staffCodes/$(code)) && get(/databases/$(database)/documents/staffCodes/$(code)).data.active==true));}
+ match /admins/{uid}{allow get: if isOwner(uid);allow list,create,update,delete: if false;}
+ // Owner-controlled rollout: only set otpSettings/public.required=true after the OTP signup route is tested and switched live.
+ function otpSignupAllowed(d){
+  return d.mobile is string && d.mobile.matches('^[6-9][0-9]{9}$')
+    && request.auth.token.get('phone_number','')=='+91'+d.mobile
+    && request.auth.token.get('email','')==d.mobile+'@mobile.mhs.invalid';
+ }
+ match /otpSettings/{id}{allow get: if isAdmin() && id=='public';allow list,write: if false;}
+ match /customers/{uid}{
+ allow create: if isOwner(uid) && otpSignupAllowed(request.resource.data) && request.resource.data.keys().hasOnly(['name','mobile','phone','email','referralCode','referralCodeUsed','referredBy','subscriptionStatus','createdAt','deliveryAddress','deliveryLocation','termsAcceptedAt','shareMobile','termsVersion']) && request.resource.data.keys().hasAll(['name','email','createdAt','deliveryAddress','termsAcceptedAt']) && request.resource.data.name is string && request.resource.data.name.size()>0 && request.resource.data.name.size()<=80 && request.resource.data.email==request.auth.token.email && request.resource.data.createdAt==request.time && request.resource.data.termsAcceptedAt==request.time && (!('termsVersion' in request.resource.data)||request.resource.data.termsVersion=='2026-12-v2') && validAddress(request.resource.data.deliveryAddress) && (!('deliveryLocation' in request.resource.data)||validLocation(request.resource.data.deliveryLocation)) && (!('mobile' in request.resource.data)||request.resource.data.mobile is string) && (!('phone' in request.resource.data)||request.resource.data.phone is string) && (!('shareMobile' in request.resource.data)||request.resource.data.shareMobile is bool) && (!('subscriptionStatus' in request.resource.data)||request.resource.data.subscriptionStatus=='inactive') && (!('referralCode' in request.resource.data)||request.resource.data.referralCode=='MHS'+request.auth.uid.upper()) && (!('referralCodeUsed' in request.resource.data)||validStaffReferral(request.resource.data.referralCodeUsed)) && (!('referredBy' in request.resource.data)||validStaffReferral(request.resource.data.referredBy));
+ allow get: if isOwner(uid)||isAdmin();allow list: if isAdmin();
+ allow update: if
+ (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['subscriptionStatus','subscriptionPlanId','subscriptionStartAt','subscriptionEndAt','subscriptionDays','subscriptionTotalServices','remainingServices','subscriptionPurchasePrice','subscriptionPurchasedDays','lastApprovedRequestId']) && request.resource.data.remainingServices is int && request.resource.data.remainingServices>=0 && request.resource.data.subscriptionTotalServices is int && request.resource.data.remainingServices<=request.resource.data.subscriptionTotalServices)
+ || ((isAdmin()||(isOwner(uid)&&customerOpen(uid))) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deliveryAddress','deliveryLocation']) && validAddress(request.resource.data.deliveryAddress) && (!('deliveryLocation' in request.resource.data)||validLocation(request.resource.data.deliveryLocation)))
+ || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['referralCode']) && resource.data.get('referralCode','')=='' && request.resource.data.referralCode=='MHS'+uid.upper())
+ || (isOwner(uid) && customerOpen(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastSeenAt']) && request.resource.data.lastSeenAt==request.time)
+ || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accountStatus']) && request.resource.data.accountStatus in ['active','blocked','archived'] && (request.resource.data.accountStatus!='archived' || resource.data.get('subscriptionEndAt',timestamp.date(1970,1,1))<=request.time));
+ allow delete: if false;
+ }
+ match /businessSettings/{id}{
+ allow get: if id=='public';allow list: if false;
+ allow create,update: if id=='public' && isAdmin() && request.resource.data.keys().hasOnly(['upiId','receiverName','upiEnabled','referralCommissionPercent','plans','updatedAt','serviceWhatsApp','whatsappEnabled']) && request.resource.data.keys().hasAll(['upiId','receiverName','upiEnabled','referralCommissionPercent','plans','updatedAt']) && request.resource.data.upiId is string && request.resource.data.upiId.size()<=100 && request.resource.data.receiverName is string && request.resource.data.receiverName.size()<=100 && request.resource.data.upiEnabled is bool && request.resource.data.referralCommissionPercent is number && request.resource.data.referralCommissionPercent>=0 && request.resource.data.referralCommissionPercent<=10 && request.resource.data.plans is list && request.resource.data.plans.size()==4 && request.resource.data.updatedAt==request.time && validWhatsAppSettings(request.resource.data);
+ allow delete: if false;
+ }
+ match /paymentRequests/{id}{
+ allow create: if validPaymentRequest(request.resource.data);
+ allow get,list: if signedIn() && (isAdmin()||resource.data.customerUid==request.auth.uid);
+ allow update: if validReview() && request.resource.data.status in ['approved','rejected'] && (request.resource.data.status=='rejected'||customerOpen(resource.data.customerUid));
+ allow delete: if false;
+ }
+ // Daily IST service hours; server-side gate on new delivery requests only.
+ function serviceHoursAllow(c){
+   let m=(request.time.hours()*60+request.time.minutes()+330)%1440;
+   return c.enabled==true && (c.openMinute==c.closeMinute ||
+     (c.openMinute<c.closeMinute ? m>=c.openMinute && m<c.closeMinute : m>=c.openMinute || m<c.closeMinute));
+ }
+ function deliveryOpen(){
+   return !exists(/databases/$(database)/documents/serviceHours/public) ||
+      serviceHoursAllow(get(/databases/$(database)/documents/serviceHours/public).data);
+ }
+ match /serviceHours/{id}{
+   allow get: if id=='public';
+   allow list,delete: if false;
+   allow create,update: if isAdmin() && id=='public'
+     && request.resource.data.keys().hasOnly(['enabled','openMinute','closeMinute','updatedAt'])
+     && request.resource.data.keys().hasAll(['enabled','openMinute','closeMinute','updatedAt'])
+     && request.resource.data.enabled is bool
+     && request.resource.data.openMinute is int && request.resource.data.openMinute>=0 && request.resource.data.openMinute<1440
+     && request.resource.data.closeMinute is int && request.resource.data.closeMinute>=0 && request.resource.data.closeMinute<1440
+     && request.resource.data.updatedAt==request.time;
+ }
+ match /serviceRequests/{id}{
+ function validService(d){return d.keys().hasOnly(['customerUid','serviceName','description','shops','deliveryAddress','deliveryLocation','status','createdAt']) && d.keys().hasAll(['customerUid','serviceName','description','shops','deliveryAddress','status','createdAt']) && d.customerUid is string && customerOpen(d.customerUid) && activeSubscription(customerData(d.customerUid)) && d.status=='pending' && d.createdAt==request.time && d.serviceName=='Shopping Delivery' && d.description is string && d.description.size()>0 && d.description.size()<=5000 && d.shops is list && d.shops.size()==1 && d.shops[0] is string && d.shops[0].size()>0 && d.shops[0].size()<=200 && validAddress(d.deliveryAddress) && d.deliveryAddress==customerData(d.customerUid).deliveryAddress && (!('deliveryLocation' in d)||(validLocation(d.deliveryLocation)&&d.deliveryLocation==customerData(d.customerUid).deliveryLocation));}
+ function completion(){let uid=resource.data.customerUid;let before=customerData(uid);let after=getAfter(/databases/$(database)/documents/customers/$(uid)).data;return resource.data.status=='accepted' && request.resource.data.status=='completed' && activeSubscription(before) && after.remainingServices==before.remainingServices-1 && after.remainingServices>=0 && after.diff(before).affectedKeys().hasOnly(['remainingServices']);}
+ allow get,list: if signedIn() && (isAdmin()||resource.data.customerUid==request.auth.uid);
+ allow create: if signedIn() && (isAdmin()||request.resource.data.customerUid==request.auth.uid) && deliveryOpen() && validService(request.resource.data);
+ allow update: if isAdmin() && request.resource.data.reviewedBy==request.auth.uid && request.resource.data.reviewedAt==request.time && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','reviewedBy']) && ((resource.data.status=='pending' && request.resource.data.status=='accepted' && activeSubscription(customerData(resource.data.customerUid))) || (resource.data.status in ['pending','accepted'] && request.resource.data.status=='rejected') || completion());
+ allow delete: if false;
+ }
+ match /walletLedger/{id}{
+ allow get,list: if signedIn() && (isAdmin()||resource.data.customerUid==request.auth.uid);
+ allow create: if isAdmin() && request.resource.data.keys().hasOnly(['customerUid','sourceCustomerUid','paymentRequestId','type','amount','createdAt','createdBy']) && request.resource.data.type=='referral_credit' && request.resource.data.amount is number && request.resource.data.amount>0 && request.resource.data.customerUid!=request.resource.data.sourceCustomerUid && request.resource.data.createdAt==request.time && request.resource.data.createdBy==request.auth.uid && id=='ref_'+request.resource.data.paymentRequestId && settingsExist() && settings().referralCommissionPercent is number && settings().referralCommissionPercent>0 && settings().referralCommissionPercent<=10 && request.resource.data.amount*100<=getAfter(/databases/$(database)/documents/paymentRequests/$(request.resource.data.paymentRequestId)).data.amount*settings().referralCommissionPercent+0.51 && getAfter(/databases/$(database)/documents/paymentRequests/$(request.resource.data.paymentRequestId)).data.status=='approved' && getAfter(/databases/$(database)/documents/paymentRequests/$(request.resource.data.paymentRequestId)).data.customerUid==request.resource.data.sourceCustomerUid;
+ allow update,delete: if false;
+ }
+ match /withdrawalRequests/{id}{
+ allow get,list: if signedIn() && (isAdmin()||resource.data.customerUid==request.auth.uid);
+ allow create: if isAdmin() && request.resource.data.customerUid is string && exists(/databases/$(database)/documents/customers/$(request.resource.data.customerUid)) && request.resource.data.amount is number && request.resource.data.amount>=500 && request.resource.data.status=='pending' && request.resource.data.createdAt==request.time;
+ allow update: if validReview() && request.resource.data.status in ['paid','rejected'];allow delete: if false;
+ }
+ // Public referral routing index. Only the code-to-UID mapping is exposed, not customer profiles.
+ match /customerReferralCodes/{code}{
+   allow get: if true;
+   allow list: if isAdmin();
+   allow create: if request.resource.data.keys().hasOnly(['customerUid'])
+     && request.resource.data.keys().hasAll(['customerUid'])
+     && request.resource.data.customerUid is string
+     && ((isAdmin() && exists(/databases/$(database)/documents/customers/$(request.resource.data.customerUid))
+          && customerData(request.resource.data.customerUid).referralCode.upper()==code)
+         || (isOwner(request.resource.data.customerUid) && code=='MHS'+request.auth.uid.upper()
+          && !exists(/databases/$(database)/documents/customers/$(request.auth.uid))
+          && getAfter(/databases/$(database)/documents/customers/$(request.auth.uid)).data.referralCode==code));
+   allow update,delete: if false;
+ }
+ match /referralProfiles/{uid}{
+ allow create: if isOwner(uid)
+   && !exists(/databases/$(database)/documents/customers/$(uid))
+   && validPendingReferral(request.resource.data, getAfter(/databases/$(database)/documents/customers/$(uid)).data);
+ function validPendingReferral(d,c){
+   return d.keys().hasOnly(['referrerUid','name','planName','endAt','mobile'])
+     && d.keys().hasAll(['referrerUid','name','planName','endAt','mobile'])
+     && d.referrerUid is string && d.referrerUid!=uid
+     && c.referredBy is string && c.referredBy.matches('^MHS[A-Z0-9_-]+$')
+     && exists(/databases/$(database)/documents/customerReferralCodes/$(c.referredBy))
+     && get(/databases/$(database)/documents/customerReferralCodes/$(c.referredBy)).data.customerUid==d.referrerUid
+     && exists(/databases/$(database)/documents/customers/$(d.referrerUid))
+     && customerData(d.referrerUid).referralCode.upper()==c.referredBy
+     && d.name==c.name && d.planName=='Payment Pending'
+     && d.endAt==timestamp.date(1970,1,1)
+     && d.mobile is string && (d.mobile=='' || (c.shareMobile==true && d.mobile==c.mobile))
+     && c.subscriptionStatus=='inactive' && c.createdAt==request.time;
+ }
+
+ allow get,list: if signedIn() && (isAdmin()||resource.data.referrerUid==request.auth.uid);
+ allow create,update: if isAdmin() && request.resource.data.keys().hasOnly(['referrerUid','name','planName','endAt','mobile']) && request.resource.data.keys().hasAll(['referrerUid','name','planName','endAt','mobile']) && request.resource.data.referrerUid!=uid && request.resource.data.name is string && request.resource.data.planName is string && request.resource.data.endAt is timestamp && request.resource.data.mobile is string && (request.resource.data.mobile=='' || (customerData(uid).shareMobile==true && request.resource.data.mobile==customerData(uid).mobile));
+ allow delete: if isAdmin();
+ }
+ match /deliverySettings/{id}{
+ allow get: if id=='public' && signedIn();
+ allow create,update: if id=='public' && isAdmin() && request.resource.data.keys().hasOnly(['fee']) && request.resource.data.fee is int && request.resource.data.fee>=1 && request.resource.data.fee<=10000;
+ allow list,delete: if false;
+ }
+ function singleDeliveryFee(){return exists(/databases/$(database)/documents/deliverySettings/public) ? get(/databases/$(database)/documents/deliverySettings/public).data.fee : 60;}
+ match /singleDeliveryRequests/{id}{
+ allow get,list: if signedIn() && (isAdmin()||resource.data.customerUid==request.auth.uid);
+ allow create: if signedIn() && deliveryOpen() && customerOpen(request.auth.uid) && request.resource.data.keys().hasOnly(['customerUid','serviceName','fee','description','shops','deliveryAddress','deliveryLocation','status','createdAt']) && request.resource.data.customerUid==request.auth.uid && request.resource.data.serviceName=='Single Delivery' && request.resource.data.fee==singleDeliveryFee() && request.resource.data.description is string && request.resource.data.description.size()<=2500 && request.resource.data.shops is list && request.resource.data.shops.size()==1 && request.resource.data.shops[0] is string && request.resource.data.shops[0].size()>0 && request.resource.data.shops[0].size()<=200 && request.resource.data.deliveryAddress==customerData(request.auth.uid).deliveryAddress && (!('deliveryLocation' in request.resource.data) || request.resource.data.deliveryLocation==customerData(request.auth.uid).deliveryLocation) && request.resource.data.status=='pending' && request.resource.data.createdAt==request.time;
+ allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedBy','reviewedAt']) && request.resource.data.reviewedBy==request.auth.uid && request.resource.data.reviewedAt==request.time && ((resource.data.status=='pending' && request.resource.data.status in ['accepted','rejected']) || (resource.data.status=='accepted' && request.resource.data.status in ['completed','rejected']));
+ allow delete: if false;
+ }
+ // Version 2 staff collections. No staff can edit their salary, sale ledger, or status.
+ match /staff/{uid}{
+ allow get: if isAdmin()||isOwner(uid);
+ allow list: if isAdmin();
+ allow create,update: if isAdmin() && request.resource.data.keys().hasOnly(['name','status','code','updatedAt']) && request.resource.data.keys().hasAll(['name','status','code','updatedAt']) && request.resource.data.name is string && request.resource.data.name.size()>0 && request.resource.data.name.size()<=80 && request.resource.data.status in ['active','blocked','archived'] && request.resource.data.code=='S-'+uid.upper() && request.resource.data.updatedAt==request.time && getAfter(/databases/$(database)/documents/staffCodes/$(request.resource.data.code)).data.staffUid==uid && getAfter(/databases/$(database)/documents/staffCodes/$(request.resource.data.code)).data.active==(request.resource.data.status=='active');
+ allow delete: if false;
+ }
+ match /staffCodes/{code}{
+ allow get: if true;
+ allow list: if isAdmin();
+ allow create,update: if isAdmin() && request.resource.data.keys().hasOnly(['staffUid','active']) && request.resource.data.keys().hasAll(['staffUid','active']) && request.resource.data.staffUid is string && code=='S-'+request.resource.data.staffUid.upper() && request.resource.data.active is bool && getAfter(/databases/$(database)/documents/staff/$(request.resource.data.staffUid)).data.code==code && request.resource.data.active==(getAfter(/databases/$(database)/documents/staff/$(request.resource.data.staffUid)).data.status=='active');
+ allow delete: if false;
+ }
+ match /staffMonths/{id}{
+ function terms(d){return d.staffUid is string && d.month is string && d.month.matches('^[0-9]{4}-(0[1-9]|1[0-2])$') && id==d.staffUid+'_'+d.month && d.salary is int && d.salary>=0 && d.salary<=1000000 && d.target is int && d.target>=1 && d.target<=500 && d.bonus is int && d.bonus>=0 && d.bonus<=1000000 && d.extra is int && d.extra>=0 && d.extra<=100000 && d.paid is bool;}
+ function unpaid(d){return d.keys().hasOnly(['staffUid','month','salary','target','bonus','extra','paid','updatedAt']) && d.keys().hasAll(['staffUid','month','salary','target','bonus','extra','paid','updatedAt']) && terms(d) && d.paid==false && d.updatedAt==request.time;}
+ allow get: if isAdmin() || (signedIn() && staffOpen(request.auth.uid) && id.matches('^'+request.auth.uid+'_[0-9]{4}-[0-9]{2}$'));
+ allow list: if isAdmin();
+ allow create: if isAdmin() && unpaid(request.resource.data);
+ allow update: if isAdmin() && resource.data.paid==false && ((unpaid(request.resource.data) && request.resource.data.staffUid==resource.data.staffUid && request.resource.data.month==resource.data.month) || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paid','paidAmount','paidAt','paidCount']) && request.resource.data.paid==true && request.resource.data.paidAmount is int && request.resource.data.paidCount is int && request.resource.data.paidCount>=0 && request.resource.data.paidCount<=500 && request.resource.data.paidAmount==resource.data.salary+(request.resource.data.paidCount>=resource.data.target?resource.data.bonus+(request.resource.data.paidCount-resource.data.target)*resource.data.extra:0) && request.resource.data.paidAt==request.time));
+ allow delete: if false;
+ }
+ match /staffSales/{uid}{
+ function validSale(d){
+ let code=customerData(uid).get('referredBy',customerData(uid).get('referralCodeUsed',''));
+ let p=getAfter(/databases/$(database)/documents/paymentRequests/$(d.paymentRequestId)).data;
+ return d.keys().hasOnly(['staffUid','customerUid','customerName','paymentRequestId','month','amount','approvedAt']) && d.keys().hasAll(['staffUid','customerUid','customerName','paymentRequestId','month','amount','approvedAt']) && d.customerUid==uid && d.customerName is string && d.customerName==customerData(uid).name && d.staffUid is string && staffOpen(d.staffUid) && code=='S-'+d.staffUid.upper() && customerData(uid).get('lastApprovedRequestId','')=='' && !('subscriptionStartAt' in customerData(uid)) && !('subscriptionEndAt' in customerData(uid)) && d.month is string && d.month.matches('^[0-9]{4}-(0[1-9]|1[0-2])$') && d.amount is int && d.amount>0 && d.amount==p.amount && p.customerUid==uid && p.status=='approved' && p.reviewedAt==request.time && getAfter(/databases/$(database)/documents/customers/$(uid)).data.lastApprovedRequestId==d.paymentRequestId && d.approvedAt==request.time;
+ }
+ allow get,list: if isAdmin() || (signedIn() && resource.data.staffUid==request.auth.uid && staffOpen(request.auth.uid));
+ allow create: if isAdmin() && validSale(request.resource.data);
+ allow update,delete: if false;
+ }
+ // Minimal staff-facing customer projection; never expose customer addresses, phones or emails.
+ match /staffLeads/{uid}{
+ function matchesCustomer(d,c){
+   return d.keys().hasOnly(['staffUid','customerName','createdAt','endAt','firstPaid'])
+   && d.keys().hasAll(['staffUid','customerName','createdAt','endAt','firstPaid'])
+   && d.staffUid is string && d.customerName is string
+   && d.customerName==c.name && d.createdAt is timestamp && d.createdAt==c.createdAt
+   && c.get('referredBy',c.get('referralCodeUsed',''))=='S-'+d.staffUid.upper()
+   && d.endAt==c.get('subscriptionEndAt',null)
+   && d.firstPaid== (c.get('lastApprovedRequestId',null)!=null || c.get('subscriptionStartAt',null)!=null || c.get('subscriptionEndAt',null)!=null);
+ }
+ allow get,list: if isAdmin() || (signedIn() && resource.data.staffUid==request.auth.uid && staffOpen(request.auth.uid));
+ allow create: if (isOwner(uid) && !exists(/databases/$(database)/documents/customers/$(uid)) && staffOpen(request.resource.data.staffUid)
+ && request.resource.data.createdAt==request.time && request.resource.data.endAt==null && request.resource.data.firstPaid==false
+ && matchesCustomer(request.resource.data,getAfter(/databases/$(database)/documents/customers/$(uid)).data))
+ || (isAdmin() && matchesCustomer(request.resource.data,getAfter(/databases/$(database)/documents/customers/$(uid)).data));
+ allow update: if isAdmin() && request.resource.data.staffUid==resource.data.staffUid
+ && matchesCustomer(request.resource.data,getAfter(/databases/$(database)/documents/customers/$(uid)).data);
+ allow delete: if false;
+ }
+ // V2.1 public display IDs: only verified Admins may allocate identities.
+ match /identityCounters/{kind}{
+   allow get,create,update: if isAdmin() && kind in ['customer','staff'];
+   allow list,delete: if false;
+ }
+ match /accountLabels/{uid}{
+   allow get: if isOwner(uid)||isAdmin();
+   allow list: if isAdmin();
+   allow create: if isAdmin()
+   && request.resource.data.keys().hasOnly(['kind','displayId','code','number','createdAt'])
+   && request.resource.data.keys().hasAll(['kind','displayId','code','number','createdAt'])
+   && request.resource.data.kind in ['customer','staff']
+   && request.resource.data.number is int && request.resource.data.number>0
+   && request.resource.data.createdAt==request.time
+   && ((request.resource.data.kind=='customer' && exists(/databases/$(database)/documents/customers/$(uid)) && request.resource.data.displayId.matches('^MHS-C[0-9]{4,8}$') && request.resource.data.code.matches('^MHS[0-9]{4,9}$'))
+   || (request.resource.data.kind=='staff' && exists(/databases/$(database)/documents/staff/$(uid)) && request.resource.data.displayId.matches('^MHS-S[0-9]{3,8}$') && request.resource.data.code.matches('^S[0-9]{3,8}$')));
+   allow update,delete: if false;
+ }
+ match /shortCodes/{code}{
+   allow get: if true;
+   allow list: if isAdmin();
+   allow create: if isAdmin()
+   && request.resource.data.keys().hasOnly(['legacyCode','kind'])
+   && request.resource.data.keys().hasAll(['legacyCode','kind'])
+   && request.resource.data.legacyCode is string
+   && ((request.resource.data.kind=='customer' && code.matches('^MHS[0-9]{4,9}$') && request.resource.data.legacyCode.matches('^MHS[A-Z0-9_-]{8,29}$'))
+   || (request.resource.data.kind=='staff' && code.matches('^S[0-9]{3,8}$') && request.resource.data.legacyCode.matches('^S-[A-Z0-9_-]{8,30}$')));
+   allow update,delete: if false;
+ }
+ match /staffAppearance/{uid}{
+   allow get: if isAdmin()||(isOwner(uid)&&staffOpen(uid));
+   allow list: if false;
+   allow create,update: if isAdmin() && exists(/databases/$(database)/documents/staff/$(uid))
+   && request.resource.data.keys().hasOnly(['photo','updatedAt'])
+   && request.resource.data.keys().hasAll(['photo','updatedAt'])
+   && request.resource.data.photo is string && request.resource.data.photo.size()<=80000
+   && request.resource.data.photo.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')
+   && request.resource.data.updatedAt==request.time;
+   allow delete: if isAdmin();
+ }
+ match /staffAttendance/{id}{
+ allow get,list: if isAdmin() || (signedIn() && staffOpen(request.auth.uid) && resource.data.staffUid==request.auth.uid);
+ allow create,update: if isAdmin()
+ && request.resource.data.keys().hasOnly(['staffUid','day','state','note','updatedAt','updatedBy'])
+ && request.resource.data.keys().hasAll(['staffUid','day','state','note','updatedAt','updatedBy'])
+ && request.resource.data.staffUid is string && exists(/databases/$(database)/documents/staff/$(request.resource.data.staffUid))
+ && request.resource.data.day is string && request.resource.data.day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+ && id==request.resource.data.staffUid+'_'+request.resource.data.day
+ && request.resource.data.state in ['present','absent','leave','half-day']
+ && request.resource.data.note is string && request.resource.data.note.size()<=200
+ && request.resource.data.updatedAt==request.time && request.resource.data.updatedBy==request.auth.uid;
+ allow delete: if false;
+ }
+ match /companyNotices/{audience}{
+ allow get: if isAdmin() || (signedIn() && ((audience=='customers' && customerOpen(request.auth.uid)) || (audience=='staff' && staffOpen(request.auth.uid))));
+ allow list: if false;
+ allow create,update: if isAdmin() && audience in ['customers','staff']
+ && request.resource.data.keys().hasOnly(['title','body','enabled','updatedAt','updatedBy'])
+ && request.resource.data.keys().hasAll(['title','body','enabled','updatedAt','updatedBy'])
+ && request.resource.data.title is string && request.resource.data.title.size()<=100
+ && request.resource.data.body is string && request.resource.data.body.size()<=1000
+ && request.resource.data.enabled is bool && request.resource.data.updatedAt==request.time && request.resource.data.updatedBy==request.auth.uid;
+ allow delete: if false;
+ }
+ match /withdrawalLocks/{uid}{
+ allow get: if isAdmin();
+ allow list,delete: if false;
+ allow create,update: if isAdmin() && exists(/databases/$(database)/documents/customers/$(uid))
+ && request.resource.data.keys().hasOnly(['version','requestId'])
+ && request.resource.data.keys().hasAll(['version','requestId'])
+ && request.resource.data.version is int && request.resource.data.version>0
+ && request.resource.data.requestId is string && request.resource.data.requestId.size()<=128;
+ }
+ 
+// Shopping V3: isolated collections. No new financial ledger or payout writes.
+function shopPublicValid(d){
+  return d.keys().hasOnly(['name','category','kind','mrpPaise','pricePaise','description','imageUrl','active','updatedAt','availableQty','maxPerOrder','quickDelivery'])
+    && d.keys().hasAll(['name','category','kind','mrpPaise','pricePaise','description','imageUrl','active','updatedAt'])
+    && d.name is string && d.name.size()>0 && d.name.size()<=100
+    && d.category is string && d.category.size()>0 && d.category.size()<=80
+    && (!('quickDelivery' in d) || d.quickDelivery is bool)
+    && d.kind in ['product','package'] && d.mrpPaise is int && d.pricePaise is int
+    && d.pricePaise>0 && d.mrpPaise>=d.pricePaise && d.mrpPaise<=100000000
+    && d.description is string && d.description.size()<=2000
+    && d.imageUrl is string && ((d.imageUrl.size()<=500 && (d.imageUrl=='' || d.imageUrl.matches('^https://.*$'))) || (d.imageUrl.size()<=65000 && d.imageUrl.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')))
+    && d.availableQty is int && d.availableQty>=0 && d.availableQty<=1000000
+    && d.maxPerOrder is int && d.maxPerOrder>=1 && d.maxPerOrder<=100
+    && d.active is bool && d.updatedAt==request.time;
+}
+function shopPrivateValid(d,id){
+  let product=getAfter(/databases/$(database)/documents/shopProducts/$(id)).data;
+  return d.keys().hasOnly(['costPaise','expensePaise','budgetBps','updatedAt'])
+    && d.keys().hasAll(['costPaise','expensePaise','budgetBps','updatedAt'])
+    && d.costPaise is int && d.costPaise>=0 && d.costPaise<=100000000
+    && d.expensePaise is int && d.expensePaise>=0 && d.expensePaise<=100000000
+    && d.budgetBps is int && d.budgetBps>=0 && d.budgetBps<=10000
+    && d.updatedAt==request.time
+    && product.pricePaise*10000 >= (d.costPaise+d.expensePaise)*10000 + product.pricePaise*d.budgetBps
+    && (product.kind!='package'||d.budgetBps==2500);
+}
+function orderedQty(lines,id,i){
+  return lines.size()<=i || lines[i].productId!=id ? 0 : lines[i].quantity;
+}
+function orderedTotalQty(lines,id){
+  return orderedQty(lines,id,0)+orderedQty(lines,id,1)+orderedQty(lines,id,2)+orderedQty(lines,id,3)+orderedQty(lines,id,4);
+}
+match /shopProducts/{id}{
+  function verifiedStockDebit(){
+    let oid=request.resource.data.stockOrderRevision;
+    let before=get(/databases/$(database)/documents/shopPurchaseRequests/$(oid)).data;
+    let after=getAfter(/databases/$(database)/documents/shopPurchaseRequests/$(oid)).data;
+    let qty=orderedTotalQty(before.lines,id);
+    return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['availableQty','stockOrderRevision','updatedAt'])
+      && oid is string && request.resource.data.updatedAt==request.time
+      && after.reviewedBy==request.auth.uid && after.reviewedAt==request.time
+      && qty>0 && resource.data.availableQty is int && request.resource.data.availableQty is int
+      && request.resource.data.availableQty>=0 && request.resource.data.availableQty<=1000000
+      && (((before.status=='requested' && after.status=='quoted' && after.stockReserved==true)
+         || (before.status=='payment_pending' && before.get('stockReserved',false)==false && after.status=='paid'))
+         && request.resource.data.availableQty==resource.data.availableQty-qty
+       || (before.get('stockReserved',false)==true && after.stockReserved==false
+         && ((before.status in ['quoted','confirmed','cancel_requested'] && after.status=='cancelled')
+           || (before.status=='payment_pending' && after.status=='payment_rejected'))
+         && request.resource.data.availableQty==resource.data.availableQty+qty));
+  }
+  allow update: if isAdmin() && verifiedStockDebit();
+  allow get,list: if isAdmin()||resource.data.active==true;
+  allow create,update: if isAdmin() && shopPublicValid(request.resource.data)
+    && shopPrivateValid(getAfter(/databases/$(database)/documents/shopProductPrivate/$(id)).data,id);
+  allow delete: if false;
+}
+match /shopProductPrivate/{id}{
+  allow get,list: if isAdmin();
+  allow create,update: if isAdmin() && shopPrivateValid(request.resource.data,id)
+    && shopPublicValid(getAfter(/databases/$(database)/documents/shopProducts/$(id)).data);
+  allow delete: if false;
+}
+match /shopOrders/{id}{
+  function validOrder(d){
+    let p=get(/databases/$(database)/documents/shopProducts/$(d.productId)).data;
+    return d.keys().hasOnly(['customerUid','productId','productName','kind','unitPaise','quantity','totalPaise','status','createdAt'])
+      && d.keys().hasAll(['customerUid','productId','productName','kind','unitPaise','quantity','totalPaise','status','createdAt'])
+      && d.customerUid==request.auth.uid && customerOpen(request.auth.uid)
+      && d.productId is string && p.active==true && d.productName==p.name && d.kind==p.kind
+      && d.unitPaise==p.pricePaise && d.quantity is int && d.quantity>=1 && d.quantity<=100 && d.quantity<=p.get('maxPerOrder',0) && d.quantity<=p.get('availableQty',0)
+      && d.totalPaise==d.unitPaise*d.quantity && d.totalPaise>=10000 && d.totalPaise<=100000000
+      && d.status=='pending' && d.createdAt==request.time;
+  }
+  allow create: if signedIn() && validOrder(request.resource.data);
+  allow get,list: if isAdmin()||(signedIn()&&resource.data.customerUid==request.auth.uid);
+  allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedBy','reviewedAt'])
+    && request.resource.data.reviewedBy==request.auth.uid && request.resource.data.reviewedAt==request.time
+    && ((resource.data.status=='pending' && request.resource.data.status in ['accepted','cancelled'])
+      || (resource.data.status=='accepted' && request.resource.data.status in ['delivered','cancelled']));
+  allow delete: if false;
+}
+
+ 
+// Retired tree pilot: historical records are read-only for audit.
+match /treeState/{id}{allow get: if isAdmin() && id=='current';allow list,write: if false;}
+match /treeViews/{uid}{allow get: if isAdmin() || (isOwner(uid) && customerOpen(uid));allow list,write: if false;}
+match /treeSettings/{id}{
+ allow get: if id=='public';
+ allow list,delete: if false;
+ allow create,update: if isAdmin() && id=='public'
+   && request.resource.data.keys().hasOnly(['enabled','updatedAt'])
+   && request.resource.data.keys().hasAll(['enabled','updatedAt'])
+   && request.resource.data.enabled==false && request.resource.data.updatedAt==request.time;
+}
+match /treeJoinRequests/{uid}{allow get: if isAdmin() || isOwner(uid);allow list: if isAdmin();allow write: if false;}
+
+ 
+// Private stock register; manual counts only, no automatic fulfilment or payment.
+match /shopStock/{id}{
+  allow get,list: if isAdmin();
+  allow create,update: if isAdmin()
+    && exists(/databases/$(database)/documents/shopProducts/$(id))
+    && request.resource.data.keys().hasOnly(['quantity','note','updatedAt','updatedBy'])
+    && request.resource.data.keys().hasAll(['quantity','note','updatedAt','updatedBy'])
+    && request.resource.data.quantity is int && request.resource.data.quantity>=0 && request.resource.data.quantity<=1000000
+    && request.resource.data.note is string && request.resource.data.note.size()<=250
+    && request.resource.data.updatedAt==request.time && request.resource.data.updatedBy==request.auth.uid;
+  allow delete: if false;
+}
+
+ 
+// Checkout pilot: test requests only. No payment, stock decrement or commission.
+match /shopCheckoutSettings/{id}{
+  allow get: if id=='public';
+  allow list,delete: if false;
+  allow create,update: if isAdmin() && id=='public'
+    && request.resource.data.keys().hasOnly(['testEnabled','updatedAt'])
+    && request.resource.data.keys().hasAll(['testEnabled','updatedAt'])
+    && request.resource.data.testEnabled is bool
+    && request.resource.data.updatedAt==request.time;
+}
+
+// Public item package selection lists; no customer or financial data.
+function packageKey(target){return target==99900?'basic':target==249900?'silver':target==499900?'gold':target==999900?'diamond':'invalid';}
+function validPackageId(id){return id in ['basic','silver','gold','diamond'];}
+function packageSpec(d){
+  let id=d.get('packageId',packageKey(d.packageTargetPaise));
+  return d.packageTargetPaise==0?{'active':true,'targetPaise':0,'productIds':[]}:
+    get(/databases/$(database)/documents/shopPackageCatalogs/$(id)).data;
+}
+function packageMatches(d,p){
+  return d.packageTargetPaise is int && p.active==true && p.targetPaise==d.packageTargetPaise && p.productIds is list
+    && (d.packageTargetPaise==0 ? !('packageId' in d) :
+      (validPackageId(d.get('packageId',packageKey(d.packageTargetPaise))) && d.totalPaise==d.packageTargetPaise));
+}
+match /shopPackageCatalogs/{id}{
+  allow get: if validPackageId(id);
+  allow list: if isAdmin();
+  allow create,update: if isAdmin() && validPackageId(id)
+    && request.resource.data.keys().hasOnly(['targetPaise','productIds','active','updatedAt'])
+    && request.resource.data.keys().hasAll(['targetPaise','productIds','active','updatedAt'])
+    && request.resource.data.targetPaise is int && request.resource.data.targetPaise>=10000 && request.resource.data.targetPaise<=100000000
+    && request.resource.data.productIds is list && request.resource.data.productIds.size()<=100
+    && request.resource.data.productIds.toSet().size()==request.resource.data.productIds.size()
+    && request.resource.data.active is bool
+    && (!request.resource.data.active || request.resource.data.productIds.size()>0)
+    && request.resource.data.updatedAt==request.time;
+  allow delete: if false;
+}
+
+match /shopCheckoutTests/{id}{
+  function validLine(l,target,items){
+    let p=get(/databases/$(database)/documents/shopProducts/$(l.productId)).data;
+    let q=l.quantity;
+    return l is map && l.keys().hasOnly(['productId','quantity','unitPaise','linePaise'])
+      && l.productId is string && p.active==true
+      && q is int && q>=1 && q<=100 && q<=p.get('maxPerOrder',0) && q<=p.get('availableQty',0)
+      && l.unitPaise is int && l.unitPaise==p.pricePaise
+      && l.linePaise is int && l.linePaise==q*l.unitPaise
+      && (target==0 || (p.kind=='product' && l.productId in items));
+  }
+  function lineOk(ls,i,target,items){return ls.size()<=i || validLine(ls[i],target,items);}
+  function uniqueAndTotal(ls,total){
+    let pad=ls.concat([{'productId':-1,'linePaise':0},{'productId':-2,'linePaise':0},{'productId':-3,'linePaise':0},{'productId':-4,'linePaise':0}]);
+    let ids=[pad[0].productId,pad[1].productId,pad[2].productId,pad[3].productId,pad[4].productId];
+    return ids.toSet().size()==5
+      && total==pad[0].linePaise+pad[1].linePaise+pad[2].linePaise+pad[3].linePaise+pad[4].linePaise;
+  }
+  function validCart(d){
+    let ls=d.lines;
+    let target=d.packageTargetPaise;
+    let total=d.totalPaise;
+    let p=packageSpec(d);
+    return ls is list && ls.size()>=1 && ls.size()<=5
+      && packageMatches(d,p)
+      && total is int && total>=10000 && total<=100000000
+      && (target==0 || total==target) && uniqueAndTotal(ls,total)
+      && lineOk(ls,0,target,p.productIds) && lineOk(ls,1,target,p.productIds) && lineOk(ls,2,target,p.productIds) && lineOk(ls,3,target,p.productIds) && lineOk(ls,4,target,p.productIds);
+  }
+
+  allow create: if signedIn() && customerOpen(request.auth.uid)
+    && exists(/databases/$(database)/documents/shopCheckoutSettings/public)
+    && get(/databases/$(database)/documents/shopCheckoutSettings/public).data.testEnabled==true
+    && request.resource.data.keys().hasOnly(['customerUid','lines','totalPaise','packageTargetPaise','packageId','method','status','testOnly','createdAt'])
+    && request.resource.data.keys().hasAll(['customerUid','lines','totalPaise','packageTargetPaise','method','status','testOnly','createdAt'])
+    && request.resource.data.customerUid==request.auth.uid && request.resource.data.testOnly==true
+    && request.resource.data.method in ['cash','upi'] && request.resource.data.status=='pending'
+    && request.resource.data.createdAt==request.time && validCart(request.resource.data);
+  allow get,list: if isAdmin() || (signedIn() && resource.data.customerUid==request.auth.uid);
+  allow update: if isAdmin() && resource.data.testOnly==true && resource.data.status=='pending'
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedBy','reviewedAt'])
+    && request.resource.data.status in ['reviewed','cancelled']
+    && request.resource.data.reviewedBy==request.auth.uid && request.resource.data.reviewedAt==request.time;
+  allow delete: if false;
+}
+
+ 
+// Staged purchase enquiry and confirmed quotation. No collection or disbursement of money.
+match /shopPurchaseSettings/{id}{
+  allow get: if id=='public';
+  allow list,delete: if false;
+  allow create,update: if isAdmin() && id=='public'
+    && request.resource.data.keys().hasOnly(['enabled','updatedAt'])
+    && request.resource.data.keys().hasAll(['enabled','updatedAt'])
+    && request.resource.data.enabled is bool && request.resource.data.updatedAt==request.time;
+}
+
+// Gated, manual shopping payment verification. No money transfer or reward credit.
+function shopPaymentOpen(){
+  return exists(/databases/$(database)/documents/shopPaymentSettings/public)
+    && get(/databases/$(database)/documents/shopPaymentSettings/public).data.enabled==true;
+}
+match /shopPaymentSettings/{id}{
+  allow get: if signedIn() && id=='public';
+  allow list,delete: if false;
+  allow create,update: if isAdmin() && id=='public'
+    && request.resource.data.keys().hasOnly(['enabled','updatedAt'])
+    && request.resource.data.keys().hasAll(['enabled','updatedAt'])
+    && request.resource.data.enabled is bool && request.resource.data.updatedAt==request.time;
+}
+match /shopPaymentRefs/{key}{
+  allow get: if isAdmin();
+  allow list,update,delete: if false;
+  allow create: if isAdmin()
+    && key.matches('^(UPI|CASH)-[A-Z0-9]{6,40}$')
+    && request.resource.data.keys().hasOnly(['orderId','createdAt'])
+    && request.resource.data.keys().hasAll(['orderId','createdAt'])
+    && request.resource.data.orderId is string && request.resource.data.createdAt==request.time
+    && get(/databases/$(database)/documents/shopPurchaseRequests/$(request.resource.data.orderId)).data.status=='payment_pending'
+    && getAfter(/databases/$(database)/documents/shopPurchaseRequests/$(request.resource.data.orderId)).data.status=='paid'
+    && getAfter(/databases/$(database)/documents/shopPurchaseRequests/$(request.resource.data.orderId)).data.paymentKey==key;
+}
+match /shopRefundRefs/{key}{
+  function validRefundLock(d){
+    let before=get(/databases/$(database)/documents/shopPurchaseRequests/$(d.orderId)).data;
+    let after=getAfter(/databases/$(database)/documents/shopPurchaseRequests/$(d.orderId)).data;
+    return before.status in ['refund_review','partially_refunded']
+      && after.status in ['partially_refunded','refunded']
+      && after.refundKey==key && after.refundPaise==before.get('refundPaise',0)+d.amountPaise
+      && after.reviewedAt==request.time && after.reviewedBy==request.auth.uid;
+  }
+  allow get: if isAdmin();
+  allow list,update,delete: if false;
+  allow create: if isAdmin() && key.matches('^(UPI|CASH)-[A-Z0-9]{6,40}$')
+    && request.resource.data.keys().hasOnly(['orderId','amountPaise','createdAt'])
+    && request.resource.data.keys().hasAll(['orderId','amountPaise','createdAt'])
+    && request.resource.data.orderId is string && request.resource.data.amountPaise is int
+    && request.resource.data.amountPaise>0 && request.resource.data.createdAt==request.time
+    && validRefundLock(request.resource.data);
+}
+match /shopSaleSnapshots/{id}{
+  function rateOk(ls,rs,n){
+    let x=rs[n];
+    let p=get(/databases/$(database)/documents/shopProductPrivate/$(ls[n].productId)).data;
+    return x is map && x.keys().hasOnly(['productId','costPaise','expensePaise','budgetBps'])
+      && x.keys().hasAll(['productId','costPaise','expensePaise','budgetBps'])
+      && x.productId==ls[n].productId && x.costPaise==p.costPaise && x.expensePaise==p.expensePaise && x.budgetBps==p.budgetBps
+      && x.costPaise is int && x.costPaise>=0 && x.costPaise<=100000000
+      && x.expensePaise is int && x.expensePaise>=0 && x.expensePaise<=100000000
+      && x.budgetBps is int && x.budgetBps>=0 && x.budgetBps<=10000;
+  }
+  function rateOptional(ls,rs,n){return ls.size()<=n || rateOk(ls,rs,n);}
+  function validSnapshot(){
+    let before=get(/databases/$(database)/documents/shopPurchaseRequests/$(id)).data;
+    let after=getAfter(/databases/$(database)/documents/shopPurchaseRequests/$(id)).data;
+    let rs=request.resource.data.rates;
+    let ls=before.lines;
+    return before.status=='payment_pending' && after.status=='paid' && after.paidAt==request.time
+      && after.reviewedBy==request.auth.uid && rs is list && ls is list && ls.size()>=1 && ls.size()<=5 && rs.size()==ls.size()
+      && rateOptional(ls,rs,0) && rateOptional(ls,rs,1) && rateOptional(ls,rs,2) && rateOptional(ls,rs,3) && rateOptional(ls,rs,4);
+  }
+  allow get,list: if isAdmin();
+  allow create: if isAdmin() && request.resource.data.keys().hasOnly(['rates','createdAt','createdBy'])
+    && request.resource.data.keys().hasAll(['rates','createdAt','createdBy'])
+    && request.resource.data.createdAt==request.time && request.resource.data.createdBy==request.auth.uid && validSnapshot();
+  allow update,delete: if false;
+}
+match /shopPurchaseRequests/{id}{
+  function validLine(l,target,items){
+    let p=get(/databases/$(database)/documents/shopProducts/$(l.productId)).data;
+    let q=l.quantity;
+    return l is map && l.keys().hasOnly(['productId','quantity','unitPaise','linePaise'])
+      && l.productId is string && p.active==true
+      && q is int && q>=1 && q<=100 && q<=p.get('maxPerOrder',0) && q<=p.get('availableQty',0)
+      && l.unitPaise is int && l.unitPaise==p.pricePaise
+      && l.linePaise is int && l.linePaise==q*l.unitPaise
+      && (target==0 || (p.kind=='product' && l.productId in items));
+  }
+  function lineOk(ls,i,target,items){return ls.size()<=i || validLine(ls[i],target,items);}
+  function uniqueAndTotal(ls,total){
+    let pad=ls.concat([{'productId':-1,'linePaise':0},{'productId':-2,'linePaise':0},{'productId':-3,'linePaise':0},{'productId':-4,'linePaise':0}]);
+    let ids=[pad[0].productId,pad[1].productId,pad[2].productId,pad[3].productId,pad[4].productId];
+    return ids.toSet().size()==5
+      && total==pad[0].linePaise+pad[1].linePaise+pad[2].linePaise+pad[3].linePaise+pad[4].linePaise;
+  }
+  function validCart(d){
+    let ls=d.lines;
+    let target=d.packageTargetPaise;
+    let total=d.totalPaise;
+    let p=packageSpec(d);
+    return ls is list && ls.size()>=1 && ls.size()<=5
+      && packageMatches(d,p)
+      && total is int && total>=10000 && total<=100000000
+      && (target==0 || total==target) && uniqueAndTotal(ls,total)
+      && lineOk(ls,0,target,p.productIds) && lineOk(ls,1,target,p.productIds) && lineOk(ls,2,target,p.productIds) && lineOk(ls,3,target,p.productIds) && lineOk(ls,4,target,p.productIds);
+  }
+
+  function customerChange(){
+    return (!('deliverySchedule' in resource.data) || resource.data.status!='quoted') && isOwner(resource.data.customerUid) && customerOpen(request.auth.uid)
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','customerAt'])
+      && request.resource.data.customerAt==request.time
+      && (((resource.data.status in ['requested','quoted'] && resource.data.get('stockReserved',false)==false && request.resource.data.status=='cancelled') || (resource.data.status in ['quoted','confirmed'] && resource.data.get('stockReserved',false)==true && request.resource.data.status=='cancel_requested'))
+        || (resource.data.status=='quoted' && request.resource.data.status=='confirmed'
+          && resource.data.quoteExpiresAt>request.time));
+  }
+  function reservedLineOk(ls,names,i,target,items){
+    let l=ls[i];
+    let p=getAfter(/databases/$(database)/documents/shopProducts/$(l.productId)).data;
+    return p.stockOrderRevision==id && p.updatedAt==request.time
+      && p.active==true && l.quantity is int && l.quantity>=1 && l.quantity<=p.maxPerOrder
+      && l.unitPaise==p.pricePaise && l.linePaise==l.quantity*l.unitPaise
+      && names[i]==p.name && (target==0 || (p.kind=='product' && l.productId in items));
+  }
+  function reservedLineOptional(ls,names,i,target,items){return ls.size()<=i || reservedLineOk(ls,names,i,target,items);}
+  function reservationValid(){
+    let ls=resource.data.lines;
+    let names=request.resource.data.itemNames;
+    let t=resource.data.packageTargetPaise;
+    let p=packageSpec(resource.data);
+    return packageMatches(resource.data,p) && ls is list && ls.size()>=1 && ls.size()<=5 && names is list && names.size()==ls.size()
+      && reservedLineOptional(ls,names,0,t,p.productIds) && reservedLineOptional(ls,names,1,t,p.productIds) && reservedLineOptional(ls,names,2,t,p.productIds)
+      && reservedLineOptional(ls,names,3,t,p.productIds) && reservedLineOptional(ls,names,4,t,p.productIds);
+  }
+  function companyChange(){
+    return resource.data.lines.size()<=5 && isAdmin() && request.resource.data.reviewedBy==request.auth.uid
+      && request.resource.data.reviewedAt==request.time
+      && ((resource.data.status=='requested' && request.resource.data.status=='quoted'
+        && request.resource.data.stockReserved==true && reservationValid()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','reviewedBy','deliveryPaise','payablePaise','quoteExpiresAt','itemNames','stockReserved'])
+        && request.resource.data.deliveryPaise is int && request.resource.data.deliveryPaise>=0 && request.resource.data.deliveryPaise<=1000000
+        && request.resource.data.payablePaise==resource.data.totalPaise+request.resource.data.deliveryPaise
+        && request.resource.data.quoteExpiresAt is timestamp && request.resource.data.quoteExpiresAt>request.time
+        && request.resource.data.quoteExpiresAt<=request.time+duration.value(2,'d'))
+        || (resource.data.status in ['requested','quoted','confirmed','cancel_requested'] && request.resource.data.status=='cancelled'
+          && request.resource.data.stockReserved==false
+          && (resource.data.get('stockReserved',false)==false || allStockDebited())
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','reviewedBy','stockReserved'])));
+  }
+  allow create: if signedIn() && customerOpen(request.auth.uid)
+    && exists(/databases/$(database)/documents/shopPurchaseSettings/public)
+    && get(/databases/$(database)/documents/shopPurchaseSettings/public).data.enabled==true
+    && request.resource.data.keys().hasOnly(['customerUid','lines','totalPaise','packageTargetPaise','packageId','method','status','createdAt'])
+    && request.resource.data.keys().hasAll(['customerUid','lines','totalPaise','packageTargetPaise','method','status','createdAt'])
+    && request.resource.data.customerUid==request.auth.uid
+    && request.resource.data.method in ['cash','upi'] && request.resource.data.status=='requested'
+    && request.resource.data.createdAt==request.time && validCart(request.resource.data);
+  allow get,list: if isAdmin() || (signedIn() && resource.data.customerUid==request.auth.uid);
+  function submitEvidence(){
+    return isOwner(resource.data.customerUid) && customerOpen(request.auth.uid) && shopPaymentOpen()
+      && resource.data.status=='confirmed' && resource.data.quoteExpiresAt>request.time
+      && request.resource.data.status=='payment_pending'
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','paymentKey','paymentSubmittedAt'])
+      && request.resource.data.paymentKey is string
+      && ((resource.data.method=='upi' && request.resource.data.paymentKey.matches('^UPI-[A-Z0-9]{6,40}$'))
+        || (resource.data.method=='cash' && request.resource.data.paymentKey.matches('^CASH-[A-Z0-9]{6,40}$')))
+      && request.resource.data.paymentSubmittedAt==request.time;
+  }
+  function stockDebited(ls,i){
+    return ls.size()<=i || (getAfter(/databases/$(database)/documents/shopProducts/$(ls[i].productId)).data.stockOrderRevision==id
+      && getAfter(/databases/$(database)/documents/shopProducts/$(ls[i].productId)).data.updatedAt==request.time);
+  }
+  function allStockDebited(){
+    return stockDebited(resource.data.lines,0) && stockDebited(resource.data.lines,1)
+      && stockDebited(resource.data.lines,2) && stockDebited(resource.data.lines,3)
+      && stockDebited(resource.data.lines,4);
+  }
+  function paymentReview(){
+    return resource.data.lines.size()<=5 && isAdmin() && resource.data.status=='payment_pending'
+      && request.resource.data.reviewedBy==request.auth.uid && request.resource.data.reviewedAt==request.time
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedBy','reviewedAt','receivedPaise','stockReserved','paidAt'])
+      && request.resource.data.stockReserved==false
+      && ((request.resource.data.status=='paid'
+        && request.resource.data.receivedPaise==resource.data.payablePaise
+        && request.resource.data.paidAt==request.time
+        && !exists(/databases/$(database)/documents/shopSaleSnapshots/$(id))
+        && getAfter(/databases/$(database)/documents/shopSaleSnapshots/$(id)).data.createdAt==request.time
+        && (resource.data.get('stockReserved',false)==true || allStockDebited())
+        && !exists(/databases/$(database)/documents/shopPaymentRefs/$(resource.data.paymentKey))
+        && getAfter(/databases/$(database)/documents/shopPaymentRefs/$(resource.data.paymentKey)).data.orderId==id)
+       || (request.resource.data.status=='payment_rejected'
+        && request.resource.data.receivedPaise==0
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['paidAt'])
+        && (resource.data.get('stockReserved',false)==false || allStockDebited())));
+  }
+  function fulfilment(){
+    return (!('deliverySchedule' in resource.data) || request.resource.data.status=='refund_review') && isAdmin() && request.resource.data.reviewedBy==request.auth.uid
+      && request.resource.data.reviewedAt==request.time
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','reviewedBy','deliveredAt'])
+      && (request.resource.data.status=='delivered' ? request.resource.data.deliveredAt==request.time : !request.resource.data.diff(resource.data).affectedKeys().hasAny(['deliveredAt']))
+      && ((resource.data.status=='paid' && request.resource.data.status=='packed')
+        || (resource.data.status=='packed' && request.resource.data.status=='dispatched')
+        || (resource.data.status=='dispatched' && request.resource.data.status=='delivered')
+        || (resource.data.status in ['paid','packed','dispatched','delivered'] && request.resource.data.status=='refund_review'));
+  }
+  function refundReview(){
+    let d=request.resource.data;
+    let old=resource.data.get('refundPaise',0);
+    let keys=resource.data.get('refundKeys',[]);
+    let key=d.refundKey;
+    let lock=getAfter(/databases/$(database)/documents/shopRefundRefs/$(key)).data;
+    return isAdmin() && resource.data.status in ['refund_review','partially_refunded']
+      && d.diff(resource.data).affectedKeys().hasOnly(['status','reviewedBy','reviewedAt','refundPaise','refundKey','refundKeys'])
+      && d.reviewedBy==request.auth.uid && d.reviewedAt==request.time
+      && resource.data.receivedPaise is int && old is int && old>=0
+      && d.refundPaise is int && d.refundPaise>old && d.refundPaise<=resource.data.receivedPaise
+      && ((d.refundPaise==resource.data.receivedPaise && d.status=='refunded')
+        || (d.refundPaise<resource.data.receivedPaise && d.status=='partially_refunded'))
+      && key is string && key.matches('^(UPI|CASH)-[A-Z0-9]{6,40}$')
+      && keys is list && keys.size()<10 && !(key in keys)
+      && d.refundKeys==keys.concat([key])
+      && !exists(/databases/$(database)/documents/shopRefundRefs/$(key))
+      && lock.orderId==id && lock.amountPaise==d.refundPaise-old && lock.createdAt==request.time;
+  }
+  allow update: if resource.data.status in ['requested','quoted','confirmed'] && customerChange();
+  allow update: if resource.data.status in ['requested','quoted','confirmed','cancel_requested'] && companyChange();
+  allow update: if resource.data.status=='confirmed' && submitEvidence();
+  allow update: if resource.data.status=='payment_pending' && paymentReview();
+  allow update: if resource.data.status in ['paid','packed','dispatched','delivered'] && fulfilment();
+  allow update: if resource.data.status in ['refund_review','partially_refunded'] && refundReview();
+  allow delete: if false;
+}
+
+ // Independent free sales partner interest. This is not seller authorization.
+ match /sellerInterest/{uid}{allow get: if isAdmin() || isOwner(uid);allow list: if isAdmin();allow write: if false;}
+ match /{document=**}{allow read,write: if false;}
+ }
+}
