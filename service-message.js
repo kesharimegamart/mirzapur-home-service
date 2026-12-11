@@ -10,6 +10,7 @@ export function serviceReference(id,paid){
  if(!value)return '—';
  return 'MHS-'+(paid?'S':'P')+'-'+value.slice(0,10).toUpperCase();
 }
+export function requestActionUrl(type,id){if(!['membership','single','shopping'].includes(type)||typeof id!=='string'||! /^[A-Za-z0-9_-]{1,128}$/.test(id))throw Error('Invalid request reference');return 'https://gomirzapurhomeservice.com/request-action.html?type='+type+'&id='+encodeURIComponent(id)}
 export function serviceWhatsAppMessage({requestId,customerId,customerName,paid,fee,planRemaining,shop1,items1,weight,address}){
  const lines=['*MIRZAPUR HOME SERVICE*',paid?'🛵 *SINGLE DELIVERY REQUEST*':'🛒 *SUBSCRIPTION SERVICE REQUEST*','',
  '*Customer:* '+(clean(customerName)||'—'),'*Customer ID:* '+(clean(customerId)||'ID pending'),
@@ -17,6 +18,7 @@ export function serviceWhatsAppMessage({requestId,customerId,customerName,paid,f
  ...(paid&&Number.isSafeInteger(planRemaining)&&planRemaining>0?['⚠️ ग्राहक के पास प्लान सर्विस बाकी है; Single Delivery की पुष्टि कर लें।']:[]),
  '', '*Shop:* '+clean(shop1),'सामान: '+(String(items1??'').trim()||'सूची इसी चैट में भेजेंगे')];
  lines.push('','*वजन:* '+(weight?weight+' किलो':'WhatsApp पर बताएँगे'),'*डिलीवरी पता:* '+formatDeliveryAddress(address),'',paid?'*Delivery Charge: ₹'+fee+'* (सामान की कीमत अलग)':'*Delivery:* Subscription Plan के अंतर्गत','*Status:* हमारी टीम की पुष्टि बाकी','*Request ID:* '+serviceReference(requestId,paid),'','कृपया पर्चा या सामान की सूची इसी चैट में भेजें।');
+ lines.push('','*Admin: Verify / Accept / Delivery Completed*',requestActionUrl(paid?'single':'membership',requestId));
  return lines.join('\n');
 }
 
