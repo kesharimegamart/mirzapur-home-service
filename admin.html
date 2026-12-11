@@ -329,7 +329,7 @@ function renderServices(){
  card.append(svcEl('div','service-line','वर्तमान प्लान सर्विस: '+(balance!==null?balance:c?'कोई सक्रिय प्लान नहीं':'जानकारी उपलब्ध नहीं')));
  if(paid&&balance>0&&['pending','accepted'].includes(state)){const warning=svcEl('div','service-line','⚠ ग्राहक के पास '+balance+' प्लान सर्विस बाकी हैं। ₹'+(r.fee??'—')+' की Single Delivery की पुष्टि कर लें।');warning.style.cssText='color:#92400e;background:#fff7e0;padding:8px;border-radius:8px;font-weight:600';card.append(warning);}
  const details=svcEl('details','service-details');details.append(svcEl('summary','','View Details'));if(r.description)details.append(svcEl('p','',String(r.description).replace(/\s*\|\s*/g,'\n')));details.append(svcEl('p','','Internal ID: '+item.id));card.append(details);
- const actions=svcEl('div','service-actions'),g=r.deliveryLocation;
+ const actions=svcEl('div','service-actions'),g=r.deliveryLocation;const verify=svcEl('a','service-contact','Verify / Quick Action');verify.href='request-action.html?type='+(paid?'single':'membership')+'&id='+encodeURIComponent(item.id);actions.append(verify);
  if(g&&Number.isFinite(g.latitude)&&Number.isFinite(g.longitude)&&Math.abs(g.latitude)<=90&&Math.abs(g.longitude)<=180){const link=svcEl('a','service-contact','GPS Map');link.href='https://www.google.com/maps?q='+g.latitude+','+g.longitude;link.target='_blank';link.rel='noopener noreferrer';actions.append(link)}
  if(/^[6-9]\d{9}$/.test(phone)){const call=svcEl('a','service-contact','Call');call.href='tel:+91'+phone;actions.append(call)}
  const choices=state==='pending'?[['A · Accept','accepted'],['R · Reject','rejected']]:state==='accepted'?[['C · Complete','completed'],['R · Reject','rejected']]:[];
