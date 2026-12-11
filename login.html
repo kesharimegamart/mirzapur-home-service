@@ -123,7 +123,7 @@ dialog.notice-modal::backdrop{background:rgba(26,16,42,.62)}
 import {defaultHours,serviceOpen,serviceStatus} from './service-hours.js';
 import {watchWalletPair} from './wallet-live.js';
 import {auth,db} from './firebase-config.js';
-import {formatDeliveryAddress,serviceWhatsAppMessage,serviceReference} from './service-message.js?v=verify1';
+import {formatDeliveryAddress,serviceWhatsAppMessage,serviceReference,requestActionUrl} from './service-message-v2.js';
 import {readLabel,officialRegister,promoMessage,recordSeen} from './identity.js';
 import {enablePush,disablePush,pushEnabled,pushBoundToOther} from './push-client.js';
 import {signInWithEmailAndPassword,signOut,onAuthStateChanged,sendPasswordResetEmail,EmailAuthProvider,reauthenticateWithCredential,updatePassword} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
@@ -220,7 +220,7 @@ async function showServiceHistory(uid,current){
    const shops=Array.isArray(d.shops)?d.shops.filter(s=>typeof s==='string'&&s.trim()):[];
    if(shops.length)card.append(historyEl('div','history-shop','दुकान: '+shops.join(' • ')));
    const description=typeof d.description==='string'?d.description.replace(/\s*\|\s*/g,'\n'):'';
-   historyDetails(card,[description,'Request ID: '+serviceReference(d.requestId,d.isSingle)]);return card;
+   historyDetails(card,[description,'Request ID: '+serviceReference(d.requestId,d.isSingle)]);if(['pending','accepted'].includes(d.status)){const resend=document.createElement('button');resend.type='button';resend.textContent='WhatsApp पर फिर भेजें';resend.className='secondary';resend.onclick=async()=>{resend.disabled=true;try{const cfg=(await getDoc(doc(db,'businessSettings','public'))).data();if(current!==generation||auth.currentUser?.uid!==uid)return;if(cfg?.whatsappEnabled!==true||! /^[1-9][0-9]{7,14}$/.test(cfg.serviceWhatsApp||''))throw Error('WhatsApp unavailable');const text=['*MIRZAPUR HOME SERVICE*','*Existing Request — Verify / Accept / Delivery Completed*',requestActionUrl(d.isSingle?'single':'membership',d.requestId),'Request ID: '+serviceReference(d.requestId,d.isSingle),'दुकान: '+shops.join(', '),description,'Status: '+d.status].join('\n');location.href='https://wa.me/'+cfg.serviceWhatsApp+'?text='+encodeURIComponent(text)}catch(e){resend.textContent='फिर प्रयास करें'}finally{resend.disabled=false}};card.append(resend)}return card;
   },'अभी कोई Service रिकॉर्ड नहीं है।');
  }catch(e){if(current===generation){root.textContent='Service History उपलब्ध नहीं है। Refresh करें।';console.warn('Service History',e)}}
 }
