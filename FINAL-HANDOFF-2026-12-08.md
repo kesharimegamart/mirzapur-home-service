@@ -1,6 +1,6 @@
 # Mirzapur Home Service — final development checkpoint, 8 December 2026
 
-Owner Vinay's instruction: from 9 December, start by creating test customer IDs; focus on live acceptance, not adding unrelated features. Opening target: 14 December 2026, limited to verified features.
+Owner's instruction: from 9 December, start by creating test customer IDs; focus on live acceptance, not adding unrelated features. Opening target: 14 December 2026, limited to verified features.
 
 ## Saved source and deployment evidence
 - Website: https://gomirzapurhomeservice.com/
