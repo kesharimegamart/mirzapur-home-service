@@ -1,6 +1,6 @@
 export const groups=['वेलकम ड्रिंक','सूप','स्टार्टर','चाइनीज़','चाट काउंटर','मुख्य भोजन','रोटी और नान','चावल और दाल','सलाद और रायता','मिठाई','आइसक्रीम','पानी']
 export const defaults={
- version:3,minimum:50,open:true,closedDates:'',premium:true,royal:true,
+ version:3,kitchenMinimum:10000,minimum:50,open:true,closedDates:'',premium:true,royal:true,
  items:[
  ['मिंट शिकंजी',0,18],['कॉफी',0,16],['टमाटर सूप',1,15],['पनीर टिक्का',2,35],['वेज स्प्रिंग रोल',2,24],['वेज चाउमीन',3,20],['गोलगप्पे',4,18,'chaat'],['पनीर बटर मसाला',5,45],['मिक्स वेज',5,25],['दाल फ्राई',7,18],['जीरा राइस',7,15],['बटर नान',6,24,'tandoor'],['पूरी',6,16],['सलाद',8,8],['बूंदी रायता',8,12],['गुलाब जामुन',9,20],['वनीला आइसक्रीम',10,20],['पानी की बोतल 500 ml',11,10],
  ['वर्जिन मोजिटो',0,30],['कोल्ड ड्रिंक',0,20],['जलजीरा',0,12],['फ्रेश लाइम सोडा',0,22],['चाय',0,12],['स्वीट कॉर्न सूप',1,20],['वेज मंचाऊ सूप',1,22],
@@ -158,7 +158,7 @@ export function normalize(config){
   const known=new Set(items.map(x=>x.name))
   for(const x of defaults.items.slice(55))if(!known.has(x.name))items.push({...x})
  }
- return {...config,version:3,items,rates}
+ return {...config,kitchenMinimum:config.kitchenMinimum??10000,version:3,items,rates}
 }
 export const labels={transport:'ट्रांसपोर्ट',kitchen:'हलवाई टीम',tandoor:'तंदूर और कारीगर',chaat:'चाट काउंटर',gas:'गैस',waiter:'नॉर्मल वेटर',lady:'लेडीज वेटर',cleaner:'बर्तन सफाई',china:'क्रॉकरी / प्लेट',paper:'डिस्पोजेबल / प्लेट',buffet:'बुफे काउंटर'}
 export function staff(n,c){
@@ -187,8 +187,14 @@ export function quote(c,s){
  const cleaning=serving&&plates==='china'?h:0
  if(food.length||serving){
  add('transport')
- if(food.length&&mode!=='delivery')add('kitchen',Math.ceil(n/200))
- if(food.length&&mode!=='delivery'&&r.gas)add('gas',Math.ceil(n/200))
+ // One minimum per on-site event. Retain the existing incremental team rate above 200.
+ const needsKitchen=mode!=='delivery'&&mode!=='staff'&&food.some(x=>x.group>=1&&x.group<=9)
+ if(needsKitchen){
+  const teams=Math.ceil(n/200)
+  units.kitchen=teams
+  lines.push([labels.kitchen,Math.max(c.kitchenMinimum??10000,r.kitchen)+(teams-1)*r.kitchen])
+ }
+ if(needsKitchen&&r.gas)add('gas',Math.ceil(n/200))
  if(mode!=='delivery')for(const key of ['chaat','tandoor'])if(stations.has(key))add(key,Math.ceil(n/200))
  add('waiter',wait-women);add('lady',women);add('cleaner',cleaning)
  if(plates==='china'||plates==='paper')add(plates,n)

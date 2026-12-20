@@ -28,3 +28,12 @@ assert.equal(new Set(c.items.map(i=>i.name)).size,c.items.length)
 const old={...c,version:2,items:c.items.slice(0,55),rates:{...c.rates,extra:2000}}
 assert.deepEqual(normalize(normalize(old)),c)
 assert.equal(get({extras:['extra','royalExtra']}).total,get({}).total)
+const kitchen=opts=>get(opts).lines.find(([label])=>label==='हलवाई टीम')?.[1]??0
+assert.equal(kitchen({n:50}),10000)
+assert.equal(kitchen({n:200}),10000)
+assert.equal(kitchen({n:201}),12500)
+assert.equal(kitchen({n:50,mode:'staff',ids:[]}),0)
+assert.equal(kitchen({n:50,ids:[17]}),0)
+assert.equal(kitchen({n:50,mode:'delivery'}),0)
+const early=quote({...c,kitchenMinimum:2500},{...sample,n:50})
+assert.equal(get({n:50}).total-early.total,7500)

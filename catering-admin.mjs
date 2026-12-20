@@ -1,4 +1,4 @@
-import {defaults,labels,groups,normalize} from './catering-model.mjs?v=3'
+import {defaults,labels,groups,normalize} from './catering-model.mjs?v=4'
 const $=id=>document.getElementById(id)
 let c=structuredClone(defaults),ref,fs,db,version
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;')
@@ -27,9 +27,9 @@ function food(x,i){
 }
 function show(){
  $('editor').hidden=false
- $('options').innerHTML=check('बुकिंग चालू','open',c.open)+check('Premium','premium',c.premium)+check('Royal','royal',c.royal)+input('न्यूनतम मेहमान','minimum',c.minimum,'number','required min="1"')+input('स्थिर तैयारी खर्च % • बाकी प्रति व्यक्ति','share',c.share,'number','required min="0" max="80"')+input('बंद तारीखें • YYYY-MM-DD, YYYY-MM-DD','closedDates',c.closedDates,'text','')
+ $('options').innerHTML=check('बुकिंग चालू','open',c.open)+check('Premium','premium',c.premium)+check('Royal','royal',c.royal)+input('न्यूनतम मेहमान','minimum',c.minimum,'number','required min="1"')+input('हलवाई का न्यूनतम चार्ज • कार्यक्रम पर','kitchenMinimum',c.kitchenMinimum)+input('स्थिर तैयारी खर्च % • बाकी प्रति व्यक्ति','share',c.share,'number','required min="0" max="80"')+input('बंद तारीखें • YYYY-MM-DD, YYYY-MM-DD','closedDates',c.closedDates,'text','')
  $('markup').value=pricing.markup;c.items.forEach(food)
- $('rates').innerHTML=Object.keys(labels).map(k=>priceField('r'+k,labels[k],c.rates[k]??0)).join('')
+ $('rates').innerHTML=Object.keys(labels).map(k=>priceField('r'+k,k==='kitchen'?'हलवाई • प्रति टीम (पहली टीम पर कम से कम न्यूनतम चार्ज)':labels[k],c.rates[k]??0)).join('')
  preview();$('form').addEventListener('input',preview)
  for(const k of ['staff','upgrades'])$(k).value=c[k].map(r=>r.join(', ')).join('\n')
 }
@@ -48,7 +48,7 @@ $('form').onsubmit=async e=>{
  e.preventDefault();$('save').disabled=true
  try{
  for(const k of ['open','premium','royal'])c[k]=$(k).checked
- for(const k of ['minimum','share'])c[k]=Number($(k).value)
+ for(const k of ['minimum','share','kitchenMinimum'])c[k]=Number($(k).value)
  c.closedDates=$('closedDates').value
  if(c.closedDates&&c.closedDates.split(',').some(x=>!/^\d{4}-\d\d-\d\d$/.test(x.trim())))throw Error('तारीख जाँचें')
  for(const k of ['staff','upgrades'])c[k]=rows(k)

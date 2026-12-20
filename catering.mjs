@@ -1,4 +1,4 @@
-import {defaults,groups,labels,quote,normalize} from './catering-model.mjs?v=3'
+import {defaults,groups,labels,quote,normalize} from './catering-model.mjs?v=4'
 const $=id=>document.getElementById(id),val=id=>$(id).value
 const money=n=>'₹'+n.toLocaleString('en-IN',{maximumFractionDigits:2})
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
@@ -123,7 +123,7 @@ function render(){
  if(step===2)review()
  $('amount').innerHTML=step===2?'<b>'+money(q.total)+'</b>'+state.n+' लोग • '+money(q.total/state.n)+'/प्लेट':step===1?'<b>'+state.n+' मेहमान</b>'+(state.mode==='staff'?'सर्विस चुनें':q.food.length+' आइटम चुने'):'<b>अपनी पसंद से चुनें</b>कोई फिक्स पैकेज नहीं'
  $('next').textContent=['आगे बढ़ें →','बिल देखें →',online&&auth?.currentUser?'रिक्वेस्ट भेजें':phone?'WhatsApp →':'कोटेशन कॉपी'][step]
- $('notice').textContent=!c.open?'अभी बुकिंग बंद है।':step===2?'यह शुरुआती अनुमान है। अंतिम रेट टीम से जाँचें।':''
+ $('notice').textContent=!c.open?'अभी बुकिंग बंद है।':step===2?'मेन्यू, मेहमानों की संख्या और कारीगरों की जरूरत के अनुसार टीम अंतिम रकम की पुष्टि करेगी।':''
 }
 function go(i){
  if(i>0){
