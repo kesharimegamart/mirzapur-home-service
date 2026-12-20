@@ -13,7 +13,7 @@ const button=(label,action,active=false)=>'<button data-do="'+action+'" class="'
 const toggle=(arr,x)=>arr.includes(x)?arr.filter(v=>v!==x):[...arr,x]
 function menu(){
  $('menu').hidden=state.mode==='staff'
- $('range').textContent=c.items.filter(x=>x.enabled).length+' विकल्प • कोई भी श्रेणी खोलें और पसंद के आइटम चुनें।'
+ $('range').textContent=c.items.filter(x=>x.enabled).length+' विकल्प'
  $('picked').textContent='चुने हुए ('+state.ids.length+')'
  if($('items').childElementCount){if(onlyPicked)filterItems();return}
  $('items').innerHTML=groups.map((name,g)=>{
@@ -45,7 +45,7 @@ function filterItems(){
   }
  }
  $('empty').hidden=count>0
- $('empty').textContent=onlyPicked?'कोई चयन नहीं मिला। सभी विकल्प देखने के लिए चुने हुए बटन को फिर दबाएँ।':'यह आइटम नहीं मिला। दूसरा नाम खोजें।'
+ $('empty').textContent=onlyPicked?'कोई आइटम चुना नहीं है।':'आइटम नहीं मिला।'
 }
 $('find').oninput=filterItems
 $('picked').onclick=()=>{
@@ -105,7 +105,7 @@ function review(){
 function render(){
  state.n=Number(val('guests'))||c.minimum;state.mode=val('mode')
  q=quote(c,state);state.level=q.level
- $('min').textContent='कम से कम '+c.minimum+' मेहमान • संख्या के साथ रेट बदलेंगे।'
+ $('min').textContent='कम से कम '+c.minimum+' मेहमान'
  $('guests').min=c.minimum
  $('steps').innerHTML=['1 पार्टी','2 मेन्यू','3 बिल'].map((t,i)=>button(t,'step '+i,step===i)).join('')
  ;['details','builder','review'].forEach((id,i)=>$(id).hidden=i!==step)
@@ -121,10 +121,10 @@ function render(){
  }
  if(step!==2){$('bill').replaceChildren();$('upgrade').replaceChildren();$('feedback').textContent=''}
  if(step===2)review()
- $('amount').innerHTML=step===2?'<b>'+money(q.total)+'</b>'+state.n+' लोग • '+money(q.total/state.n)+'/प्लेट':step===1?'<b>'+state.n+' मेहमान</b>'+(state.mode==='staff'?'सर्विस चुनें':q.food.length+' आइटम चुने'):'<b>अपनी पसंद से चुनें</b>कोई फिक्स पैकेज नहीं'
+ $('amount').innerHTML=step===2?'<b>'+money(q.total)+'</b>'+state.n+' लोग • '+money(q.total/state.n)+'/प्लेट':step===1?'<b>'+state.n+' मेहमान</b>'+(state.mode==='staff'?'सर्विस चुनें':q.food.length+' आइटम चुने'):'<b>कैटरिंग मेन्यू</b>'
  $('next').textContent=['आगे बढ़ें →','बिल देखें →',phone?'WhatsApp पर भेजें':'कोटेशन कॉपी'][step]
  $('next').disabled=step===2&&!c.open
- $('notice').textContent=!c.open?'अभी बुकिंग बंद है।':step===2?'मेन्यू, मेहमानों की संख्या और कारीगरों की जरूरत के अनुसार टीम अंतिम रकम की पुष्टि करेगी।':''
+ $('notice').textContent=!c.open?'अभी बुकिंग बंद है।':step===2?'':''
 }
 function go(i){
  if(i>0){
