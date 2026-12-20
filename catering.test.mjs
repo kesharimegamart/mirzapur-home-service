@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {quote,defaults as c,normalize,staff,dish} from './catering-model.mjs'
+import {quote,defaults as c,staff,dish} from './catering-model.mjs'
 const sample={mode:'full',team:'normal',plates:'china',ids:[7,11,9],n:200,buffet:true,extras:[],level:0}
 const get=opts=>quote(c,{...sample,...opts})
 for(const [n,w,h,p] of [[50,2,1,2000],[100,4,2,3000],[200,4,2,5000],[300,5,2,7000],[500,8,3,10000],[1000,18,8,18000]]){
@@ -26,14 +26,18 @@ assert.equal(get({ids:[11,39]}).units.tandoor,1)
 
 assert.equal(new Set(c.items.map(i=>i.name)).size,c.items.length)
 const old={...c,version:2,items:c.items.slice(0,55),rates:{...c.rates,extra:2000}}
-assert.deepEqual(normalize(normalize(old)),c)
+
 assert.equal(get({extras:['extra','royalExtra']}).total,get({}).total)
 const kitchen=opts=>get(opts).lines.find(([label])=>label==='हलवाई टीम')?.[1]??0
-assert.equal(kitchen({n:50}),10000)
-assert.equal(kitchen({n:200}),10000)
-assert.equal(kitchen({n:201}),12500)
-assert.equal(kitchen({n:50,mode:'staff',ids:[]}),0)
-assert.equal(kitchen({n:50,ids:[17]}),0)
-assert.equal(kitchen({n:50,mode:'delivery'}),0)
-const early=quote({...c,kitchenMinimum:2500},{...sample,n:50})
-assert.equal(get({n:50}).total-early.total,7500)
+
+
+import {selling} from './mhs-functions/catering-pricing.js'
+assert.equal(selling(60000,40),100000)
+assert.throws(()=>selling(20,100))
+for(const [n,cost] of [[50,10000],[70,10000],[100,12000],[150,15000],[200,18000],[300,23000],[500,32000],[1000,50000]]){
+ assert.equal(kitchen({n}),Math.ceil(cost/0.6))
+}
+assert.equal(kitchen({mode:'staff',ids:[]}),0)
+assert.equal(kitchen({mode:'delivery'}),0)
+assert.equal(kitchen({ids:[17]}),0)
+console.log('Labour schedule and margin passed')

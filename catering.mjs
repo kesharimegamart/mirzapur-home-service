@@ -1,11 +1,11 @@
-import {defaults,groups,labels,quote,normalize} from './catering-model.mjs?v=4'
+import {defaults,labels,quote} from './catering-model.mjs?v=5'
 const $=id=>document.getElementById(id),val=id=>$(id).value
 const money=n=>'₹'+n.toLocaleString('en-IN',{maximumFractionDigits:2})
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 const names=['Standard','Premium','Royal']
 const upgrades=['मौजूदा व्यवस्था','सभी वेटर लेडीज • बेहतर क्रॉकरी, बुफे और टेबल कवर • चुने हुए पेय की वेलकम सर्विंग','Premium के साथ फूलों की सजावट और इवेंट सुपरवाइजर']
 const state={ids:[],team:'normal',plates:'china',buffet:true,level:0}
-let c=defaults,step=0,q,phone='',online=false,db,fs,auth,submitted=''
+let c=defaults,groups=c.groups,step=0,q,phone='',online=false,db,fs,auth,submitted=''
 const today=()=>new Date(Date.now()+19800000).toISOString().slice(0,10)
 $('date').min=today()
 const row=(title,value)=>'<div class="row"><span>'+esc(title)+'</span><b>'+esc(value)+'</b></div>'
@@ -18,7 +18,7 @@ function menu(){
  if($('items').childElementCount){if(onlyPicked)filterItems();return}
  $('items').innerHTML=groups.map((name,g)=>{
  const rows=c.items.map((x,i)=>x.enabled&&x.group===g?'<label><input type="checkbox" value="'+i+'" '+(state.ids.includes(i)?'checked':'')+'>'+esc(x.name)+'</label>':'').join('')
- return rows?'<details class="category" '+(g===0?'open':'')+'><summary><small>'+String(g+1).padStart(2,'0')+'</small>'+name+'<span id="count'+g+'"></span></summary>'+rows+'</details>':''
+ return rows?'<details class="category" '+(g===0?'open':'')+'><summary><small>'+String(g+1).padStart(2,'0')+'</small>'+esc(name)+'<span id="count'+g+'"></span></summary>'+rows+'</details>':''
  }).join('')
  if(onlyPicked||val('find'))filterItems()
 }
@@ -192,7 +192,8 @@ async function connect(){
  }).catch(()=>{})
  const snap=await get('cateringConfig','public')
  if(snap.exists()){
- const fresh=normalize(snap.data().config)
+ if(!snap.data().config.json)return
+ const fresh=JSON.parse(snap.data().config.json);groups=fresh.groups
  const picked=state.ids.map(i=>c.items[i].name)
  c=fresh;online=true;$('items').replaceChildren()
  state.ids=c.items.flatMap((x,i)=>x.enabled&&picked.includes(x.name)?[i]:[])

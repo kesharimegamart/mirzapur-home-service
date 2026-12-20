@@ -152,8 +152,43 @@ body.mhs-store-home>header,body.mhs-store-home>section,body.mhs-store-home>div,b
  <div class="home-greeting-actions"><a class="home-greeting-link" href="login.html">My Account ›</a><button type="button" id="homeLogout" class="home-logout" aria-label="Logout">Logout</button></div>
 </div>
 <p id="homeLogoutStatus" class="home-logout-status" role="status" hidden></p><nav><a href="#home">Home</a><a href="#services">Services</a><a href="#plans">Plans</a><a href="shopping.html">Shopping</a><a id="navAccount" href="login.html">Customer Login</a><a id="navRegister" href="register.html">Register</a><a href="#referral">Referral</a><a href="policies.html#terms">Terms</a></nav>
+<style>
+#mhs-party{position:relative;isolation:isolate;display:block;overflow:hidden;width:calc(100% - 22px);max-width:1080px;margin:10px auto 16px;border-radius:22px;background:#482007;text-align:left;color:white;box-shadow:0 10px 23px #8136052b}
+#mhs-party a{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;box-sizing:border-box;color:#fff;padding:clamp(20px,5vw,52px);min-height:clamp(270px,39vw,410px);text-decoration:none}
+#mhs-party img{position:absolute;inset:0;z-index:-2;object-fit:cover;width:100%;height:100%;object-position:55% 48%;opacity:0;transition:opacity .85s}
+#mhs-party img.shown{opacity:1}
+#mhs-party:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#321001ed 0%,#45190398 44%,transparent 90%),linear-gradient(0deg,#34170485,transparent 55%);z-index:-1}
+#mhs-party small{font-size:11px;color:#ffdc97;letter-spacing:2px;font-weight:bold}
+#mhs-party strong{font-size:clamp(29px,5vw,53px);line-height:1.25;font-weight:800;margin:14px 0 6px;color:white}
+#mhs-party em{font-style:normal;color:#ffc36c}
+#mhs-party span{font-size:clamp(13px,2vw,18px);color:#fff6e4}
+#mhs-party b{font-size:16px;background:linear-gradient(110deg,#ff8524,#d64207);border:1px solid #ffab5a;color:white;padding:12px 19px;margin-top:22px;border-radius:14px;box-shadow:0 4px 12px #2d0d0155}
+#mhs-party button{position:absolute;right:13px;bottom:14px;color:white;border:1px solid #ffffff80;border-radius:24px;background:#371609a8;width:42px;height:42px;cursor:pointer}
+@media(prefers-reduced-motion:reduce){#mhs-party img{transition:none}}
+</style>
+<div id="mhs-party">
+<img class="shown" src="feast.webp" fetchpriority="high" alt="">
+<img src="banquet.webp" alt="">
+<img src="party-evening.webp" alt="">
+<a href="catering.html?v=5"><small>CATERING &amp; PARTY SERVICES</small><strong>जश्न आपका,<br><em>दावत हमारी</em></strong><span>अपनी जगह पर मनपसंद शाकाहारी मेन्यू</span><b>अपनी पार्टी प्लान करें &nbsp; →</b></a>
+<button type="button" aria-label="तस्वीरें रोकें">Ⅱ</button>
+</div>
+<script>
+(()=>{
+ const root=document.getElementById('mhs-party'),slides=root.querySelectorAll('img'),btn=root.querySelector('button')
+ let i=0,timer
+ function run(on){
+ clearInterval(timer);timer=null
+ if(on)timer=setInterval(()=>{if(!document.hidden){slides[i].classList.remove('shown');i=(i+1)%slides.length;slides[i].classList.add('shown')}},5200)
+ btn.textContent=on?'Ⅱ':'▶'
+ btn.setAttribute('aria-label',on?'तस्वीरें रोकें':'तस्वीरें चलाएँ')
+ }
+ btn.onclick=()=>run(!timer)
+ run(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+})()
+</script>
 <section class="mhs-service-first" aria-label="Delivery and membership"><div class="mhs-service-hero"><div><small>YOUR LOCAL DELIVERY PARTNER</small><h2>आपकी पसंद की दुकान,<br>सामान आपके घर।</h2><p>मिर्जापुर की स्थानीय दुकानों से आसान डिलीवरी</p><a href="local-shops.html?shop=custom">किसी भी दुकान से मंगाएँ ›</a></div><img class="hero-photo mhs-real-photo" src="https://images.pexels.com/photos/7363061/pexels-photo-7363061.jpeg?auto=compress&amp;cs=tinysrgb&amp;w=640" alt="स्कूटर से डिलीवरी" decoding="async" width="640" height="640"></div><div class="single-promo" id="single-delivery"><a class="single-book" href="login.html"><img class="delivery-photo mhs-real-photo" src="https://images.pexels.com/photos/6867959/pexels-photo-6867959.jpeg?auto=compress&amp;cs=tinysrgb&amp;w=240" alt="पार्सल डिलीवरी" decoding="async" width="240" height="240"><span class="single-copy"><strong>Single Delivery</strong><small>बिना Subscription के डिलीवरी</small><small id="singleFeeLabel">डिलीवरी शुल्क ₹60*</small></span><span class="single-cta" id="serviceBookLabel">CHECK STATUS</span></a><p class="single-note">*सामान अलग • अंतिम शुल्क Login पर</p><div class="home-service-hours" id="homeServiceHours" role="status"><div class="home-hours-title"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> Delivery Service Hours</div><strong id="homeHoursTime">—</strong><span class="home-hours-state" id="homeHoursState" data-state="unknown"><span class="home-hours-dot" aria-hidden="true"></span><span id="homeHoursLabel">—</span></span></div></div>
-<a class="mhs-local-first" href="catering.html?v=4"><img src="party-evening.webp" alt="" width="64" height="52" style="object-fit:cover;object-position:80% center;border-radius:9px"><div><strong>Catering &amp; Party Services</strong><small>अपना मेन्यू चुनें • खर्च देखें</small></div><b>मेन्यू बनाएँ ›</b></a>
+
 <a class="mhs-member-first" href="#plans"><span aria-hidden="true">♛</span><div><strong>MHS Membership</strong><small>डिलीवरी पर बचत • अपने लिए प्लान चुनें</small></div><b>›</b></a><a class="mhs-local-first" href="local-shops.html"><span class="mhs-photo-atlas mhs-photo-shop local-photo" aria-hidden="true"></span><div><strong>Popular Local Shops</strong><small>अपनी पसंद की दुकान चुनें</small></div><b>View all ›</b></a></section><section id="plans">
 <h2>Membership Plans</h2>
 <div class="plans" id="planCards">

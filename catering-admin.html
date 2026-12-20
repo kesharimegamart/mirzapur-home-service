@@ -1,17 +1,22 @@
-<!doctype html><html lang="hi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Catering Admin • MHS</title><link rel="stylesheet" href="catering.css">
-<header><a href="admin.html">‹ Admin</a><a href="catering.html">कैटरिंग पेज देखें</a></header>
-<main><h1>कैटरिंग</h1><p id="status" role="status">एडमिन लॉगिन जाँच रहे हैं…</p>
-<div id="editor" hidden>
-<details class="panel" open><summary>बुकिंग रिक्वेस्ट</summary><p>ग्राहक का भेजा अनुमान है। रकम और उपलब्धता जाँचकर स्वीकार करें।</p><div id="requests"></div></details>
-<form id="form">
-<section class="panel" id="options"></section>
-<section class="panel"><h2>लागत और मुनाफा</h2><p>निजी लागत भरने पर उसी में आपका प्रतिशत जोड़कर रेट बनेगा। लागत खाली रहने पर पुराना या मैनुअल रेट लागू होगा। अपग्रेड के रेट अलग हैं।</p><label>लागत पर मुनाफा %<input type="number" required min="0" step="0.01" id="markup" value="0"></label></section>
-<details class="panel"><summary>खाने का मेन्यू</summary><p>100 लोगों के लिए प्रति व्यक्ति रेट भरें।</p><div id="food"></div><button type="button" id="add">+ नया आइटम</button></details>
-<details class="panel"><summary>सर्विस चार्ज</summary><div class="grid" id="rates"></div></details>
-<details class="panel"><summary>वेटर और सफाई</summary><p>हर पंक्ति में न्यूनतम मेहमान, वेटर, क्लीनर। आखिरी सीमा से आगे प्रति 100 पर 2 वेटर और 1 क्लीनर बढ़ेंगे।</p><textarea required rows="6" id="staff"></textarea></details>
-<details class="panel"><summary>अपग्रेड रेट</summary><p>हर पंक्ति में मेहमान, Premium ₹, Royal ₹। बीच के रेट अपने आप निकलेंगे।</p><textarea required rows="8" id="upgrades"></textarea></details>
-<details class="panel"><summary>बुकिंग का मुनाफा • निजी</summary><label>बिल ₹<input type="number" id="sale" min="0"></label><label>कुल लागत ₹<input type="number" id="cost" min="0"></label><p id="margin"></p></details>
-<footer><div><span id="msg" role="status"></span><button class="primary" id="save">सेव करें</button></div></footer>
-</form></div></main>
-<script type="module" src="catering-admin.mjs?v=4"></script></html>
+<!doctype html>
+<html lang="hi">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fff8ee"><meta name="robots" content="noindex">
+<title>कैटरिंग मैनेजर • Mirzapur Home Service</title>
+<link rel="stylesheet" href="catering-manager.css">
+<body>
+<header><a href="admin.html" class="brand"><b>m</b><span>Mirzapur<small>HOME SERVICE</small></span></a><a href="catering.html?v=5">ग्राहक पेज ↗</a></header>
+<main>
+<div class="hero"><small>PARTY &amp; CATERING</small><h1>कैटरिंग मैनेजर</h1><span id="identity">Mirzapur Home Service</span></div>
+<section id="gate" class="card"><h2>एडमिन लॉगिन</h2><p id="status" role="status">आपका अकाउंट जाँच रहे हैं…</p><a class="primary" href="admin.html">लॉगिन करें</a> <button id="demo">डेमो देखें</button></section>
+<div hidden id="workspace">
+<div id="info"></div>
+<nav id="nav"></nav>
+<section id="page"></section>
+</div>
+</main>
+<dialog id="modal"><form id="edit"><div class="bar"><h2 id="title"></h2><button type="button" id="cancel" aria-label="बंद करें">×</button></div><div id="fields"></div><p id="invalid" role="alert"></p><button class="primary">बदलाव रखें</button></form></dialog>
+<div id="savebar" hidden><span id="dirty">बदलाव बाकी हैं</span><button id="undo">वापस</button><button id="save" class="primary">सेव करें</button></div>
+<p id="toast" role="status" hidden></p>
+<script type="module" src="catering-manager.mjs"></script>
+</body></html>

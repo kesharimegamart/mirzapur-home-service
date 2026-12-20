@@ -31,3 +31,4 @@ export {mhsPushDevice,mhsPushNewCustomer,mhsPushPayment,mhsPushPlanDelivery,mhsP
 export {mhsLargeShopping} from './large-shopping.js';
 
 export {mhsAiAdmin} from './ai-admin.js';
+export {publishCatering} from './catering.js';

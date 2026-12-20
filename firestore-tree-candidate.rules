@@ -780,9 +780,12 @@ match /memberOffers/{id} {
  }
  match /cateringConfig/{id}{
    allow get: if id=='public' || isAdmin();
-   allow create,update: if isAdmin() && id in ['public','private']
-     && request.resource.data.keys().hasOnly(['config','updatedAt'])
-     && request.resource.data.config is map && request.resource.data.updatedAt==request.time;
+   allow write: if false;
+ }
+ match /cateringCosts/{id}{
+   allow read: if isAdmin();
+   allow create,update: if isAdmin() && request.resource.data.keys().hasOnly(['cost'])
+     && (request.resource.data.cost==null || (request.resource.data.cost is int && request.resource.data.cost>=0));
  }
  match /cateringRequests/{id}{
    allow read: if isAdmin() || (signedIn() && resource.data.uid==request.auth.uid);
