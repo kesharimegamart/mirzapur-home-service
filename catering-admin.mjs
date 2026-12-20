@@ -1,4 +1,4 @@
-import {defaults,labels,groups,normalize} from './catering-model.mjs?v=2'
+import {defaults,labels,groups,normalize} from './catering-model.mjs?v=3'
 const $=id=>document.getElementById(id)
 let c=structuredClone(defaults),ref,fs,db,version
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;')

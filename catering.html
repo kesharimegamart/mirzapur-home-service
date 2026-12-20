@@ -1,9 +1,13 @@
 <!doctype html><html lang="hi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>अपना पार्टी मेन्यू बनाएं • Mirzapur Home Service</title>
-<link rel="stylesheet" href="catering.css?v=2">
-<header><a href="./">‹ &nbsp; Mirzapur Home Service</a><span>मिर्जापुर</span></header>
+<meta name="theme-color" content="#10392f"><title>पार्टी मेन्यू बनाएँ • Mirzapur Home Service</title>
+<link rel="stylesheet" href="catering.css?v=3">
+<body class="party"><header><a href="./">‹ &nbsp; Mirzapur Home Service</a><span class="veg">शुद्ध शाकाहारी</span></header>
 <main>
-<section class="hero"><small>CATERING & PARTY SERVICES</small><h1>आपकी जगह, <br>आपका मेन्यू</h1><p>पसंद के आइटम चुनें • आखिर में बिल देखें</p></section>
+<section class="hero">
+<img src="party-evening.webp" alt="रोशनी से सजी शाम में मेहमान और बुफे" fetchpriority="high">
+<div><small>MIRZAPUR &nbsp; / &nbsp; CATERING</small>
+<h1>आपकी पार्टी,<br><em>आपका मेन्यू</em></h1>
+<p>अपनी पसंद से चुनें। खर्च आखिर में देखें।</p></div></section>
 <nav id="steps"></nav>
 <form id="details" class="panel">
 <h2>पार्टी की जानकारी</h2>
@@ -18,9 +22,11 @@
 <label>कौन सी व्यवस्था चाहिए?<select id="mode"><option value="full">पूरी कैटरिंग • खाना और सर्विस</option><option value="delivery">केवल खाना डिलीवरी</option><option value="cook">आपकी जगह खाना बनाना</option><option value="staff">केवल स्टाफ और सामान</option></select></label>
 <p id="min"></p></form>
 <div id="builder" hidden>
-<section id="menu"><h2>अपना मेन्यू चुनें</h2><p>कोई भी श्रेणी खोलें और एक या कई आइटम चुनें। बाकी छोड़ सकते हैं।</p>
+<section id="menu"><h2>अपना मेन्यू चुनें</h2><p id="range"></p>
+<div class="tools"><input type="search" placeholder="आइटम खोजें" aria-label="आइटम खोजें" id="find"><button id="picked" aria-pressed="false">चुने हुए</button></div>
+<p id="empty" hidden role="status"></p>
 <div id="items"></div></section>
-<section class="panel"><h2>सर्विस और सामान</h2><div id="services"></div><div id="crew"></div></section>
+<section class="panel"><h2>परोसने की व्यवस्था</h2><div id="services"></div><div id="crew"></div></section>
 </div>
 <div id="review" hidden><section class="panel" id="bill"></section><section id="upgrade"></section>
 <section class="panel"><h2>बुकिंग की रिक्वेस्ट</h2><form id="contact"><label>नाम<input id="customer" required maxlength="60" pattern=".*\S.*"></label><label>मोबाइल<input id="phone" required inputmode="tel" pattern="[6-9][0-9]{9}" maxlength="10" placeholder="10 अंक"></label></form>
@@ -28,4 +34,4 @@
 <button id="copy">कोटेशन कॉपी करें</button> <button id="print">प्रिंट / PDF</button><p id="feedback" role="status"></p></section></div>
 <p id="notice" role="status"></p>
 </main><footer><div><span id="amount"></span><button class="primary" id="next">आगे बढ़ें →</button></div></footer>
-<script type="module" src="catering.mjs?v=2"></script></html>
+<script type="module" src="catering.mjs?v=3"></script></body></html>
