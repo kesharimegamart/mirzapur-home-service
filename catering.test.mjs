@@ -18,3 +18,8 @@ for(let n=50;n<1100;n++){
  assert.ok(dish(c.items[7],n,c)/n>dish(c.items[7],n+1,c)/(n+1))
 }
 console.log('Catering checks passed')
+assert.equal(c.items.length,55)
+assert.deepEqual([...new Set(c.items.map(x=>x.group))].sort((a,b)=>a-b),Array.from({length:12},(_,i)=>i))
+assert.equal(get({ids:[30],mode:'delivery',plates:'own'}).food.length,1)
+assert.equal(get({ids:[6,31,32]}).units.chaat,1)
+assert.equal(get({ids:[11,39]}).units.tandoor,1)

@@ -2,7 +2,7 @@
 :root{--ink:#133e35;--gold:#975315;--line:#dedfd6;--cream:#faf8f3}
 body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
 header,main,footer>div{max-width:860px;margin:auto;padding:16px}
-header,footer>div,.row,nav,.tile>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header,footer>div,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:8px}
 header{font-size:14px;font-weight:700}
 main{padding-top:0;padding-bottom:130px}
 a{color:inherit;text-decoration:none}
@@ -14,8 +14,8 @@ p{font-size:14px;color:#556860;margin:10px 0}
 .hero p{color:white;margin-bottom:0}
 nav{margin:15px 0}
 nav button{flex:1;padding:9px 3px}
-.panel,.tile,dialog{padding:18px;border:1px solid var(--line);background:white;border-radius:18px;margin-bottom:14px}
-.grid,.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.panel{padding:18px;border:1px solid var(--line);background:white;border-radius:18px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 label{display:block;min-width:0;font-size:14px;font-weight:600;margin:8px 0}
 .grid label{margin:2px 0}
 input,select,button,textarea{font:inherit;color:inherit;background:white;border:1px solid #ccd5cd;border-radius:11px;padding:10px;min-height:44px}
@@ -24,14 +24,6 @@ button{cursor:pointer;font-size:14px;font-weight:650}
 button:disabled{opacity:.55;cursor:default}
 .active,.primary{color:white;background:var(--ink);border-color:var(--ink)}
 .primary{padding:13px 16px}
-#filters{display:flex;overflow:auto;gap:6px;padding-bottom:12px}
-#filters button{white-space:nowrap;border-radius:30px}
-.tile{padding:0;overflow:hidden;margin:0;display:flex;flex-direction:column}
-.photo{border:none;border-radius:0;width:100%;aspect-ratio:1;background-image:url(catering.webp);background-size:600% 300%;display:block}
-.tile strong{padding:10px 10px 0;font-size:15px}
-.tile>div{margin-top:auto;padding:8px;font-size:14px}
-.tile button:not(.photo){min-width:44px}
-.tiles{margin-bottom:18px}
 .row{padding:9px 0;border-bottom:1px solid #eee;font-size:14px}
 .row b{white-space:nowrap}
 .row:last-child{border:none}
@@ -41,8 +33,20 @@ button:disabled{opacity:.55;cursor:default}
 footer{position:fixed;inset:auto 0 0;background:white;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 #amount{font-size:14px}#amount b{display:block;font-size:18px}
 #notice,#feedback,.warn{color:#914212}
-dialog{margin:auto;width:min(94vw,440px)}dialog::backdrop{background:#0008}
-dialog button{margin-bottom:10px}
 input[type=checkbox]{display:inline;vertical-align:middle;width:20px;min-height:20px;margin:0 5px}
-@media(min-width:650px){.tiles{grid-template-columns:repeat(4,1fr)}.hero br{display:none}.hero br:after{content:' '}}
+@media(min-width:650px){.hero br{display:none}.hero br:after{content:' '}}
 @media print{footer,nav,#upgrade,.hero,#review>.panel:last-child,button{display:none}main{padding:0}}
+#items{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:white;margin:16px 0}
+.category+.category,.line{border-top:1px solid var(--line)}
+.category summary{display:flex;align-items:center;gap:12px;min-height:54px;padding:10px 14px;cursor:pointer;font-weight:700;list-style:none}
+.category summary::-webkit-details-marker{display:none}
+.category summary small{color:#946021;font-size:13px;font-variant-numeric:tabular-nums}
+.category summary span{margin-left:auto;font-size:12px;color:#21604f}
+.category summary:after{content:'+';font-size:20px;font-weight:400}
+.category[open] summary{background:#e3efe9}
+.category[open] summary:after{content:'−'}
+.category label{display:flex;gap:10px;align-items:center;padding:10px 14px;min-height:46px;margin:0;font-size:16px;font-weight:400;border-top:1px solid #f0eee7;cursor:pointer}
+.category label:has(:checked){color:#104937;background:#f3faf6;font-weight:650}
+.category input{accent-color:#145643;flex-shrink:0}
+.line,#crew{padding:10px 0;font-size:15px;overflow-wrap:anywhere}
+#bill h3{margin-top:20px}#bill button{margin-top:10px}

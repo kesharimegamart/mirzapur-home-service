@@ -1,25 +1,40 @@
-import {defaults,labels,groups} from './catering-model.mjs'
+import {defaults,labels,groups,normalize} from './catering-model.mjs?v=2'
 const $=id=>document.getElementById(id)
 let c=structuredClone(defaults),ref,fs,db,version
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;')
 const input=(name,key,v,type='number',more='required min="0"')=>'<label>'+name+'<input type="'+type+'" id="'+key+'" value="'+esc(v)+'" '+more+'></label>'
 const check=(name,key,v)=>'<label><input type="checkbox" id="'+key+'" '+(v?'checked':'')+'>'+name+'</label>'
+let privateRef,pricing={markup:0,costs:{}}
+function priceField(key,title,rate){
+ return '<div>'+input(title+' • मैनुअल रेट',key,rate,'number','required min="0" step="0.01"')+input('निजी लागत','cost_'+key,pricing.costs[key]??'','number','min="0" step="0.01"')+'<p id="preview_'+key+'"></p></div>'
+}
+function selling(key){
+ const value=$('cost_'+key).value
+ const rate=value===''?Number($(key).value):Math.round(Number(value)*(1+Number($('markup').value)/100)*100)/100
+ $('preview_'+key).textContent='बिक्री रेट ₹'+rate
+ return rate
+}
+function preview(){
+ c.items.forEach((x,i)=>selling('rate'+i))
+ Object.keys(labels).forEach(k=>selling('r'+k))
+}
 function food(x,i){
  const el=document.createElement('details')
  const opts=(arr,key)=>Object.entries(arr).map(([k,t])=>'<option value="'+k+'" '+(String(key)===k?'selected':'')+'>'+t+'</option>').join('')
- el.innerHTML='<summary>'+esc(x.name||'नया आइटम')+'</summary>'+check('उपलब्ध','on'+i,x.enabled)+input('नाम','name'+i,x.name,'text','required maxlength="55"')+input('रेट','rate'+i,x.rate)+input('फोटो','url'+i,x.url,'url','pattern="https://.+" '+(i>=18?'required':''))+
+ el.innerHTML='<summary>'+esc(x.name||'नया आइटम')+'</summary>'+check('उपलब्ध','on'+i,x.enabled)+input('नाम','name'+i,x.name,'text','required maxlength="55"')+priceField('rate'+i,'प्रति व्यक्ति',x.rate)+
  '<label>श्रेणी<select id="group'+i+'">'+opts(groups,x.group)+'</select></label><label>कारीगर<select id="station'+i+'">'+opts({'':'सामान्य',chaat:'चाट',tandoor:'तंदूर'},x.station)+'</select></label>'
  $('food').append(el);return el
 }
 function show(){
  $('editor').hidden=false
  $('options').innerHTML=check('बुकिंग चालू','open',c.open)+check('Premium','premium',c.premium)+check('Royal','royal',c.royal)+input('न्यूनतम मेहमान','minimum',c.minimum,'number','required min="1"')+input('स्थिर तैयारी खर्च % • बाकी प्रति व्यक्ति','share',c.share,'number','required min="0" max="80"')+input('बंद तारीखें • YYYY-MM-DD, YYYY-MM-DD','closedDates',c.closedDates,'text','')
- c.items.forEach(food)
- $('rates').innerHTML=Object.keys(labels).map(k=>input(labels[k],'r'+k,c.rates[k])).join('')
+ $('markup').value=pricing.markup;c.items.forEach(food)
+ $('rates').innerHTML=Object.keys(labels).map(k=>priceField('r'+k,labels[k],c.rates[k]??0)).join('')
+ preview();$('form').addEventListener('input',preview)
  for(const k of ['staff','upgrades'])$(k).value=c[k].map(r=>r.join(', ')).join('\n')
 }
 $('add').onclick=()=>{
- const item={name:'',rate:0,enabled:true,group:0,station:'',url:'',photo:0}
+ const item={name:'',rate:0,enabled:true,group:0,station:''}
  food(item,c.items.push(item)-1).open=true
 }
 $('form').oninput=()=>$('margin').textContent='अनुमानित मुनाफा ₹'+(Number($('sale').value)-Number($('cost').value))
@@ -37,15 +52,18 @@ $('form').onsubmit=async e=>{
  c.closedDates=$('closedDates').value
  if(c.closedDates&&c.closedDates.split(',').some(x=>!/^\d{4}-\d\d-\d\d$/.test(x.trim())))throw Error('तारीख जाँचें')
  for(const k of ['staff','upgrades'])c[k]=rows(k)
- for(const k of Object.keys(labels))c.rates[k]=Number($('r'+k).value)
+ const costs={}
+ for(const el of document.querySelectorAll('input[id^="cost_"]'))if(el.value!=='')costs[el.id.slice(5)]=Number(el.value)
+ pricing={markup:Number($('markup').value),costs}
+ for(const k of Object.keys(labels))c.rates[k]=selling('r'+k)
  c.items.forEach((x,i)=>{
- for(const k of ['name','url','station','group','rate'])x[k]=['group','rate'].includes(k)?Number($(k+i).value):$(k+i).value.trim()
- x.enabled=$('on'+i).checked
- if(x.url&&!/^https:\/\/[a-z0-9.\-_/:%?&=+~]+$/i.test(x.url))throw Error('फोटो लिंक जाँचें')
+ for(const k of ['name','station','group'])x[k]=['group','rate'].includes(k)?Number($(k+i).value):$(k+i).value.trim()
+ x.rate=selling('rate'+i);x.enabled=$('on'+i).checked
  })
  await fs.runTransaction(db,async tx=>{
  const s=await tx.get(ref)
  if(s.data()?.updatedAt?.toMillis()!==version)throw Error('डेटा बदला है। पेज दोबारा खोलें।')
+ tx.set(privateRef,{config:pricing,updatedAt:fs.serverTimestamp()})
  tx.set(ref,{config:c,updatedAt:fs.serverTimestamp()})
  })
  location.reload()
@@ -78,7 +96,10 @@ try{
  ref=fs.doc(db,'cateringConfig','public')
  const snap=await fs.getDocFromServer(ref)
  version=snap.data()?.updatedAt?.toMillis()
- if(snap.exists())c=snap.data().config
+ if(snap.exists())c=normalize(snap.data().config)
+ privateRef=fs.doc(db,'cateringConfig','private')
+ const privateSnap=await fs.getDocFromServer(privateRef)
+ if(privateSnap.exists())pricing=privateSnap.data().config
  $('status').textContent=snap.exists()?'सेव किए रेट':'पहले रेट जाँचें और सेव करें।'
  show();await bookings()
 }catch(err){$('status').textContent=err.code==='permission-denied'?'कैटरिंग के Firebase नियम प्रकाशित करना बाकी है।':err.message}
