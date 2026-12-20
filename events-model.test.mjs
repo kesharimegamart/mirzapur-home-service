@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import{VENUES,totalFor,slotKeys,booked,agreement,validateBooking,wa,safeMedia}from './events-model.mjs';
+const v={...VENUES[0],venuePrice:20000,platePrice:300};
+assert.equal(totalFor(v,'venue',100,[{price:5000}]),25000);
+assert.equal(totalFor(v,'complete',100,[{price:5000}]),55000);
+const keys=slotKeys(v.id,'2027-01-25','full');assert.equal(keys.length,2);
+const slots={[keys[0]]:{booked:true}};
+assert.equal(booked(slots,v.id,'2027-01-25','full'),true);
+assert.equal(booked(slots,v.id,'2027-01-25','evening'),false);
+const b={name:'Test',mobile:'9000000000',venueId:v.id,venueName:v.name,event:'Wedding',type:'venue',time:'6 PM to 6 AM',date:'2027-01-25',slot:'evening',guests:100,original:100000,amount:90000,advance:25000,cost:65000,extras:0,status:'confirmed',facilities:['AC hall'],terms:['Payment due']};
+assert.equal(validateBooking(b),b);
+assert.throws(()=>validateBooking({...b,advance:0}));
+assert.throws(()=>validateBooking({...b,advance:100000}));
+assert.match(agreement(b,'test'),/₹65,000/);
+assert.ok(!agreement({...b,cost:987654},'test').includes('987654'));
+assert.ok(wa('919000000000','test').startsWith('https://wa.me/'));
+assert.equal(safeMedia('javascript:alert(1)'),false);
+console.log('Event model tests passed');

@@ -1,7 +1,7 @@
 name: MHS isolated acceptance
 on:
   push:
-    branches: [main]
+    branches: [main, events-upgrade]
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,3 +33,4 @@ jobs:
       - run: npm run test:restore
       - run: npm install --prefix mhs-functions --no-audit --no-fund
       - run: npm run test:placement
+

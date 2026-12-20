@@ -1,0 +1,33 @@
+export const BRAND='Mirzapur Catering & Events';
+export const EVENTS=['Birthday','Wedding','Tilak','Engagement','Anniversary','God Bharai','Meeting','Other'];
+export const SLOTS=[['morning','Morning'],['evening','Evening'],['full','Full day']];
+export const VENUES=[
+{id:'ridhbhav',name:'RIDHBHAV PALACE',address:'Baghel ki Gali, Wellesleyganj, near Hindu Balika School, Mirzapur',photo:'banquet.webp'},
+{id:'vrindavan',name:'Vrindavan Garden',address:'Chunar Road, opposite Binani College, Bharuhna, Mirzapur',photo:'party-evening.webp'},
+{id:'mango',name:'The Mango Tree',address:'Dharupur, near Reliance petrol pump, Mirzapur',photo:''}
+].map(v=>({...v,active:true,ready:false,capacity:0,minGuests:0,venuePrice:0,platePrice:0,facilities:[],terms:[],services:[],media:[],events:EVENTS}));
+export const money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
+export const today=()=>new Date(Date.now()+19800000).toISOString().slice(0,10);
+export const escape=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
+export const lines=s=>String(s||'').split('\n').map(x=>x.trim()).filter(Boolean);
+export function totalFor(v,type,guests,services){
+ const amount=(Number(v.venuePrice)||0)+(type==='venue'?0:(Number(v.platePrice)||0)*Number(guests))+(services||[]).reduce((sum,x)=>sum+Number(x.price||0),0);
+ if(!Number.isSafeInteger(amount)||amount<0)throw Error('Invalid amount');
+ return amount;
+}
+export function slotKeys(venue,day,slot){
+ if(!/^[a-zA-Z0-9_-]{1,80}$/.test(venue)||!/^\d{4}-\d{2}-\d{2}$/.test(day)||!SLOTS.some(x=>x[0]===slot))throw Error('Invalid slot');
+ return (slot==='full'?['morning','evening']:[slot]).map(s=>venue+'_'+day+'_'+s);
+}
+export function booked(slots,id,day,slot){return slotKeys(id,day,slot).some(k=>slots[k]?.booked)}
+export function validateBooking(b){
+ if(!b.name.trim()||!/^([6-9]\d{9})$/.test(b.mobile)||!b.venueId||!b.event||!b.time.trim()||!b.date||!SLOTS.some(x=>x[0]===b.slot))throw Error('नाम, मोबाइल, तारीख और समय जाँचें।');
+ if(![b.guests,b.original,b.amount,b.advance,b.cost,b.extras].every(n=>Number.isSafeInteger(n)&&n>=0)||b.guests<1||b.amount<1||b.advance>b.amount+b.extras)throw Error('मेहमान और रकम जाँचें।');
+ if(b.status==='confirmed' && b.advance===0)throw Error('कन्फर्म बुकिंग के लिए एडवांस दर्ज करें।');
+ return b;
+}
+export function agreement(b,id){
+ return [BRAND,'BOOKING '+id,'स्थिति: '+b.status,'Venue: '+b.venueName,'Event: '+b.event,'Date: '+b.date+' | '+b.time+' ('+b.slot+')','Customer: '+b.name+' | '+b.mobile,'Address: '+(b.address||'—'),'Guests: '+b.guests,'Package: '+b.type,'','शामिल सुविधाएं:',...(b.facilities||[]),...(b.services||[]).map(s=>s.name+' — '+money(s.price)),'Menu: '+(b.menu||'—'),'','तय रकम: '+money(b.amount),'अतिरिक्त: '+money(b.extras)+(b.extraReason?' — '+b.extraReason:''),'प्राप्त: '+money(b.advance),'बकाया: '+money(b.amount+b.extras-b.advance),'बकाया की तारीख: '+(b.dueDate||'पुष्टि करें'),'','नियम और शर्तें:',...(b.terms||[]),'विशेष शर्तें: '+(b.notes||'—')].join('\n');
+}
+export function wa(number,message){return /^[1-9]\d{7,14}$/.test(number)?'https://wa.me/'+number+'?text='+encodeURIComponent(message):''}
+export function safeMedia(url){return /^(https:\/\/[^\s]+|data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+)$/.test(url)}

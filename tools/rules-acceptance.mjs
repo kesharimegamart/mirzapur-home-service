@@ -138,5 +138,22 @@ try{
  await assertFails(setDoc(d(admin,'treeSettings/public'),{enabled:true,updatedAt:serverTimestamp()}));
  await assertSucceeds(setDoc(d(admin,'treeSettings/public'),{enabled:false,updatedAt:serverTimestamp()}));
  await signup('disabled-buyer','L','sponsor',false);
+ console.log('Event catalogue, private bookings');
+ const vEvent={name:'Test Venue',address:'Test address',venuePrice:10000,platePrice:300,capacity:500,minGuests:50,facilities:['AC'],events:['Wedding'],services:[],terms:['Payment due'],media:[],active:true,ready:true,updatedAt:serverTimestamp()};
+ await assertSucceeds(setDoc(d(admin,'eventVenues/test'),vEvent));
+ await assertFails(setDoc(d(a,'eventVenues/unauthorized'),vEvent));
+ await assertSucceeds(getDoc(d(guest,'eventVenues/test')));
+ await assertSucceeds(setDoc(d(admin,'eventVenues/hidden'),{...vEvent,active:false}));
+ await assertFails(getDoc(d(guest,'eventVenues/hidden')));
+ const eventBooking={venueId:'test',venueName:'Test Venue',event:'Wedding',type:'venue',guests:100,date:'2027-01-25',slot:'evening',time:'6 PM–6 AM',name:'Test Customer',mobile:'9000000000',address:'',facilities:['AC'],terms:['Payment due'],services:[],menu:'',notes:'',original:100000,amount:90000,advance:25000,extras:0,cost:65000,dueDate:'2027-01-18',status:'confirmed',createdAt:serverTimestamp(),updatedAt:serverTimestamp(),updatedBy:'company',history:[],extraReason:''};
+ const slot={booked:true,bookingId:'test-booking',updatedAt:serverTimestamp()};
+ {const batch=writeBatch(admin);batch.set(d(admin,'eventBookings/test-booking'),eventBooking);batch.set(d(admin,'eventSlots/test_2027-01-25_evening'),slot);await assertSucceeds(batch.commit())}
+ await assertFails(getDoc(d(guest,'eventBookings/test-booking')));
+ await assertFails(getDoc(d(a,'eventBookings/test-booking')));
+ await assertFails(setDoc(d(a,'eventBookings/forged'),eventBooking));
+ await assertSucceeds(getDoc(d(guest,'eventSlots/test_2027-01-25_evening')));
+ await assertFails(setDoc(d(a,'eventSlots/test_2027-01-25_evening'),{...slot,bookingId:'forged'}));
+ await assertFails(setDoc(d(admin,'eventSlots/test_2027-01-25_evening'),{...slot,bookingId:'another'}));
  console.log('Local candidate rules acceptance smoke tests passed');
 }finally{await env.cleanup()}
+

@@ -807,6 +807,71 @@ match /memberOffers/{id} {
    allow update: if isAdmin() && validCatering(request.resource.data)
      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','advance','amount']);
  }
+ // Event Management: public catalogue and availability only; private booking records.
+ match /eventVenues/{id} {
+   allow get,list: if isAdmin() || resource.data.active==true;
+   allow create,update: if isAdmin() && validVenue(request.resource.data);
+   allow delete: if false;
+   function validVenue(d) {
+     return d.keys().hasOnly(['name','address','venuePrice','platePrice','capacity','minGuests','facilities','events','services','terms','media','active','ready','updatedAt'])
+       && d.name is string && d.name.size()>0 && d.name.size()<=100
+       && d.address is string && d.address.size()<=350
+       && d.venuePrice is int && d.venuePrice>=0 && d.platePrice is int && d.platePrice>=0
+       && d.capacity is int && d.capacity>=0 && d.minGuests is int && d.minGuests>=0
+       && d.facilities is list && d.facilities.size()<=100
+       && d.events is list && d.events.size()>0 && d.events.size()<=30
+       && d.services is list && d.services.size()<=150
+       && d.terms is list && d.terms.size()<=100
+       && d.media is list && d.media.size()<=8 && d.active is bool && d.ready is bool
+       && d.updatedAt==request.time;
+   }
+ }
+ match /eventSlots/{id} {
+   allow get,list: if true;
+   allow create,update: if isAdmin() && request.resource.data.keys().hasOnly(['booked','bookingId','updatedAt'])
+     && request.resource.data.booked==true && request.resource.data.bookingId is string
+     && request.resource.data.updatedAt==request.time
+     && (!exists(/databases/$(database)/documents/eventSlots/$(id)) || resource.data.bookingId==request.resource.data.bookingId)
+     && validEventSlot(request.resource.data.bookingId);
+   function validEventSlot(bid) {
+     let b=getAfter(/databases/$(database)/documents/eventBookings/$(bid)).data;
+     return b.status in ['confirmed','completed'] && (id==b.venueId+'_'+b.date+'_morning' && b.slot in ['morning','full'] || id==b.venueId+'_'+b.date+'_evening' && b.slot in ['evening','full']);
+   }
+   allow delete: if isAdmin();
+ }
+ match /eventBookings/{id} {
+   allow get,list: if isAdmin();
+   allow create: if isAdmin() && validEventBooking(request.resource.data) && request.resource.data.createdAt==request.time;
+   allow update: if isAdmin() && validEventBooking(request.resource.data) && request.resource.data.createdAt==resource.data.createdAt;
+   allow delete: if false;
+   function validEventBooking(d) {
+     return d.keys().hasOnly(['venueId','venueName','event','type','guests','date','slot','time','name','mobile','address','facilities','terms','services','menu','notes','original','amount','advance','extras','cost','dueDate','status','createdAt','updatedAt','updatedBy','history','extraReason'])
+       && d.venueId is string && d.venueId.size()<=80 && d.venueName is string && d.venueName.size()<=100
+       && d.event is string && d.event.size()<=100 && d.type in ['venue','complete','custom']
+       && d.name is string && d.name.size()>0 && d.name.size()<=80
+       && d.mobile is string && d.mobile.matches('^[6-9][0-9]{9}$')
+       && d.address is string && d.address.size()<=350
+       && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+       && d.slot in ['morning','evening','full'] && d.time is string && d.time.size()>0 && d.time.size()<=80
+       && d.guests is int && d.guests>0 && d.guests<=100000
+       && d.facilities is list && d.facilities.size()<=100 && d.terms is list && d.terms.size()<=100 && d.services is list && d.services.size()<=150
+       && d.menu is string && d.menu.size()<=7000 && d.notes is string && d.notes.size()<=4000
+       && d.original is int && d.original>=0 && d.amount is int && d.amount>0
+       && d.advance is int && d.advance>=0 && d.extras is int && d.extras>=0 && d.cost is int && d.cost>=0 && d.advance<=d.amount+d.extras
+       && d.extraReason is string && d.extraReason.size()<=1000 && d.history is list && d.history.size()<=500
+       && d.dueDate is string && d.dueDate.size()<=10 && d.status in ['pending','confirmed','completed','cancelled']
+       && (!(d.status in ['confirmed','completed']) || d.advance>0)
+       && d.updatedAt==request.time && d.updatedBy==request.auth.uid;
+   }
+ }
+ match /eventMessages/{id} {
+   allow read: if isAdmin();
+   allow create: if isAdmin() && request.resource.data.keys().hasOnly(['bookingId','type','status','createdAt','createdBy'])
+     && request.resource.data.bookingId is string && request.resource.data.type=='agreement'
+     && request.resource.data.status=='whatsapp_opened'
+     && request.resource.data.createdAt==request.time && request.resource.data.createdBy==request.auth.uid;
+   allow update,delete: if false;
+ }
  match /{document=**}{allow read,write: if false;}
  }
 }

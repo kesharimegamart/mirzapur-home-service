@@ -1,15 +1,15 @@
 *{box-sizing:border-box} [hidden]{display:none!important}
-:root{--orange:#bd420b;--dark:#421d0d;--peach:#ffead6;--edge:#efdfce;--muted:#795b4e}
-body{margin:0;background:linear-gradient(#fff1dc,transparent 480px),#fffaf3;color:var(--dark);font:16px/1.52 system-ui,sans-serif}
+:root{--orange:#154735;--dark:#173c2e;--peach:#e4ecdf;--edge:#dce4d8;--muted:#606e63}
+body{margin:0;background:linear-gradient(#e5eee0,transparent 480px),#fbf8f0;color:var(--dark);font:16px/1.52 system-ui,sans-serif}
 header,main{max-width:1080px;margin:auto;padding:16px 20px}
 header,.bar,.brand,.entry,.line,#savebar{display:flex;align-items:center;justify-content:space-between;gap:10px}
 header a,.brand{color:var(--dark);font-size:14px;text-decoration:none;font-weight:700}
 .brand{font-size:18px;line-height:1.2}
-.brand b{display:grid;place-items:center;background:linear-gradient(145deg,#ff8a19,#d94004);color:white;border-radius:14px;width:42px;height:42px;font:bold italic 33px Georgia}
+.brand b{display:grid;place-items:center;background:linear-gradient(145deg,#154735,#0d3024);color:white;border-radius:14px;width:42px;height:42px;font:bold italic 33px Georgia}
 small{display:block;color:var(--muted);font-size:13px}
 .brand small,.hero small{font-size:10px;letter-spacing:1.7px}
 main{padding-top:0;padding-bottom:200px}
-.hero{background:linear-gradient(90deg,#391407ea,transparent 90%),url(feast.webp) center 55%/cover;border-radius:24px;color:white;padding:36px;box-shadow:0 10px 24px #7a330a16}
+.hero{background:linear-gradient(90deg,#0d3024ea,transparent 90%),url(feast.webp) center 55%/cover;border-radius:24px;color:white;padding:36px;box-shadow:0 10px 24px #7a330a16}
 .hero small{color:#ffd393;font-weight:700;letter-spacing:2.7px}
 .hero span{color:#ffebd6;font-size:14px}
 h1,h2,h3,p{margin:0}
@@ -71,3 +71,4 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.6 system-ui;backgrou
  .tableRow{font-size:12px}.filters{gap:6px}
 }
 textarea{box-sizing:border-box;width:100%;border:1px solid var(--edge);border-radius:10px;padding:10px;font:inherit;background:#fffcf8;resize:vertical}dialog form>.primary{margin-top:10px}
+
