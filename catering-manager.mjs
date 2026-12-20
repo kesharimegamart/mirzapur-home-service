@@ -1,3 +1,4 @@
+import {publishConfig,initialDraft} from './catering-sync.mjs'
 import {defaults,labels} from './catering-model.mjs?v=5'
 const $=id=>document.getElementById(id),esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 const rupee=x=>'₹'+Number(x).toLocaleString('en-IN',{maximumFractionDigits:2})
@@ -25,7 +26,7 @@ function dashboard(){
  const metrics=tiles([['आज की पार्टी',active.filter(x=>date(x)===dt()).length],['आने वाली पार्टी',active.filter(x=>date(x)>dt()&&x.status==='confirmed').length],['कन्फर्म बिल',rupee(total)],['लक्ष्य मार्जिन',c.margin+'%']])
  return metrics+'<div class="bar"><h2>काम चुनें</h2><small>'+c.items.filter(x=>x.enabled).length+' उपलब्ध आइटम</small></div>'+
  shortcuts([['menu','आइटम जोड़ें और बदलें'],['category','क्रम और नाम बदलें'],['staff','हलवाई, वेटर और सामान'],['upgrade','Premium और Royal'],['book',rows.filter(r=>r.status==='pending').length+' नई रिक्वेस्ट'],['cost','खर्च और रिपोर्ट'],['more','तारीख और सर्विस']])+
- card('नई रिक्वेस्ट',bookings(rows.filter(x=>x.status==='pending').slice(0,3)))
+ card('नई पूछताछ',bookings(rows.filter(x=>x.status==='pending').slice(0,3)),action('new','+ पूछताछ','primary'))
 }
 function render(next=page){
  page=next
@@ -33,7 +34,7 @@ function render(next=page){
  const view={
  home:dashboard,menu:()=>card('खाने का मेन्यू','<div class="filters"><input id="search" type="search" placeholder="नाम खोजें" aria-label="आइटम खोजें"><select id="filter" aria-label="श्रेणी"><option value="-1">सभी श्रेणियाँ</option>'+opts(c.groups,-2)+'</select></div><div id="list"></div>',action('edit:-1','+ आइटम','primary')),
  category:()=>card('कैटेगरी',c.groups.map((g,i)=>'<div class="entry"><div>'+esc(g)+'<small>'+c.items.filter(x=>x.group===i).length+' आइटम</small></div>'+action('category:'+i,'बदलें')+'</div>').join(''),action('category:-1','+ जोड़ें','primary')),
- book:()=>card('सभी बुकिंग',bookings(rows)),
+ book:()=>card('सभी बुकिंग','<p>WhatsApp पर मिली पूछताछ यहाँ दर्ज करें। एडवांस मिलने पर स्थिति कन्फर्म करें।</p>'+bookings(rows),action('new','+ पूछताछ','primary')),
  cost:()=>card('बिक्री पर मुनाफा',field('लक्ष्य मार्जिन %','margin',c.margin,'number','min="0" max="99" step="0.01"')+field('कुल अनुमानित लागत ₹','estimate',60000)+'<div id="calc"></div>'+action('margin','मार्जिन रखें','primary'))+
  card('बुकिंग रिपोर्ट',report()),
  staff:()=>card('स्टाफ और सामान',Object.entries(labels).filter(([k])=>k!=='kitchen').map(([k,t])=>'<div class="entry"><div>'+t+'<small>'+rupee(c.rates[k])+'</small></div>'+action('charge:'+k,'बदलें')+'</div>').join(''))+table('labour','हलवाई टीम',['मेहमान','कुल लागत ₹'])+table('staff','सर्विस टीम',['मेहमान','वेटर','क्लीनर']),
@@ -70,7 +71,41 @@ function modal(title,html,save){
  $('title').textContent=title;$('fields').innerHTML=html;$('invalid').textContent='';submit=save;$('modal').showModal()
 }
 $('cancel').onclick=()=>$('modal').close()
-$('edit').onsubmit=e=>{e.preventDefault();try{submit();$('modal').close();change();if(page==='menu')list();else render()}catch(err){$('invalid').textContent=err.message}}
+$('edit').onsubmit=async e=>{
+ e.preventDefault()
+ const btn=$('edit').querySelector('.primary')
+ if(btn.disabled)return
+ btn.disabled=true;$('cancel').disabled=true
+ try{
+ const stored=await submit()
+ $('modal').close()
+ if(stored==='stored'){render('book');tell(demo?'डेमो में दर्ज हुआ':'पूछताछ सेव हुई');return}
+ change();if(page==='menu')list();else render()
+ }catch(err){$('invalid').textContent=err.message}
+ finally{btn.disabled=false;$('cancel').disabled=false}
+}
+$('modal').oncancel=e=>{if($('cancel').disabled)e.preventDefault()}
+function newBooking(){
+ modal('नई पूछताछ',field('कार्यक्रम की तारीख','day',dt(),'date','required')+
+ field('ग्राहक का नाम','partyName','','text','maxlength="80" required')+
+ field('मोबाइल','mobile','','tel','inputmode="tel" maxlength="10" pattern="[6-9][0-9]{9}" required')+
+ '<label>WhatsApp मैसेज या मेन्यू और पता<textarea rows="5" maxlength="8900" required id="notes"></textarea></label>'+
+ '<div class="split">'+field('तय बिल ₹','total',0,'number','required min="0"')+field('एडवांस ₹','deposit',0,'number','required min="0"')+'</div>'+tick('एडवांस मिल गया • कन्फर्म करें','confirmParty',false),async()=>{
+ const amount=n('total'),advance=n('deposit'),confirm=$('confirmParty').checked
+ check(val('partyName')&&val('notes'),'नाम और विवरण भरें।')
+ check(advance<=amount&&(!confirm||advance>0),'बिल और एडवांस जाँचें।')
+ const summary=val('day')+' • '+val('partyName')+' • '+val('mobile')+'\n'+val('notes')
+ const entry={summary,amount,advance,status:confirm?'confirmed':'pending'}
+ let id='DEMO-'+(rows.length+1)
+ if(!demo){
+ check(!offline,'Firebase उपलब्ध नहीं है।')
+ const saved=await fs.addDoc(fs.collection(db,'cateringRequests'),{...entry,uid:auth.currentUser.uid,createdAt:fs.serverTimestamp()})
+ id=saved.id
+ }
+ rows.unshift({...entry,id})
+ return 'stored'
+ })
+}
 function check(ok,message){if(!ok)throw Error(message)}
 function edit(i,isGroup){
  const a=isGroup?c.groups:c.items
@@ -101,6 +136,7 @@ async function booking(id){
  check([data.amount,data.advance,cost??0].every(x=>Number.isSafeInteger(x)&&x>=0)&&data.advance<=data.amount,'रकम जाँचें।')
  check(!confirmed(data)||data.amount>0&&data.advance>0,'कन्फर्म करने के लिए बिल और जमा रकम भरें।')
  if(!demo){
+ check(!offline,'कनेक्शन जाँचें।')
  const batch=fs.writeBatch(db)
  batch.update(fs.doc(db,'cateringRequests',id),data)
  batch.set(fs.doc(db,'cateringCosts',id),{cost})
@@ -141,6 +177,7 @@ document.onclick=async e=>{
  const last=c[arg].at(-1);c[arg].push([last[0]+100,...last.slice(1)]);change();render()
  }
  if(op==='remove'&&c[arg].length>2&&confirm('पंक्ति हटाएँ?')){c[arg].splice(+pos,1);change();render()}
+ if(op==='new')newBooking()
  if(op==='booking')await booking(arg)
  }catch(err){tell(err.message)}
 }
@@ -153,16 +190,16 @@ $('save').onclick=async()=>{
  check(!offline,'सर्वर कनेक्शन के बिना बदलाव प्रकाशित नहीं होंगे।')
  $('save').disabled=true;$('workspace').inert=true;$('undo').disabled=true
  await publish({draft:c,revision:version})
- location.reload();return
+ sessionStorage.setItem('cateringSaved','1');location.reload();return
  }
  reset();tell('डेमो में बदलाव रखे गए। लाइव साइट नहीं बदली।')
- }catch(err){tell(err.code==='functions/aborted'?'दूसरे एडमिन ने बदलाव किए हैं। पेज दोबारा खोलें।':err.code?'सेव नहीं हुआ। Firebase कनेक्शन जाँचें।':err.message)}
+ }catch(err){tell(err.code==='aborted'?'दूसरे एडमिन ने बदलाव किए हैं। पेज दोबारा खोलें।':err.code?'सेव नहीं हुआ। Firebase कनेक्शन जाँचें।':err.message)}
  finally{$('save').disabled=false;$('workspace').inert=false;$('undo').disabled=false}
 }
 function show(){
  reset();$('gate').hidden=true;$('workspace').hidden=false
  $('identity').textContent=demo?'डेमो • अभ्यास के लिए':auth.currentUser.email||'Admin'
- $('info').textContent=demo?'नमूना डेटा • यहाँ बदलाव सिर्फ इस पेज पर रहेंगे।':offline?'Firebase उपलब्ध नहीं है। अनुमानित रेट का ड्राफ्ट देख सकते हैं। लाइव सेव बंद है।':version?'':'पहली बार सेव करने से पहले अनुमानित लागत जाँचें।'
+ $('info').textContent=demo?'नमूना डेटा • यहाँ बदलाव सिर्फ इस पेज पर रहेंगे।':offline?'Firebase उपलब्ध नहीं है। अनुमानित रेट का ड्राफ्ट देख सकते हैं। लाइव सेव बंद है।':version?'लाइव • मेन्यू जुड़ा है':'लाइव कनेक्शन • पहली बार सेव करने से पहले अनुमानित लागत जाँचें।'
  render('home')
 }
 $('demo').onclick=()=>{
@@ -181,23 +218,21 @@ async function start(){
  if(!u||!(await fs.getDocFromServer(fs.doc(db,'admins',u.uid))).data()?.active){$('status').textContent='कंपनी एडमिन से लॉगिन करके यह पेज खोलें।';return}
  if(demo)return
  auth.onAuthStateChanged(v=>{if(v?.uid!==u.uid)location.replace('admin.html')})
- const draft=structuredClone(defaults),initial=v=>Math.round(v*60)/100
- draft.margin=40
- draft.items.forEach(x=>x.rate=initial(x.rate))
- for(const k of Object.keys(draft.rates))draft.rates[k]=initial(draft.rates[k])
- for(const key of ['labour','upgrades'])draft[key]=draft[key].map(r=>r.map((x,i)=>i?initial(x):x))
+ const draft=initialDraft(defaults)
  try{
- const functions=await import('https://www.gstatic.com/firebasejs/12.6.0/firebase-functions.js')
- publish=functions.httpsCallable(functions.getFunctions(auth.app,'asia-south1'),'publishCatering')
+ publish=values=>publishConfig(fs,db,values)
  const [pub,priv,book,cost]=await Promise.all(['public','private'].map(k=>fs.getDocFromServer(fs.doc(db,'cateringConfig',k))).concat(['cateringRequests','cateringCosts'].map(k=>fs.getDocsFromServer(fs.collection(db,k)))))
  if(demo)return
  version=pub.data()?.updatedAt?.toMillis()??0
- if(priv.exists()&&!priv.data().config.json)throw Error('Migration needed')
+ if(priv.exists()!==pub.exists()||priv.exists()&&(!priv.data().config.json||priv.data().updatedAt.toMillis()!==version))throw Error('Migration needed')
  c=priv.exists()?JSON.parse(priv.data().config.json):draft
  const map=new Map(cost.docs.map(d=>[d.id,d.data().cost]))
  rows=book.docs.map(d=>({...d.data(),id:d.id,cost:map.get(d.id)})).sort((a,b)=>b.createdAt.seconds-a.createdAt.seconds)
  }catch{if(demo)return;offline=true;c=draft}
- if(!demo)show()
+ if(!demo){
+ show()
+ if(!offline&&sessionStorage.getItem('cateringSaved')){sessionStorage.removeItem('cateringSaved');tell('लाइव मेन्यू सेव हुआ।')}
+ }
  }catch{$('status').textContent='एडमिन कनेक्शन नहीं मिला। लॉगिन जाँचें या डेमो देखें।'}
 }
 start()

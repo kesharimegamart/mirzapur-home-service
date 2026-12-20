@@ -779,8 +779,14 @@ match /memberOffers/{id} {
     && request.resource.data.enabled is bool && request.resource.data.updatedAt==request.time;
  }
  match /cateringConfig/{id}{
-   allow get: if id=='public' || isAdmin();
-   allow write: if false;
+   allow get: if id=='public' || (id=='private' && isAdmin());
+   allow create,update: if isAdmin() && id in ['public','private']
+     && request.resource.data.keys().hasOnly(['config','updatedAt'])
+     && request.resource.data.updatedAt==request.time
+     && request.resource.data.config.keys().hasOnly(['open','json'])
+     && request.resource.data.config.json is string
+     && request.resource.data.config.json.size()<=500000
+     && (id=='private' || request.resource.data.config.open is bool);
  }
  match /cateringCosts/{id}{
    allow read: if isAdmin();
@@ -788,18 +794,18 @@ match /memberOffers/{id} {
      && (request.resource.data.cost==null || (request.resource.data.cost is int && request.resource.data.cost>=0));
  }
  match /cateringRequests/{id}{
-   allow read: if isAdmin() || (signedIn() && resource.data.uid==request.auth.uid);
-   allow create: if signedIn() && request.resource.data.uid==request.auth.uid
-     && request.resource.data.keys().hasOnly(['summary','uid','status','createdAt'])
-     && request.resource.data.summary is string && request.resource.data.summary.size()>0
-     && request.resource.data.summary.size()<=6000 && request.resource.data.status=='pending'
-     && request.resource.data.createdAt==request.time
-     && get(/databases/$(database)/documents/cateringConfig/public).data.config.open==true;
-   allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','advance','amount'])
-     && request.resource.data.status in ['pending','accepted','confirmed','rejected','completed']
-     && request.resource.data.advance is int && request.resource.data.advance>=0
-     && request.resource.data.amount is int && request.resource.data.amount>=request.resource.data.advance
-     ;
+   function validCatering(d){
+     return d.keys().hasOnly(['summary','uid','createdAt','amount','advance','status'])
+       && d.summary is string && d.summary.size()>0 && d.summary.size()<=10000
+       && d.status in ['pending','accepted','confirmed','rejected','completed']
+       && d.advance is int && d.advance>=0 && d.amount is int && d.amount>=d.advance
+       && (!(d.status in ['confirmed','completed']) || d.advance>0);
+   }
+   allow read: if isAdmin();
+   allow create: if isAdmin() && request.resource.data.uid==request.auth.uid
+     && request.resource.data.createdAt==request.time && validCatering(request.resource.data);
+   allow update: if isAdmin() && validCatering(request.resource.data)
+     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','advance','amount']);
  }
  match /{document=**}{allow read,write: if false;}
  }

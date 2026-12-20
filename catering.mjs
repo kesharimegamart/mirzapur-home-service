@@ -5,7 +5,7 @@ const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll
 const names=['Standard','Premium','Royal']
 const upgrades=['मौजूदा व्यवस्था','सभी वेटर लेडीज • बेहतर क्रॉकरी, बुफे और टेबल कवर • चुने हुए पेय की वेलकम सर्विंग','Premium के साथ फूलों की सजावट और इवेंट सुपरवाइजर']
 const state={ids:[],team:'normal',plates:'china',buffet:true,level:0}
-let c=defaults,groups=c.groups,step=0,q,phone='',online=false,db,fs,auth,submitted=''
+let c=defaults,groups=c.groups,step=0,q,phone='',db,fs
 const today=()=>new Date(Date.now()+19800000).toISOString().slice(0,10)
 $('date').min=today()
 const row=(title,value)=>'<div class="row"><span>'+esc(title)+'</span><b>'+esc(value)+'</b></div>'
@@ -122,7 +122,8 @@ function render(){
  if(step!==2){$('bill').replaceChildren();$('upgrade').replaceChildren();$('feedback').textContent=''}
  if(step===2)review()
  $('amount').innerHTML=step===2?'<b>'+money(q.total)+'</b>'+state.n+' लोग • '+money(q.total/state.n)+'/प्लेट':step===1?'<b>'+state.n+' मेहमान</b>'+(state.mode==='staff'?'सर्विस चुनें':q.food.length+' आइटम चुने'):'<b>अपनी पसंद से चुनें</b>कोई फिक्स पैकेज नहीं'
- $('next').textContent=['आगे बढ़ें →','बिल देखें →',online&&auth?.currentUser?'रिक्वेस्ट भेजें':phone?'WhatsApp →':'कोटेशन कॉपी'][step]
+ $('next').textContent=['आगे बढ़ें →','बिल देखें →',phone?'WhatsApp पर भेजें':'कोटेशन कॉपी'][step]
+ $('next').disabled=step===2&&!c.open
  $('notice').textContent=!c.open?'अभी बुकिंग बंद है।':step===2?'मेन्यू, मेहमानों की संख्या और कारीगरों की जरूरत के अनुसार टीम अंतिम रकम की पुष्टि करेगी।':''
 }
 function go(i){
@@ -167,22 +168,13 @@ $('next').onclick=async()=>{
  if(step<2)return go(step+1)
  if(!c.open||!$('contact').reportValidity())return
  const message=summary()+'\n'+val('customer')+' • '+val('phone')
- if(message===submitted){$('feedback').textContent='यह रिक्वेस्ट मिल चुकी है।';return}
- if(online&&auth.currentUser){
- $('next').disabled=true
- try{
- const ref=await fs.addDoc(fs.collection(db,'cateringRequests'),{uid:auth.currentUser.uid,summary:message,status:'pending',createdAt:fs.serverTimestamp()})
- submitted=message;$('feedback').textContent='रिक्वेस्ट मिली • ID '+ref.id+' • टीम की पुष्टि बाकी है।';return
- }catch{$('feedback').textContent='ऑनलाइन सेव नहीं हुआ। WhatsApp पर भेजें।';online=false;render();return}
- finally{$('next').disabled=false}
- }
  if(phone)location.href='https://wa.me/'+phone+'?text='+encodeURIComponent(message)
  else await copy(message)
 }
 render()
 async function connect(){
  try{
- ;({auth,db}=await import('./firebase-config.js'))
+ ;({db}=await import('./firebase-config.js'))
  fs=await import('https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js')
  const get=(col,id)=>fs.getDocFromServer(fs.doc(db,col,id))
  get('businessSettings','public').then(s=>{
@@ -195,7 +187,7 @@ async function connect(){
  if(!snap.data().config.json)return
  const fresh=JSON.parse(snap.data().config.json);groups=fresh.groups
  const picked=state.ids.map(i=>c.items[i].name)
- c=fresh;online=true;$('items').replaceChildren()
+ c=fresh;$('items').replaceChildren()
  state.ids=c.items.flatMap((x,i)=>x.enabled&&picked.includes(x.name)?[i]:[])
  if(step)go(1);else render()
  }
