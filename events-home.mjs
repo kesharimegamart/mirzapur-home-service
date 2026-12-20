@@ -4,7 +4,7 @@ function render(items){el.innerHTML=items.filter(v=>v.active).map(v=>{const m=v.
 render(VENUES);
 try{
  const {db}=await import('./firebase-config.js');const f=await import('https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js');
- const [vs,cfg]=await Promise.all([f.getDocsFromServer(f.query(f.collection(db,'eventVenues'),f.where('active','==',true))),f.getDocFromServer(f.doc(db,'businessSettings','public'))]);
- render(vs.docs.map(d=>({...d.data(),id:d.id})));
- const c=cfg.data();if(c?.whatsappEnabled&&/^[1-9]\d{7,14}$/.test(c.serviceWhatsApp)){const a=document.getElementById('waLink');a.href='https://wa.me/'+c.serviceWhatsApp;a.hidden=false}
+ const [vs,cfg]=await Promise.allSettled([f.getDocsFromServer(f.query(f.collection(db,'eventVenues'),f.where('active','==',true))),f.getDocFromServer(f.doc(db,'businessSettings','public'))]);
+ if(vs.status==='fulfilled')render(vs.value.docs.map(d=>({...d.data(),id:d.id})));
+ const c=cfg.status==='fulfilled'?cfg.value.data():null;if(c?.whatsappEnabled&&/^[1-9]\d{7,14}$/.test(c.serviceWhatsApp)){const a=document.getElementById('waLink');a.href='https://wa.me/'+c.serviceWhatsApp;a.hidden=false}
 }catch(e){console.warn('Venue catalogue not yet available',e.code)}
