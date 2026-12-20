@@ -1,0 +1,16 @@
+<!doctype html><html lang="hi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Catering Admin • MHS</title><link rel="stylesheet" href="catering.css">
+<header><a href="admin.html">‹ Admin</a><a href="catering.html">कैटरिंग पेज देखें</a></header>
+<main><h1>कैटरिंग</h1><p id="status" role="status">एडमिन लॉगिन जाँच रहे हैं…</p>
+<div id="editor" hidden>
+<details class="panel" open><summary>बुकिंग रिक्वेस्ट</summary><p>ग्राहक का भेजा अनुमान है। रकम और उपलब्धता जाँचकर स्वीकार करें।</p><div id="requests"></div></details>
+<form id="form">
+<section class="panel" id="options"></section>
+<details class="panel"><summary>खाने का मेन्यू और फोटो</summary><p>100 लोगों के लिए प्रति प्लेट रेट दर्ज करें। नई फोटो के लिए HTTPS लिंक डालें।</p><div id="food"></div><button type="button" id="add">+ नया आइटम</button></details>
+<details class="panel"><summary>सर्विस चार्ज</summary><div class="grid" id="rates"></div></details>
+<details class="panel"><summary>वेटर और सफाई</summary><p>हर पंक्ति में न्यूनतम मेहमान, वेटर, क्लीनर। आखिरी सीमा से आगे प्रति 100 पर 2 वेटर और 1 क्लीनर बढ़ेंगे।</p><textarea required rows="6" id="staff"></textarea></details>
+<details class="panel"><summary>अपग्रेड रेट</summary><p>हर पंक्ति में मेहमान, Premium ₹, Royal ₹। बीच के रेट अपने आप निकलेंगे।</p><textarea required rows="8" id="upgrades"></textarea></details>
+<details class="panel"><summary>बुकिंग का मुनाफा • निजी</summary><label>बिल ₹<input type="number" id="sale" min="0"></label><label>कुल लागत ₹<input type="number" id="cost" min="0"></label><p id="margin"></p></details>
+<footer><div><span id="msg" role="status"></span><button class="primary" id="save">सेव करें</button></div></footer>
+</form></div></main>
+<script type="module" src="catering-admin.mjs"></script></html>
