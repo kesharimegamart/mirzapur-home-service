@@ -10,14 +10,19 @@ const sdkMock=`const venues=${JSON.stringify(mock)}; export const collection=(db
 (async()=>{
  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
  const result=[];
+ const {defaults,quote}=await import('../catering-model.mjs');
+ const ids=['chaat','tandoor'].map(station=>defaults.items.findIndex(i=>i.enabled&&i.station===station));
+ const expected=quote(defaults,{n:100,mode:'full',ids,team:'normal',plates:'china',buffet:true,level:0});
+ const costWords=/transport|ट्रांसपोर्ट|हलवाई|गैस|internal cost|profit/i;
  for(const width of [320,360,390,430,600,768,1280]){
  const context=await browser.newContext({viewport:{width,height:width>700?850:760},isMobile:width<=600,hasTouch:width<=600,deviceScaleFactor:1});
- const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const page=await context.newPage(),errors=[];let sharedQuote='';page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',async route=>{
  const u=new URL(route.request().url());
  if(u.hostname==='www.gstatic.com'&&u.pathname.endsWith('firebase-firestore.js'))return route.fulfill({status:200,contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:sdkMock});
  if(u.pathname.endsWith('/firebase-config.js')&&u.hostname==='mhs.local')return route.fulfill({contentType:'text/javascript',body:'export const db={};'});
  if(u.hostname==='fixture.local'&&u.pathname==='/photo.webp')return route.fulfill({contentType:'image/webp',path:path.join(root,'banquet.webp')});
+ if(u.hostname==='wa.me'){sharedQuote=u.searchParams.get('text')||'';return route.fulfill({status:200,contentType:'text/html',body:'<p>Mock WhatsApp destination – no message sent</p>'});}
  if(u.hostname!=='mhs.local')return route.abort();
  const name=u.pathname==='/'?'index.html':u.pathname.slice(1);
  const file=path.join(root,name);
@@ -39,6 +44,31 @@ const sdkMock=`const venues=${JSON.stringify(mock)}; export const collection=(db
  
  await page.goto('http://mhs.local/catering.html',{waitUntil:'domcontentloaded'});await page.getByRole('button',{name:'Continue →'}).waitFor();await check('catering');
  await page.locator('#date').fill(new Date(Date.now()+86400000*30).toISOString().slice(0,10));await page.locator('#place').fill('Test event location');await page.locator('#next').click();await page.getByRole('heading',{name:'Select Menu',exact:true}).waitFor();await check('menu builder');
+ for(const i of ids){
+  await page.locator('#find').fill(defaults.items[i].name);
+  await page.locator('#items input[value="'+i+'"]').check();
+ }
+ await page.locator('#find').fill('');
+ let body=await page.locator('#crew').innerText();
+ assert.ok(!costWords.test(body),body);
+ assert.match(body,/Service Staff \(Waiters\) – 4/);
+ assert.match(body,/Crockery – 100 Guests/);
+ await page.locator('#next').click();
+ await page.getByRole('heading',{name:'Your Menu & Quote'}).waitFor();
+ body=await page.locator('#bill').innerText();
+ assert.ok(!costWords.test(body),body);
+ for(const label of ['बर्तन सफाई स्टाफ – 2','Live Chaat Counter','Live Tandoor Counter','Buffet Setup'])assert.ok(body.includes(label),label);
+ assert.ok(body.includes('₹'+expected.total.toLocaleString('en-IN')),body);
+ await check('customer quote');
+ if(width===390){
+  await page.locator('#customer').fill('Test Customer');
+  await page.locator('#phone').fill('9876543210');
+  await page.locator('#next').click();
+  await page.getByText('Mock WhatsApp destination – no message sent').waitFor();
+  assert.ok(!costWords.test(sharedQuote),sharedQuote);
+  assert.ok(sharedQuote.includes('Crockery – 100 Guests'));
+  assert.ok(sharedQuote.includes('Total Package Estimate: ₹'+expected.total.toLocaleString('en-IN')));
+ }
  
  result.push({width,...layout,pageErrors:errors.length});await context.close();
  }

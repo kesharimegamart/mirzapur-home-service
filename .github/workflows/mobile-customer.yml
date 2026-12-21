@@ -10,6 +10,8 @@ on:
       - 'events-booking.mjs'
       - 'catering.html'
       - 'catering.css'
+      - 'catering.mjs'
+      - 'catering-customer-services*.mjs'
       - 'tools/mobile-customer-smoke.cjs'
       - '.github/workflows/mobile-customer.yml'
   workflow_dispatch:
@@ -24,6 +26,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Check customer service visibility and pricing
+        run: node catering-customer-services.test.mjs
       - name: Install isolated browser test dependency
         run: |
           npm install --prefix "$RUNNER_TEMP/mobile-test" --no-save playwright

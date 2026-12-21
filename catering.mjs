@@ -1,4 +1,5 @@
-import {defaults,labels,quote} from './catering-model.mjs?v=5'
+import {defaults,quote} from './catering-model.mjs?v=5'
+import {customerServices} from './catering-customer-services.mjs?v=1'
 import {VENUES,EVENTS,serviceApplies,rateReady,booked,packageBreakdown,bookingTerms,escape as safe} from './events-model.mjs?v=8'
 const $=id=>document.getElementById(id),val=id=>$(id).value
 const money=n=>'₹'+n.toLocaleString('en-IN',{maximumFractionDigits:2})
@@ -112,19 +113,8 @@ function chosen(){
  return items.length?[name+' — '+items.join(', ')]:[]
  })
 }
-function arrangements(){
- const services=[]
- if(q.wait>q.women)services.push('नॉर्मल वेटर × '+(q.wait-q.women))
- if(q.women)services.push('लेडीज वेटर × '+q.women)
- if(q.cleaning)services.push('बर्तन सफाई × '+q.cleaning)
- for(const [key,count] of Object.entries(q.units)){
- if(['waiter','lady','cleaner','gas'].includes(key))continue
- services.push(labels[key].split(' /')[0]+' × '+count)
- }
- if(state.plates==='own')services.push('अपने बर्तन')
- if(state.team==='own'&&['full','staff'].includes(state.mode))services.push('अपने वेटर')
- return services
-}
+const arrangements=()=>customerServices(q,state)
+const venueFacilities=()=>selectedVenue()?.facilities||[]
 function services(){
  const serve=['full','staff'].includes(state.mode)
  const select=(id,label,opts)=>'<label>'+label+'<select data-field="'+id+'">'+Object.entries(opts).map(([v,t])=>'<option value="'+v+'" '+(state[id]===v?'selected':'')+'>'+t+'</option>').join('')+'</select></label>'
@@ -136,8 +126,11 @@ function services(){
 function summary(){
  const v=selectedVenue(),p=combined(),known=!v||rateReady(v,'complete');
  return ['MIRZAPUR CATERING & EVENTS • Estimated Quote',val('event')+' • '+val('date')+' '+val('time')+(v?' | '+val('venueSlot'):'')+' • '+val('meal'),locationLabel(),state.n+' guests • '+$('mode').selectedOptions[0].text,
- ...chosen(),...arrangements(),names[q.level]+' • '+upgrades[q.level],
- ...getVenueExtras().map(x=>x.name),totalLabel()+': '+(known?money(p.total):'On request'),
+ '', 'Selected Menu',...chosen(),
+ ...(arrangements().length?['','Included Services',...arrangements()]:[]),
+ 'Service Package: '+names[q.level],...(q.level?[upgrades[q.level]]:[]),
+ ...(venueFacilities().length?['','Venue Facilities',...venueFacilities()]:[]),
+ ...(getVenueExtras().length?['','Selected Extra Services',...getVenueExtras().map(x=>x.name)]:[]),'',totalLabel()+': '+(known?money(p.total):'On request'),
  (catalogueLive?'Availability and final rate subject to confirmation.':'Catalogue not verified — draft estimate, confirm menu rates.')].join('\n')
 }
 function review(){
@@ -145,12 +138,13 @@ function review(){
  const list=values=>values.map(t=>'<div class="line">'+esc(t)+'</div>').join('')
  $('bill').innerHTML='<h2>Your Menu & Quote</h2><p>'+esc([val('event'),val('date'),val('time'),val('meal'),locationLabel(),$('mode').selectedOptions[0].text].join(' • '))+'</p>'+
  row('guests',state.n)+row('Menu Items',q.food.length)+list(chosen())+
- '<h3>Included Service</h3>'+list(arrangements())+'<p>'+names[q.level]+' • '+upgrades[q.level]+'</p>'+
+ (arrangements().length?'<h3>Included Services</h3>'+list(arrangements()):'')+'<p>Service Package: '+names[q.level]+(q.level?' • '+upgrades[q.level]:'')+'</p>'+
+ (venueFacilities().length?'<h3>Venue Facilities</h3>'+list(venueFacilities()):'')+
  (getVenueExtras().length?'<h3>Selected Extra Services</h3>'+list(getVenueExtras().map(s=>s.name)):'')+
  row(totalLabel(),known?money(p.total):'On request')+(!known?'<p class="warn">Final package rate confirmation pending.</p>':'')+
  (over>0?'<p class="warn">बजट से अधिक। मेन्यू या सर्विस बदल सकते हैं।</p>':'')+button('Edit Menu','step 1')
  $('upgrade').innerHTML=!q.eligible||!(c.premium||c.royal)?(state.mode==='full'?'<p>अपग्रेड के लिए हमारी क्रॉकरी, वेटर व बुफे चुनें।</p>':''):
- '<section class="panel"><h2>Service Upgrade</h2><p>खाने का मेन्यू वही रहेगा। पहले से चुने हुए लेडीज वेटर का अंतर घटाया गया है।</p>'+names.map((name,i)=>i===1&&!c.premium||i===2&&!c.royal?'':button((q.level===i?'✓ ':'')+name+'<span>'+upgrades[i]+'</span>','level '+i,i===q.level)).join('')+'</section>'
+ '<section class="panel"><h2>Service Upgrade</h2><p>खाने का मेन्यू वही रहेगा। अपनी पसंद की Service चुनें।</p>'+names.map((name,i)=>i===1&&!c.premium||i===2&&!c.royal?'':button((q.level===i?'✓ ':'')+name+'<span>'+upgrades[i]+'</span>','level '+i,i===q.level)).join('')+'</section>'
 }
 function render(){
  const entered=Number(val('guests'));state.n=Number.isSafeInteger(entered)&&entered>0&&entered<=100000?entered:c.minimum;state.mode=val('mode')
