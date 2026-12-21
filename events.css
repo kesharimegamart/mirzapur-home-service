@@ -71,3 +71,75 @@ body{overflow-wrap:break-word}button,.button{min-height:44px}a:focus-visible,but
 
 /* Single mobile-friendly team login. */
 .admin-shell #gate{max-width:440px;margin:clamp(24px,7vh,70px) auto;padding:24px}.admin-shell #gate h2{font-size:26px;margin-bottom:6px}.admin-shell #gateText{font-size:14px;color:var(--muted);margin:0 0 20px;min-height:22px}.admin-shell #eventLogin button{width:100%;margin-top:8px;min-height:48px}.admin-shell #eventLogin input{font-size:16px}.admin-shell #loadingData{max-width:600px;margin:24px auto}.admin-shell #loadingData h2{margin-bottom:8px}
+
+/* Customer-facing mobile-first polish; the admin screens keep their own layout. */
+.customer-home,.customer-booking{--shadow:0 5px 20px #6511230d}
+.customer-top{background:#fffdf9f7;box-shadow:0 1px 6px #65112308}
+.customer-top .wrap{height:66px}.customer-top .brand{min-width:0}.customer-top .brand span{white-space:nowrap}
+.customer-top .brand img{width:39px;height:39px;flex:none}.customer-top .brand small{margin-top:4px;letter-spacing:1.5px}
+.customer-home .hero{min-height:375px;background-position:63% center;background-image:linear-gradient(90deg,#4b0b1df0 0%,#671126d9 38%,#52102448 73%,#34101a10),url('feast.webp')}
+.customer-home .hero-copy{padding:42px 0;max-width:630px}
+.customer-home .hero h1{font-size:clamp(36px,5vw,64px);max-width:unset;margin:0 0 10px;line-height:1.13}
+.customer-home .hero p{font-size:15px;color:#f9e9dc;margin:0 0 20px;font-weight:500}
+.customer-home .hero .actions{gap:10px}
+.customer-home .hero .actions .button{flex:0 1 158px;font-size:14px;min-height:44px}
+.customer-home .hero-menu-button{background:#fff7ef18;border:1px solid #f6d5a9b0;color:#fff;backdrop-filter:blur(5px)}
+.customer-home .hero-menu-button:hover{background:#8e1535}
+.customer-home .catering-feature{padding:18px 0 0}
+.customer-home .catering-feature-card{position:relative;justify-content:space-between;gap:12px;border-radius:14px;min-height:124px;padding:18px 22px;background-image:linear-gradient(90deg,#4f0b20f0 0%,#73122eda 48%,#6511233d 80%),url('catering.webp');background-position:70% center}
+.customer-home .catering-feature-card h2{font-family:system-ui,sans-serif;font-weight:750;font-size:clamp(23px,3.2vw,35px);line-height:1.15;letter-spacing:-.025em;margin:0 0 5px}
+.customer-home .catering-feature-card p{margin:0;color:#ffedd4;font-size:14px}
+.customer-home .feature-arrow{align-self:center;flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#e8c880;color:var(--deep)}
+.customer-home .section{padding:26px 0 30px}
+.customer-section-heading{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:13px}
+.customer-section-heading h2{margin:0!important}
+.customer-section-heading a{font-size:13px;font-weight:700;color:var(--primary);white-space:nowrap;display:inline-flex;align-items:center;gap:3px;min-height:32px}
+.customer-section-heading a span{font-size:22px;line-height:1}
+.customer-home .venue-card{border-radius:14px;box-shadow:var(--shadow)}
+.customer-home .venue-card .body{padding:14px}.customer-home .venue-card h3{margin:0 0 5px;font-size:18px}
+.customer-home .venue-card .venue-address{font-size:13px;line-height:1.4;margin:0 0 8px}
+.customer-home .venue-card .rate{font-size:15px;font-weight:750;margin:0 0 5px}
+.customer-home .venue-card .rate small{font-size:11px;font-weight:600;color:var(--muted)}
+.customer-home .venue-card .venue-capacity{font-size:12px;color:var(--muted);margin:0 0 8px;font-weight:500}
+.customer-home .venue-actions{gap:7px;margin-top:8px}.customer-home .venue-actions .button{min-height:44px;padding:8px 6px;font-size:12px;margin:0}
+.customer-home .venue-card .photo{height:auto;aspect-ratio:16/9;object-fit:cover}
+.customer-home .event-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.customer-home #events .event-tile{display:block;min-width:0;border-radius:12px;overflow:hidden}
+.customer-home #events .event-tile .photo{width:100%;height:auto;min-height:0;aspect-ratio:16/10;object-fit:cover}
+.customer-home #events .event-tile .body{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:5px;padding:12px}
+.customer-home #events .event-tile h3{font-size:15px;margin:0;line-height:1.25}
+.customer-home #events .event-tile .body>span{color:var(--primary);font-size:22px;font-weight:bold}
+.customer-home .footer{padding:20px 0}.customer-home .footer small,.customer-home .social-link{display:block;margin-top:5px}
+.customer-home .social-link{font-size:12px;color:#f3d69e;text-decoration:underline;text-underline-offset:2px}
+.customer-home .footer .button{font-size:13px;min-height:44px}
+.customer-home #venues,.customer-home #events,.customer-home #contact{scroll-margin-top:78px}
+.customer-booking main{max-width:860px;padding-top:22px}
+.customer-booking .page-title{font-family:system-ui,sans-serif;font-size:clamp(28px,5vw,38px);font-weight:750;letter-spacing:-.025em;margin:0 0 14px}
+.customer-booking .panel{padding:16px;margin:10px 0}
+.customer-booking .panel h2{font-size:19px;margin-bottom:10px}
+.customer-booking .panel h3{font-size:16px;margin:12px 0 8px}
+.customer-booking label{font-size:13px}.customer-booking input,.customer-booking select,.customer-booking textarea{font-size:16px;min-height:44px;padding:9px 10px;margin:4px 0 7px}
+.customer-booking .grid{gap:7px 11px}.customer-booking #venueInfo .sub{font-size:13px;margin:6px 0}
+.customer-booking .media{gap:8px;scroll-snap-type:x mandatory}.customer-booking .media img,.customer-booking .media video{flex:none;scroll-snap-align:start;width:min(76vw,230px);height:130px;object-fit:cover}
+.customer-booking .customer-calendar,.customer-booking .customer-facility{border:1px solid var(--line);border-radius:10px;background:#fffaf9;padding:0 11px;margin:9px 0}
+.customer-booking .customer-calendar summary,.customer-booking .customer-facility summary{font-size:14px;min-height:44px;display:list-item;padding:12px 0}
+.customer-booking #facility p{font-size:13px;line-height:1.4;margin:6px 0}.customer-booking #facility{padding-bottom:9px}
+.customer-booking .checks{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.customer-booking .checks label{align-items:center;min-height:44px;padding:7px;font-size:13px}.customer-booking .checks input{width:17px;min-height:17px;margin:0;flex:none}
+.customer-booking #availability{margin:3px 0;padding:5px 0;font-size:13px;font-weight:650}
+.customer-booking #calendar .day{min-height:40px}.customer-booking #enquire{width:100%;min-height:48px;margin-top:6px}
+.customer-booking #terms p{font-size:13px;margin:7px 0}
+@media(max-width:700px),(hover:none) and (pointer:coarse) and (orientation:portrait) and (max-width:1100px){
+ .customer-home .wrap,.customer-booking .wrap{padding-inline:14px}.customer-top .wrap{height:56px;gap:8px}.customer-top .brand{font-size:13px;gap:7px}.customer-top .brand img{width:34px;height:34px}.customer-top .brand small{font-size:8px;letter-spacing:1.1px;margin-top:3px}
+ .customer-top .mobile-nav{display:block}.customer-top .nav{display:none}.customer-top .mobile-nav summary{background:transparent;color:var(--deep);padding:7px 9px;border:1px solid var(--line);min-height:44px;font-size:12px;gap:5px}.customer-top .mobile-nav nav{top:47px}
+ .customer-home .hero{min-height:214px;background-position:58% center}.customer-home .hero-copy{padding:24px 0;max-width:380px}.customer-home .hero h1{font-size:clamp(26px,7.2vw,37px);letter-spacing:-.025em;line-height:1.13;margin:0 0 8px}.customer-home .hero p{font-size:12px;font-weight:500;line-height:1.35;max-width:260px;margin:0 0 15px}
+ .customer-home .hero .actions{grid-template-columns:1fr 1fr;width:min(100%,330px);gap:8px}.customer-home .hero .actions .button{font-size:13px;padding:10px 5px;min-height:44px;border-radius:8px}
+ .customer-home .catering-feature{padding-top:12px}.customer-home .catering-feature-card{min-height:89px;padding:12px 14px;border-radius:12px;gap:10px;background-position:73% center}.customer-home .catering-feature-card h2{font-size:clamp(18px,5.1vw,22px);max-width:250px;line-height:1.15;margin:0 0 4px}.customer-home .catering-feature-card p{font-size:12px;line-height:1.25}.customer-home .feature-arrow{width:34px;height:34px}
+ .customer-home .section{padding:18px 0 21px}.customer-home .section h2{font-size:21px}.customer-section-heading{margin-bottom:9px;gap:6px}.customer-section-heading a{font-size:11px}
+ .customer-home .cards{grid-template-columns:1fr;gap:9px}.customer-home .venue-card .body{padding:12px}.customer-home .venue-card h3{font-size:16px;line-height:1.2;margin-bottom:4px}.customer-home .venue-card .venue-address{font-size:12px;margin:0 0 5px}.customer-home .venue-card .rate{font-size:14px;margin-bottom:4px}.customer-home .venue-card.no-photo{border-top:2px solid var(--primary)}
+ .customer-home .venue-card:not(.no-photo){display:grid;grid-template-columns:minmax(96px,34%) minmax(0,1fr)}.customer-home .venue-card:not(.no-photo) .photo{height:100%;aspect-ratio:auto;min-height:140px;object-fit:cover}.customer-home .venue-card:not(.no-photo) .body{padding:10px}.customer-home .venue-card:not(.no-photo) .venue-actions{grid-template-columns:1fr;gap:5px}.customer-home .venue-card .venue-actions .button{min-height:44px;padding:7px 4px;font-size:12px}
+ .customer-home .event-tiles{gap:7px}.customer-home #events .event-tile{border-radius:10px}.customer-home #events .event-tile .photo{aspect-ratio:1.24}.customer-home #events .event-tile .body{padding:8px 6px;min-height:55px;gap:2px}.customer-home #events .event-tile h3{font-size:11px;line-height:1.25;overflow-wrap:anywhere}.customer-home #events .event-tile .body>span{font-size:18px}
+ .customer-home{padding-bottom:calc(59px + env(safe-area-inset-bottom))}.customer-home .mobile-bottom{gap:5px;padding:4px 10px calc(4px + env(safe-area-inset-bottom));grid-template-columns:repeat(4,minmax(0,1fr))}.customer-home .mobile-bottom a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:48px;font-size:10px;font-weight:700;border-radius:10px;line-height:1.15;color:#79505b}.customer-home .mobile-bottom a svg{width:20px;height:20px}.customer-home .mobile-bottom a[aria-current=page]{background:#f7e7e9;color:var(--primary)}.customer-home .mobile-bottom a:last-child{background:var(--primary);color:white}
+ .customer-home #venues,.customer-home #events,.customer-home #contact{scroll-margin-top:64px}.customer-home .footer .wrap{gap:12px}.customer-home .footer strong{font-size:13px}.customer-home .footer .actions{gap:6px}
+ .customer-booking .top .button{min-height:40px;padding:8px 12px;font-size:12px}.customer-booking main{padding-top:14px;padding-bottom:20px}.customer-booking .page-title{font-size:25px;margin:0 0 9px}.customer-booking .panel{padding:12px;margin:8px 0;border-radius:12px}.customer-booking .panel h2{font-size:18px}.customer-booking .grid{gap:7px}.customer-booking input,.customer-booking select{padding:8px 7px}.customer-booking .media img,.customer-booking .media video{height:116px}
+}
+@media(max-width:350px){.customer-home .wrap,.customer-booking .wrap{padding-inline:10px}.customer-home .hero h1{font-size:25px}.customer-top .brand small{letter-spacing:.6px}.customer-section-heading a{font-size:10px}.customer-home #events .event-tile h3{font-size:10px}.customer-booking .grid label{font-size:12px}}

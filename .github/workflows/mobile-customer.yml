@@ -1,0 +1,33 @@
+name: MHS customer mobile layout
+on:
+  push:
+    branches: [main, events-upgrade]
+    paths:
+      - 'index.html'
+      - 'event-booking.html'
+      - 'events*.css'
+      - 'events-home.mjs'
+      - 'events-booking.mjs'
+      - 'catering.html'
+      - 'catering.css'
+      - 'tools/mobile-customer-smoke.cjs'
+      - '.github/workflows/mobile-customer.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated browser test dependency
+        run: |
+          npm install --prefix "$RUNNER_TEMP/mobile-test" --no-save playwright
+          "$RUNNER_TEMP/mobile-test/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Check isolated customer pages at phone and desktop sizes
+        run: |
+          NODE_PATH="$RUNNER_TEMP/mobile-test/node_modules" node tools/mobile-customer-smoke.cjs
