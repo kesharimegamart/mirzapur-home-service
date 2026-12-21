@@ -1,7 +1,7 @@
 import {defaults,quote} from './catering-model.mjs?v=5'
 import {customerServices} from './catering-customer-services.mjs?v=1'
 import {VENUES,EVENTS,serviceApplies,rateReady,booked,packageBreakdown,bookingTerms,escape as safe} from './events-model.mjs?v=8'
-import {includedItems,extraChoices,renderExtraChoices,updateExtraInput,readSelections,selectedServices,parseSelections} from './venue-packages.mjs?v=1'
+import {includedItems,combinedExtraChoices,renderExtraChoices,updateExtraInput,readSelections,selectedServices,parseSelections} from './venue-packages.mjs?v=2-master'
 const $=id=>document.getElementById(id),val=id=>$(id).value
 const money=n=>'₹'+n.toLocaleString('en-IN',{maximumFractionDigits:2})
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
@@ -9,7 +9,7 @@ const names=['Standard','Premium','Royal']
 const upgrades=['मौजूदा व्यवस्था','सभी वेटर लेडीज • बेहतर क्रॉकरी, बुफे और टेबल कवर • selected हुए पेय की वेलकम सर्विंग','Premium के साथ फूलों की सजावट और इवेंट सुपरवाइजर']
 const state={ids:[],team:'normal',plates:'china',buffet:true,level:0}
 let c=defaults,groups=c.groups,step=0,q,phone='',db,fs
-let catalogueLive=false,venues=VENUES,venueSlots={},slotsKnown=false,venueLoaded=false,choices=[],extraScope='',prefill=true,combinedPrice
+let catalogueLive=false,venues=VENUES,venueSlots={},slotsKnown=false,venueLoaded=false,choices=[],extraScope='',extraContext='',prefill=true,combinedPrice
 const params=new URLSearchParams(location.search),ownEvents=[...EVENTS,'Bhandara'];
 const selectedVenue=()=>venues.find(v=>v.id===val('venueSelect'))||null;
 const getVenueExtras=()=>{const chosen=readSelections($('venueExtras'),choices);return chosen?selectedServices(choices,chosen):[]};
@@ -22,9 +22,15 @@ function venueOptions(){
  eventOptions(val('event')||params.get('event'));
 }
 function updateVenueUI(){
- const v=selectedVenue(),eligible=extraChoices(v,val('event')),scope=JSON.stringify([v?.id||'',val('event'),eligible]);
+ const v=selectedVenue(),eligible=combinedExtraChoices(v,val('event'),catalogueLive?c.masterServices:[]),context=JSON.stringify([v?.id||'',val('event')]),scope=JSON.stringify([context,eligible]);
  const willPrefill=prefill&&venueLoaded&&v&&v.id===params.get('venue')&&val('event')===params.get('event');
- if(scope!==extraScope||willPrefill){choices=eligible;renderExtraChoices($('venueExtras'),choices,willPrefill?parseSelections(params.get('extras'),choices):new Map());extraScope=scope;if(willPrefill)prefill=false}
+ if(scope!==extraScope||willPrefill){
+  const old=context===extraContext?(readSelections($('venueExtras'),choices)||new Map()):new Map();
+  if(willPrefill)for(const [k,n] of parseSelections(params.get('extras'),eligible))old.set(k,n);
+  choices=eligible;renderExtraChoices($('venueExtras'),choices,old);extraScope=scope;extraContext=context;
+  if(willPrefill&&(catalogueLive||!String(params.get('extras')).includes('master-')))prefill=false;
+ }
+ $('venueExtrasBox').hidden=!choices.length;
  $('venueDetails').hidden=!v;$('ownAddress').hidden=!!v;$('place').disabled=!!v;
  if(v){
   $('venueAddress').textContent=v.address;
@@ -33,8 +39,7 @@ function updateVenueUI(){
   $('venueAvailability').classList.toggle('warn',venueBusy());
   $('venueIncluded').innerHTML=[...includedItems(v,val('event')),...bookingTerms(v.terms||[])].map(t=>'<p>'+safe(t)+'</p>').join('');
   $('venueFacilities').hidden=!$('venueIncluded').innerHTML;
-  $('venueExtrasBox').hidden=!choices.length;
- }else{$('venueAvailability').textContent='';$('venueExtrasBox').hidden=true}
+ }else{$('venueAvailability').textContent=''}
 
 }
 function combined(){const v=selectedVenue();return packageBreakdown(v&&rateReady(v,'complete')?v:null,'complete',state.n,getVenueExtras(),q.total)}
@@ -133,20 +138,21 @@ function summary(){
 }
 function review(){
  const p=combined(),v=selectedVenue(),known=!v||rateReady(v,'complete'),budget=+val('budget'),over=budget&&known?p.total-budget:0
+ const validExtras=readSelections($('venueExtras'),choices)!==null;
  const list=values=>values.map(t=>'<div class="line">'+esc(t)+'</div>').join('')
  $('bill').innerHTML='<h2>Your Menu & Quote</h2><p>'+esc([val('event'),val('date'),val('time'),val('meal'),locationLabel(),$('mode').selectedOptions[0].text].join(' • '))+'</p>'+
  row('guests',state.n)+row('Menu Items',q.food.length)+list(chosen())+
  (arrangements().length?'<h3>Included Services</h3>'+list(arrangements()):'')+'<p>Service Package: '+names[q.level]+(q.level?' • '+upgrades[q.level]:'')+'</p>'+
  (venueFacilities().length?'<h3>Venue Facilities</h3>'+list(venueFacilities()):'')+
  (getVenueExtras().length?'<h3>Selected Extra Services</h3>'+list(getVenueExtras().map(s=>s.name)):'')+
- row(totalLabel(),known?money(p.total):'On request')+(!known?'<p class="warn">Final package rate confirmation pending.</p>':'')+
+ row(totalLabel(),!validExtras?'Check quantity':known?money(p.total):'On request')+(!known?'<p class="warn">Final package rate confirmation pending.</p>':'')+
  (over>0?'<p class="warn">बजट से अधिक। मेन्यू या सर्विस बदल सकते हैं।</p>':'')+button('Edit Menu','step 1')
  $('upgrade').innerHTML=!q.eligible||!(c.premium||c.royal)?(state.mode==='full'?'<p>अपग्रेड के लिए हमारी क्रॉकरी, वेटर व बुफे चुनें।</p>':''):
  '<section class="panel"><h2>Service Upgrade</h2><p>खाने का मेन्यू वही रहेगा। अपनी पसंद की Service चुनें।</p>'+names.map((name,i)=>i===1&&!c.premium||i===2&&!c.royal?'':button((q.level===i?'✓ ':'')+name+'<span>'+upgrades[i]+'</span>','level '+i,i===q.level)).join('')+'</section>'
 }
 function render(){
  const entered=Number(val('guests'));state.n=Number.isSafeInteger(entered)&&entered>0&&entered<=100000?entered:c.minimum;state.mode=val('mode')
- updateVenueUI();const v=selectedVenue(),minimum=Math.max(c.minimum,v?.minGuests||1);
+ updateVenueUI();const v=selectedVenue(),validExtras=readSelections($('venueExtras'),choices)!==null,minimum=Math.max(c.minimum,v?.minGuests||1);
  $('guests').min=minimum;$('guests').max=v?.capacity||100000;
  q=quote(c,state);state.level=q.level;combinedPrice=combined();
  $('min').textContent='Minimum '+minimum+' guests'
@@ -164,9 +170,9 @@ function render(){
  }
  if(step!==2){$('bill').replaceChildren();$('upgrade').replaceChildren();$('feedback').textContent=''}
  if(step===2)review()
- $('amount').innerHTML=step===2?'<b>'+(!v||rateReady(v,'complete')?money(combinedPrice.total):'On request')+'</b>Total Package Estimate':step===1?'<b>'+state.n+' guests</b>'+q.food.length+' items selected':'<b>Book Your Menu</b>'
+ $('amount').innerHTML=step===2?'<b>'+(!validExtras?'Check quantity':!v||rateReady(v,'complete')?money(combinedPrice.total):'On request')+'</b>Total Package Estimate':step===1?'<b>'+state.n+' guests</b>'+q.food.length+' items selected':'<b>Book Your Menu</b>'
  $('next').textContent=['Continue →','View Quote →',phone?'Send on WhatsApp':'Copy Quote'][step]
- $('next').disabled=step===2&&(!c.open||venueBusy())
+ $('next').disabled=step===2&&(!c.open||venueBusy()||!validExtras);$('copy').disabled=$('print').disabled=!validExtras
  $('notice').textContent=!c.open?'अभी बुकिंग बंद है।':step===2&&!catalogueLive?'Menu rates: confirmation pending.':''
 }
 function go(i){
@@ -181,7 +187,7 @@ $('details').oninput=e=>{if(e.target.closest('#venueExtras')||['venueSelect','ev
 $('venueSelect').onchange=()=>{prefill=false;eventOptions(val('event'));$('date').setCustomValidity('');render()};
 $('event').onchange=()=>{prefill=false;render()};
 $('venueSlot').onchange=()=>{$('time').value=val('venueSlot')==='morning'?'11:00':val('venueSlot')==='full'?'06:00':'19:00';$('date').setCustomValidity('');$('time').setCustomValidity('');render()};
-$('venueExtras').onchange=e=>{updateExtraInput($('venueExtras'),e.target);render()};
+$('venueExtras').onchange=e=>{updateExtraInput($('venueExtras'),e.target);render()};$('venueExtras').oninput=e=>{if(e.target.hasAttribute('data-extra-qty'))render()};
 
 $('details').onsubmit=e=>{e.preventDefault();go(1)}
 $('mode').onchange=()=>{
@@ -208,10 +214,11 @@ async function copy(text){
  try{await navigator.clipboard.writeText(text);$('feedback').textContent='कॉपी हो गया।'}
  catch{$('feedback').textContent=text}
 }
-$('copy').onclick=()=>copy(summary())
+$('copy').onclick=()=>{if(readSelections($('venueExtras'),choices)!==null)copy(summary())}
 $('contact').onsubmit=e=>e.preventDefault()
 $('next').onclick=async()=>{
  if(step<2)return go(step+1)
+ if(readSelections($('venueExtras'),choices)===null)return;
  if(!c.open||!validateDetails()||venueBusy()){go(0);return}if(!$('contact').reportValidity())return
  const message=summary()+'\n'+val('customer')+' • '+val('phone')
  if(phone)location.href='https://wa.me/'+phone+'?text='+encodeURIComponent(message)

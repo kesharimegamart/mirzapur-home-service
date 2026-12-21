@@ -1,3 +1,4 @@
+import {publicMasterServices} from './master-services.mjs?v=1';
 // Only the admin-side publisher reads the cost catalogue.
 export function selling(cost,margin){
  if(!Number.isFinite(cost)||cost<0||!Number.isFinite(margin)||margin<0||margin>=100)throw Error('Invalid pricing')
@@ -10,5 +11,6 @@ export function compile(c){
  const rates=Object.fromEntries(Object.entries(c.rates).map(([k,v])=>[k,price(v)]))
  const labour=c.labour.map(([n,v])=>[n,price(v)])
  const upgrades=c.upgrades.map(([n,p,r])=>[n,price(p),price(r)])
- return {version:5,groups:c.groups,items,rates,labour,upgrades,staff:c.staff,share:c.share,minimum:c.minimum,open:c.open,closedDates:c.closedDates,premium:c.premium,royal:c.royal}
+ return {version:5,masterServices:publicMasterServices(c.masterServices),groups:c.groups,items,rates,labour,upgrades,staff:c.staff,share:c.share,minimum:c.minimum,open:c.open,closedDates:c.closedDates,premium:c.premium,royal:c.royal}
 }
+

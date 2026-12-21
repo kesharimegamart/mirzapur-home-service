@@ -12,15 +12,19 @@ const sessionMock='const u={uid:"fixture-user",email:"fixture@example.invalid"};
 const sdk=(defaults)=>`
  const venues=${JSON.stringify(mock)},records=[],staffRecords=[],admin=location.pathname.endsWith('event-admin.html'),agent=new URLSearchParams(location.search).get('role')==='agent';
  const team={active:true,role:'manager',name:'Test Agent',email:'fixture@example.invalid',canConfirm:true};
+ const master=[{id:'coffee-machine',name:'Coffee Machine',category:'Food & Live Counters',unit:'set',price:2500,active:true},{id:'dosa-tawa',name:'Dosa Tawa',category:'Food & Live Counters',unit:'set',price:null,active:true},{id:'heater',name:'Room / Outdoor Heater',category:'Utilities & Comfort',unit:'piece',price:0,active:true},{id:'fan',name:'Pedestal Fan',category:'Utilities & Comfort',unit:'piece',price:1500,active:false}];
+ const original=${JSON.stringify(defaults)};
+ const configs={public:{config:{open:true,json:JSON.stringify({...original,masterServices:master})},updatedAt:{toMillis:()=>100}},private:{config:{json:JSON.stringify({...original,margin:40,masterServices:master})},updatedAt:{toMillis:()=>100}}};
+
  export const collection=(db,id)=>({col:id,id});export const query=q=>q;export const where=()=>{};
  export const doc=(db,col,id)=>db.col?{col:db.col,id:col||'test-booking'}:{col,id};
  export const getDocsFromServer=async q=>({metadata:{fromCache:false},docs:(q.col==='eventVenues'?venues:q.col==='eventBookings'?records:q.col==='eventStaffBookings'?staffRecords:[]).map(v=>({id:v.id,data:()=>v}))});
- const value=q=>q.col==='businessSettings'?{whatsappEnabled:true,serviceWhatsApp:'918810916070'}:q.col==='admins'&&!agent?{active:true}:q.col==='eventTeam'&&agent?team:q.col==='cateringConfig'&&admin?{config:{json:${JSON.stringify(JSON.stringify(defaults))}}}:undefined;
+ const value=q=>q.col==='businessSettings'?{whatsappEnabled:true,serviceWhatsApp:'918810916070'}:q.col==='admins'&&!agent?{active:true}:q.col==='eventTeam'&&agent?team:q.col==='cateringConfig'&&(q.id==='public'||admin&&!agent)?configs[q.id]:undefined;
  export const getDocFromServer=async q=>({exists:()=>value(q)!==undefined,data:()=>value(q),metadata:{fromCache:false}});
  export const onSnapshot=(q,...args)=>{const cb=args.find(x=>typeof x==='function');(q.col==='eventTeam'&&q.id==='fixture-user'?getDocFromServer(q):getDocsFromServer(q)).then(cb);return ()=>{}};
  export const serverTimestamp=()=>null;
  export const setDoc=async(ref,data)=>{window.__mockVenueSaved=data;const v={...data,id:ref.id},i=venues.findIndex(x=>x.id===ref.id);if(i>=0)venues[i]=v;else venues.push(v)};
- export const runTransaction=async(db,fn)=>{const writes=[];await fn({get:async()=>({data:()=>undefined,exists:()=>false}),set:(ref,data)=>writes.push({ref,data}),delete:()=>{}});window.__mockBookingWrites=writes;for(const {ref,data} of writes){if(ref.col==='eventBookings')records.push({...data,id:ref.id});if(ref.col==='eventStaffBookings')staffRecords.push({...data,id:ref.id})}};
+ export const runTransaction=async(db,fn)=>{const writes=[];await fn({get:async ref=>({data:()=>value(ref),exists:()=>value(ref)!==undefined}),set:(ref,data)=>writes.push({ref,data}),delete:()=>{}});if(writes.some(w=>w.ref.col==='cateringConfig')){window.__mockConfigWrites=writes;for(const {ref,data} of writes)configs[ref.id]={...data,updatedAt:{toMillis:()=>101}};}else window.__mockBookingWrites=writes;for(const {ref,data} of writes){if(ref.col==='eventBookings')records.push({...data,id:ref.id});if(ref.col==='eventStaffBookings')staffRecords.push({...data,id:ref.id})}};
  `;
 (async()=>{
  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
@@ -80,6 +84,21 @@ const sdk=(defaults)=>`
  assert.ok(body.includes('₹'+expected.total.toLocaleString('en-IN')),body);
  await check('customer quote');
  if(width===390){
+  // Customer master extras are optional, positive and available at the final step.
+  await page.locator('#venueExtras [data-extra-key="master-coffee-machine"]').waitFor();
+  assert.equal(await page.locator('#venueExtras [data-extra-key="master-dosa-tawa"]').count(),0);
+  assert.equal(await page.locator('#venueExtras [data-extra-key="master-heater"]').count(),0);
+  assert.equal(await page.locator('#venueExtras [data-extra-key="master-fan"]').count(),0);
+  assert.ok(!(await page.locator('#venueExtras').innerText()).includes('₹'));
+  await page.locator('#venueExtras [data-extra-key="master-coffee-machine"]').check();
+  await page.locator('#venueExtras [data-extra-qty="master-coffee-machine"]').fill('2');
+  assert.ok((await page.locator('#amount').innerText()).includes('₹'+(expected.total+5000).toLocaleString('en-IN')));
+  await page.locator('#venueExtras [data-extra-qty="master-coffee-machine"]').fill('');
+  assert.ok(await page.locator('#next').isDisabled());
+  await page.locator('#venueExtras [data-extra-qty="master-coffee-machine"]').fill('2');
+  await page.locator('#copy').click();
+  assert.match(await page.evaluate(()=>window.__mockCopiedQuote),/Coffee Machine × 2 sets/);
+  await page.locator('#venueExtras [data-extra-key="master-coffee-machine"]').uncheck();
   // Copy and WhatsApp use the same summary() text. Verify it without external navigation.
   await page.locator('#copy').click();
   const sharedQuote=await page.evaluate(()=>window.__mockCopiedQuote||document.querySelector('#feedback').textContent);
@@ -105,14 +124,14 @@ const sdk=(defaults)=>`
   await page.locator('#services [data-extra-key="0"]').check();
   await page.locator('#type').selectOption('complete');
   await page.locator('#enquire').click();
-  await page.locator('#venueExtras [data-extra-qty="2"]').waitFor();
-  assert.equal(await page.locator('#venueExtras [data-extra-qty="2"]').inputValue(),'50');
-  assert.ok(await page.locator('#venueExtras [data-extra-key="0"]').isChecked());
   await page.locator('#next').click();
   await page.getByRole('heading',{name:'Select Menu',exact:true}).waitFor();
   for(const i of ids){await page.locator('#find').fill(defaults.items[i].name);await page.locator('#items input[value="'+i+'"]').check()}
   await page.locator('#next').click();
   await page.getByRole('heading',{name:'Your Menu & Quote'}).waitFor();
+  await page.locator('#venueExtras [data-extra-qty="2"]').waitFor();
+  assert.equal(await page.locator('#venueExtras [data-extra-qty="2"]').inputValue(),'50');
+  assert.ok(await page.locator('#venueExtras [data-extra-key="0"]').isChecked());
   body=await page.locator('#bill').innerText();
   assert.match(body,/Chairs — 100/);assert.match(body,/Extra Chairs × 50/);
   assert.ok(body.includes('₹'+(expected.total+34000).toLocaleString('en-IN')),body);
@@ -134,6 +153,20 @@ const sdk=(defaults)=>`
   assert.ok(savedVenue.services.some(s=>s.name==='AC Hall'&&s.included&&s.quantity===2&&s.price===0));
   assert.ok(savedVenue.services.some(s=>s.name==='Tables'&&s.unit==='piece'&&s.price===50));
   assert.ok(savedVenue.facilities.includes('6 Guest Rooms'));
+  // Master settings are owner-only; existing menu/config remains untouched.
+  await page.goto('http://mhs.local/event-admin.html?tab=extras&role=owner',{waitUntil:'domcontentloaded'});
+  await page.locator('#msSearch').waitFor();
+  await page.locator('#msSearch').fill('Dosa Tawa');
+  const dosa=page.locator('#msRows input[data-ms="price"]');await dosa.waitFor();
+  assert.equal(await dosa.inputValue(),'');await dosa.fill('1800');
+  await page.locator('#msSave').click();
+  await page.waitForFunction(()=>!!window.__mockConfigWrites);
+  const configWrites=await page.evaluate(()=>window.__mockConfigWrites);
+  const published=JSON.parse(configWrites.find(w=>w.ref.id==='public').data.config.json);
+  assert.equal(published.items.length,defaults.items.length);
+  assert.ok(published.masterServices.some(x=>x.id==='dosa-tawa'&&x.price===1800));
+  assert.ok(!published.masterServices.some(x=>['heater','fan'].includes(x.id)));
+  await check('master owner editor');
   // Agent can quote, negotiate, save and retain original/actual amounts without owner access.
   await page.goto('http://mhs.local/event-admin.html?tab=booking&role=agent',{waitUntil:'domcontentloaded'});
   await page.locator('#booking:not([hidden])').waitFor();
@@ -178,13 +211,18 @@ const sdk=(defaults)=>`
    await check('agent quote details');
    await page.locator('#aqNext').click();
    for(const i of ids){await page.locator('#aqSearch').fill(defaults.items[i].name);await page.locator('#aqItems [data-item="'+i+'"]').check()}
+   await check('agent menu');
+   await page.locator('#aqNext').click();await page.locator('#aqReview:not([hidden])').waitFor();
    if(!own){
     await page.locator('#aqExtras [data-extra-key="2"]').check();await page.locator('#aqExtras [data-extra-qty="2"]').fill('50');
     await page.locator('#aqExtras [data-extra-key="0"]').check();
    }
-   await check('agent menu');
-   await page.locator('#aqNext').click();await page.locator('#aqReview:not([hidden])').waitFor();
-   const original=expected.total+(own?0:34000);
+   assert.ok(await page.locator('[data-page="extras"][data-owner]').first().isHidden());
+   assert.equal(await page.locator('#aqExtras [data-extra-key="master-dosa-tawa"]').count(),0);
+   assert.ok(!(await page.locator('#aqExtras').innerText()).includes('₹'));
+   await page.locator('#aqExtras [data-extra-key="master-coffee-machine"]').check();
+   await page.locator('#aqExtras [data-extra-qty="master-coffee-machine"]').fill('2');
+   const original=expected.total+(own?0:34000)+5000;
    assert.match(await page.locator('#aqTotal').innerText(),new RegExp('₹'+original.toLocaleString('en-IN')));
    assert.ok(!costWords.test(await page.locator('#aqReview').innerText()));
    await page.locator('#aqCopy').click();
@@ -200,7 +238,7 @@ const sdk=(defaults)=>`
    await page.locator('#saveBooking').click();await page.waitForFunction(()=>!!window.__mockBookingWrites);
    const quoteWrites=await page.evaluate(()=>window.__mockBookingWrites);
    const qBooking=quoteWrites.find(w=>w.ref.col==='eventBookings').data;
-   assert.equal(qBooking.original,original);assert.equal(qBooking.amount,original-1000);
+   assert.equal(qBooking.original,original);assert.equal(qBooking.amount,original-1000);assert.ok(qBooking.services.some(s=>s.name==='Coffee Machine × 2 sets'&&s.price===5000));
    assert.ok(qBooking.facilities.some(x=>x.includes('Waiters')));
    assert.equal(quoteWrites.filter(w=>w.ref.col==='eventSlots').length,own?0:2);
    if(own)assert.equal(qBooking.address,'Test Customer Address');

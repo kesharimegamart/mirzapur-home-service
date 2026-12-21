@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import {MASTER_PRESETS,adminMasterServices,publicMasterServices,validateMasterServices,saveMasterServices} from './master-services.mjs';
+import {combinedExtraChoices,selectedServices,parseSelections,bookingServiceChoices,renderExtraChoices} from './venue-packages.mjs';
+import {compile} from './catering-pricing.mjs';
+import {initialDraft} from './catering-sync.mjs';
+import {defaults} from './catering-model.mjs';
+import {packageBreakdown} from './events-model.mjs';
+const rate=(id,price,active=true)=>({...MASTER_PRESETS.find(x=>x.id===id),price,active});
+const data=[rate('coffee-machine',2500),rate('chairs',20),rate('dosa-tawa',null),rate('heater',0),rate('fan',1200,false),rate('dj',3500)];
+assert.equal(publicMasterServices(MASTER_PRESETS).length,0);
+assert.deepEqual(publicMasterServices(data).map(x=>x.id),['coffee-machine','chairs','dj']);
+assert(adminMasterServices(data).some(x=>x.id==='dosa-tawa'&&x.price===null));
+assert.throws(()=>validateMasterServices([...data,{...rate('chairs',30),id:'other-id',name:'Normal Chair'}]));
+const own=combinedExtraChoices(null,'Birthday',data);
+const picked=selectedServices(own,parseSelections('master-coffee-machine:2,master-chairs:50',own));
+assert.equal(packageBreakdown(null,'complete',100,picked,60000).total,66000);
+const v={platePrice:200,facilities:['100 Chairs','DJ'],services:[{name:'Extra Chairs',price:30,unit:'piece',events:[]},{name:'Not Priced',price:0,unit:'piece'}]};
+const venue=combinedExtraChoices(v,'Birthday',data);
+assert.deepEqual(venue.map(x=>x.key),['0','master-coffee-machine']); // Local chair rate; included DJ isn't charged.
+assert.equal(selectedServices(venue,parseSelections('0:50,master-coffee-machine:2',venue)).reduce((a,b)=>a+b.price,0),6500);
+const noOverride=combinedExtraChoices({facilities:['100 Chairs']},'Birthday',data);
+assert(noOverride.some(x=>x.key==='master-chairs')); // Additional chairs beyond 100.
+const history=bookingServiceChoices(null,'Birthday',picked,[rate('coffee-machine',3500),rate('chairs',50)]);
+assert.deepEqual(selectedServices(history.choices,history.selected),picked);
+const rendered={innerHTML:''};renderExtraChoices(rendered,own,parseSelections('master-coffee-machine:2',own));assert(!rendered.innerHTML.includes('₹')&&!rendered.innerHTML.includes('2500'));
+const draft=initialDraft(defaults);draft.masterServices=data;const compiled=compile(draft);
+assert.equal(compiled.masterServices[0].price,2500);assert.equal(compiled.masterServices.length,3);
+let writes=[];
+const pub={config:{open:true,json:JSON.stringify({items:[{name:'Existing dish'}],rates:{waiter:100},masterServices:[]})},updatedAt:{toMillis:()=>101}};
+const priv={config:{json:JSON.stringify({margin:40,items:[{name:'Existing dish',rate:60}],masterServices:[]})},updatedAt:{toMillis:()=>101}};
+const sdk={doc:(_db,_col,id)=>id,serverTimestamp:()=>42,runTransaction:async(_db,fn)=>fn({get:async id=>({exists:()=>true,data:()=>id==='public'?pub:priv}),set:(ref,data)=>writes.push({ref,data})})};
+await saveMasterServices(sdk,{},data,101);
+assert.equal(writes.length,2);
+const p=JSON.parse(writes[0].data.config.json),d=JSON.parse(writes[1].data.config.json);
+assert.equal(p.rates.waiter,100);assert.equal(d.margin,40);assert.equal(p.items[0].name,'Existing dish');assert.equal(d.items[0].rate,60);assert.equal(p.masterServices.length,3);assert.equal(d.masterServices.length,6);
+await assert.rejects(saveMasterServices(sdk,{},data,100));
+console.log('Master services: positive rates only, no duplicate venue charges, quantity totals, direct rates, preserved catalogue, stale write blocked.');

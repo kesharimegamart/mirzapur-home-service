@@ -1,6 +1,6 @@
 <!doctype html><html lang="hi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#a71935"><title>Book Your Menu • Mirzapur Catering & Events</title>
-<link rel="stylesheet" href="catering.css?v=11-packages">
+<link rel="stylesheet" href="catering.css?v=12-master">
 <body class="party"><header><a href="./" class="catering-brand" aria-label="Back to Mirzapur Catering & Events"><span class="catering-back" aria-hidden="true">‹</span><img src="events-logo.svg?v=4" alt="" width="34" height="34"><span>Mirzapur<small>CATERING &amp; EVENTS</small></span></a><span class="veg">Pure Veg</span></header>
 <main>
 <section class="hero">
@@ -18,7 +18,7 @@
 <label>Date<input type="date" required id="date"></label>
 <label>Start Time<input required type="time" id="time" value="19:00"></label></div>
 <label>Venue / Location<select id="venueSelect"><option value="">My Own Location</option></select></label>
-<div id="venueDetails" hidden><p id="venueAddress"></p><div><label>Time Slot<select id="venueSlot"><option value="morning">Morning</option><option value="evening" selected>Evening</option><option value="full">Full day</option></select></label></div><p id="venueAvailability" role="status"></p><details id="venueFacilities" hidden><summary>Included Facilities & Terms</summary><div id="venueIncluded"></div></details><div id="venueExtrasBox" hidden><h3>Extra Services</h3><div id="venueExtras"></div></div></div>
+<div id="venueDetails" hidden><p id="venueAddress"></p><div><label>Time Slot<select id="venueSlot"><option value="morning">Morning</option><option value="evening" selected>Evening</option><option value="full">Full day</option></select></label></div><p id="venueAvailability" role="status"></p><details id="venueFacilities" hidden><summary>Included Facilities & Terms</summary><div id="venueIncluded"></div></details></div>
 <label id="ownAddress">Event Address<input required maxlength="180" id="place" placeholder="मोहल्ला, लैंडमार्क, शहर" pattern=".*\S.*"></label>
 <label>Catering Service<select id="mode"><option value="full">Full Catering</option><option value="delivery">Food Delivery</option><option value="cook">On-site Cooking</option><option value="staff">Staff & Equipment Only</option></select></label>
 <p id="min"></p></form>
@@ -29,12 +29,12 @@
 <div id="items"></div></section>
 <section class="panel"><h2>Service Arrangements</h2><div id="services"></div><div id="crew"></div></section>
 </div>
-<div id="review" hidden><section class="panel" id="bill"></section><section id="upgrade"></section>
+<div id="review" hidden><section class="panel" id="bill"></section><section id="upgrade"></section><section class="panel" id="venueExtrasBox" hidden><h2>Additional Services <small class="optional-label">Optional</small></h2><p class="sub">Choose only extra items and quantities needed beyond your included services.</p><div id="venueExtras"></div></section>
 <section class="panel"><h2>Get a Quote</h2><form id="contact"><label>Name<input id="customer" required maxlength="60" pattern=".*\S.*"></label><label>Mobile<input id="phone" required inputmode="tel" pattern="[6-9][0-9]{9}" maxlength="10" placeholder="10 अंक"></label></form>
 <p>बुकिंग टीम की पुष्टि और एडवांस के बाद पक्की होगी।</p>
 <button id="copy">Copy Quote</button> <button id="print">Print / PDF</button><p id="feedback" role="status"></p></section></div>
 <p id="notice" role="status"></p>
 </main><footer><div><span id="amount"></span><button class="primary" id="next">Continue →</button></div></footer>
-<script type="module" src="catering.mjs?v=13-packages"></script></body></html>
+<script type="module" src="catering.mjs?v=14-master"></script></body></html>
 
 

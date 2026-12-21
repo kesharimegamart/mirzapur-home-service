@@ -6,6 +6,7 @@ const icons={
  records:'M8 4H5v17h14V4h-3M9 4V2h6v4H9zM8 11h8m-8 5h8',
  more:'M4 6h16M4 12h16M4 18h16',
  venues:'M3 21h18M5 21V9l7-6 7 6v12M9 21v-7h6v7',
+ extras:'M4 5h16v14H4zM8 9h8m-8 4h8m-8 4h4',
  quote:'M3 5v5a3 3 0 0 0 6 0V5M6 5v16m12-16c-3 0-5 4-5 8h5m0-8v16',
  catering:'M3 5v5a3 3 0 0 0 6 0V5M6 5v16m12-16c-3 0-5 4-5 8h5m0-8v16',
  team:'M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M13 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm6 14v-2a4 4 0 0 0-3-4m0-11a3 3 0 0 1 0 6',
@@ -20,7 +21,7 @@ function button(key,label,type='app-nav-button'){
 export function mountEventNavigation(root,{owner,onNavigate,current='home',quotes=false}){
  if(!root)return {setCurrent(){}};
  const tabs=quotes&&!owner?[...primary.slice(0,2),['quote','Catering'],...primary.slice(2)]:primary;
- const options=quotes&&owner?[['quote','Catering Quote'],...extra]:extra;
+ const options=quotes&&owner?[['quote','Catering Quote'],['extras','Service Rates'],...extra]:extra;
  root.innerHTML='<nav class="app-bottom-nav" aria-label="Main navigation">'+tabs.map(x=>button(...x)).join('')+(owner?button('more','More'):'')+'</nav>'+(owner?'<dialog class="app-more-sheet" aria-labelledby="appMoreTitle"><div class="app-more-header"><h2 id="appMoreTitle">More</h2><button type="button" class="app-more-close" aria-label="Close menu">×</button></div><div class="app-more-grid">'+options.map(x=>button(...x,'app-more-option')).join('')+'</div></dialog>':'');
  const sheet=root.querySelector('.app-more-sheet'),more=root.querySelector('[data-nav-target="more"]');
  function setCurrent(page){

@@ -1,5 +1,5 @@
 import {mountEventNavigation} from './event-navigation.mjs?v=1'
-import {publishConfig,initialDraft} from './catering-sync.mjs'
+import {publishConfig,initialDraft} from './catering-sync.mjs?v=2-master'
 import {defaults,labels} from './catering-model.mjs?v=5'
 const $=id=>document.getElementById(id),esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 const rupee=x=>'₹'+Number(x).toLocaleString('en-IN',{maximumFractionDigits:2})

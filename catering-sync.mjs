@@ -1,4 +1,4 @@
-import {compile} from './catering-pricing.mjs'
+import {compile} from './catering-pricing.mjs?v=2-master'
 
 export async function publishConfig(fs,db,{draft,revision}){
  const publicRef=fs.doc(db,'cateringConfig','public')
@@ -25,3 +25,4 @@ export function initialDraft(defaults){
  for(const key of ['labour','upgrades'])c[key]=c[key].map(r=>r.map((x,i)=>i?estimate(x):x))
  return c
 }
+

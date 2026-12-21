@@ -1,7 +1,7 @@
 import {quote} from './catering-model.mjs?v=5';
 import {customerServices} from './catering-customer-services.mjs?v=1';
 import {EVENTS,money,escape as E,today,booked,rateReady,packageBreakdown,customSlot} from './events-model.mjs?v=13-offsite';
-import {includedItems,extraChoices,renderExtraChoices,updateExtraInput,readSelections,selectedServices} from './venue-packages.mjs?v=1';
+import {includedItems,combinedExtraChoices,renderExtraChoices,updateExtraInput,readSelections,selectedServices} from './venue-packages.mjs?v=2-master';
 
 const MODES={full:'Full Catering',delivery:'Food Delivery',cook:'On-site Cooking',staff:'Staff & Equipment Only'};
 const PACKAGES=['Standard','Premium','Royal'];
@@ -19,7 +19,7 @@ export function buildCateringQuote(c,state,venue,extras=[]){
  return {q,total,food,services};
 }
 export function mountAgentCateringQuote(root,{catalogue,venues,getSlots,onBook,offsiteBooking=false}){
- let c=catalogue,availableVenues=venues,step=0,choices=[],result=null,scope='',selected=new Set(),onlyPicked=false;
+ let c=catalogue,availableVenues=venues,step=0,choices=[],result=null,scope='',extraContext='',selected=new Set(),onlyPicked=false;
  const $=id=>root.querySelector('#'+id),V=id=>$(id).value;
  root.innerHTML='<nav class="aq-steps" aria-label="Catering quote steps"><button type="button" data-step="0">Event</button><button type="button" data-step="1">Menu & Services</button><button type="button" data-step="2">Quote</button></nav>'+
  '<form class="panel aq-section" id="aqDetails"><h2>Event Details</h2><div class="grid"><label>Customer Name (optional)<input id="aqName" maxlength="80" placeholder="Name"></label><label>Mobile (optional)<input id="aqMobile" type="tel" inputmode="tel" pattern="[6-9][0-9]{9}" maxlength="10" placeholder="10 digit number"></label><label>Guests<input type="number" id="aqGuests" min="1" max="100000" step="1" value="100" required></label><label>Event<select id="aqEvent"></select></label><label>Date<input id="aqDate" type="date" min="'+today()+'" value="'+today()+'" required></label><label>Meal<select id="aqMeal"><option>Dinner</option><option>Lunch</option><option>Breakfast</option></select></label></div>'+
@@ -27,8 +27,8 @@ export function mountAgentCateringQuote(root,{catalogue,venues,getSlots,onBook,o
  '<label>Catering Service<select id="aqMode">'+select(MODES,'full')+'</select></label></form>'+
  '<div id="aqBuilder" hidden><section class="panel" id="aqMenuPanel"><div class="section-head"><h2>Select Menu</h2><span class="sub" id="aqItemCount"></span></div><div class="aq-tools"><input type="search" id="aqSearch" aria-label="Search Menu" placeholder="Search menu"><button type="button" class="secondary" id="aqPicked">Selected</button></div><div id="aqItems"></div><p class="sub" id="aqEmpty" hidden>No matching items.</p></section>'+
  '<section class="panel"><h2>Service Arrangements</h2><label>Plates & Crockery<select id="aqPlates"></select></label><div id="aqServing"><label>Waiters<select id="aqTeam">'+select({normal:'Regular Waiters',lady:'Lady Waiters',mix:'Mixed Team',own:'Customer’s Own Staff'},'normal')+'</select></label><label class="aq-check"><input type="checkbox" id="aqBuffet" checked> Buffet Counter</label></div><label id="aqUpgradeField" hidden>Service Package<select id="aqUpgrade"></select></label><div class="aq-chips" id="aqCrew"></div></section>'+
- '<section class="panel" id="aqVenueServices" hidden><h2>Venue Facilities</h2><div id="aqIncluded"></div><h3 id="aqExtraTitle">Extra Services</h3><div id="aqExtras"></div></section></div>'+
- '<section class="panel" id="aqReview" hidden></section><p class="status" id="aqStatus" role="status"></p>'+
+ '<section class="panel" id="aqVenueServices" hidden><h2>Venue Facilities</h2><div id="aqIncluded"></div></section></div>'+
+ '<section class="panel" id="aqReview" hidden></section><section class="panel aq-additional" id="aqAdditional" hidden><h2>Additional Services <small class="sub">Optional</small></h2><p class="sub">Select extra quantities beyond included facilities.</p><div id="aqExtras"></div></section><p class="status" id="aqStatus" role="status"></p>'+
  '<div class="aq-save"><div><small id="aqTotalLabel">Package Estimate</small><strong id="aqTotal">—</strong></div><button type="button" id="aqBack" class="secondary" hidden>Back</button><button type="button" id="aqNext">Select Menu</button></div>';
  const venue=()=>availableVenues.find(v=>v.id===V('aqVenue'))||null;
  function eventOptions(chosen){const v=venue(),events=v?.events?.length?v.events:[...EVENTS,'Bhandara'];$('aqEvent').innerHTML=choose(events.map(x=>[x,x]),chosen);}
@@ -45,11 +45,10 @@ export function mountAgentCateringQuote(root,{catalogue,venues,getSlots,onBook,o
   $('aqAvailability').classList.toggle('error',isBooked());
  }
  function refreshExtras(){
-  const v=venue(),list=extraChoices(v,V('aqEvent')),key=JSON.stringify([v?.id,V('aqEvent'),list]);
-  if(key!==scope){choices=list;scope=key;renderExtraChoices($('aqExtras'),choices)}
+  const v=venue(),list=combinedExtraChoices(v,V('aqEvent'),c.masterServices),context=JSON.stringify([v?.id,V('aqEvent')]),key=JSON.stringify([context,list]);
+  if(key!==scope){const old=context===extraContext?(readSelections($('aqExtras'),choices)||new Map()):new Map();choices=list;scope=key;extraContext=context;renderExtraChoices($('aqExtras'),choices,old)}
   $('aqVenueServices').hidden=!v;
   $('aqIncluded').innerHTML=line(includedItems(v,V('aqEvent')));
-  $('aqExtraTitle').hidden=!choices.length;$('aqExtras').hidden=!choices.length;
   $('aqAddressField').hidden=!!v;$('aqAddress').disabled=!!v;
   $('aqGuests').min=Math.max(c.minimum,v?.minGuests||1);$('aqGuests').max=v?.capacity||100000;
   $('aqCustomTime').hidden=V('aqSlot')!=='custom';for(const id of ['aqStart','aqEnd'])$(id).disabled=$('aqCustomTime').hidden;
@@ -95,11 +94,12 @@ export function mountAgentCateringQuote(root,{catalogue,venues,getSlots,onBook,o
   }else{$('aqUpgradeField').hidden=true;$('aqCrew').replaceChildren()}
   $('aqTotal').textContent=step>0&&canQuote(result)?money(result.total.total):'—';
   $('aqTotalLabel').textContent=step===0?'Catering Quote':step===1?'Running Estimate':'Total Estimate';
-  $('aqDetails').hidden=step!==0;$('aqBuilder').hidden=step!==1;$('aqReview').hidden=step!==2;
+  $('aqDetails').hidden=step!==0;$('aqBuilder').hidden=step!==1;$('aqReview').hidden=step!==2;$('aqAdditional').hidden=step!==2||!choices.length;
   $('aqBack').hidden=step===0;
   $('aqNext').textContent=step===0?'Select Menu':step===1?'Review Quote':'Use Quote in Booking';
   $('aqNext').disabled=step===2&&(!canQuote(result)||!c.open||dateClosed()||isBooked()||(!venue()&&!offsiteBooking));
   root.querySelectorAll('[data-step]').forEach(b=>{b.classList.toggle('active',+b.dataset.step===step);b.setAttribute('aria-current',+b.dataset.step===step?'step':'false')});
+  if(step===2&&!canQuote(result))$('aqReview').innerHTML='<h2>Catering Quote</h2><p class="status error">Check extra service quantities and menu selection.</p>';
   if(step===2&&canQuote(result)){
    const r=result,canBook=!!venue()||offsiteBooking;
    $('aqReview').innerHTML='<h2>Catering Quote</h2><p class="sub">'+E([V('aqEvent'),V('aqDate'),V('aqMeal'),r.state.n+' guests',r.venue?.name||V('aqAddress')||'Customer Location'].join(' · '))+'</p>'+
@@ -121,7 +121,7 @@ export function mountAgentCateringQuote(root,{catalogue,venues,getSlots,onBook,o
  function go(next){
   status('');
   if(next>0&&!validateEvent()){step=0;render();return}
-  if(next===2&&!canQuote(calculate())){step=1;render();status('Select at least one menu item or service, and check quantities.',true);return}
+  if(next===2&&readSelections($('aqExtras'),choices)!==null&&!canQuote(calculate())){step=1;render();status('Select at least one menu item or service, and check quantities.',true);return}
   step=next;if(step===1)menu();render();root.scrollIntoView({block:'start'});
  }
  $('aqVenue').onchange=()=>{eventOptions(V('aqEvent'));refreshExtras();render()};

@@ -1,9 +1,10 @@
 import{BRAND,VENUES,EVENTS,SLOTS,OFFSITE_ID,OFFSITE_VENUE,isOffsite,money,today,escape as E,lines,totalFor,packageBreakdown,serviceEvents,serviceApplies,slotKeys,booked,validateBooking,agreement,wa,safeMedia,BOOKING_TERMS,bookingTerms,paymentDueDate,readFacility,facilityText,generatorText,readGenerator,customSlot,readCustomTime,displayBookingTime,KITCHEN_UTENSILS,readUtensil,utensilText,bookingMessage,EXPENSE_CATEGORIES,expenseReport,expenseTotals,expenseUpdate,paymentEntry,reservedSlot,smsMessage}from './events-model.mjs?v=13-offsite';
-import{SERVICE_PRESETS,SERVICE_UNITS,serviceDefinition,unitOf,includedItems,bookingServiceChoices,renderExtraChoices,updateExtraInput,readSelections,selectedServices}from './venue-packages.mjs?v=1';
+import{SERVICE_PRESETS,SERVICE_UNITS,serviceDefinition,unitOf,includedItems,bookingServiceChoices,renderExtraChoices,updateExtraInput,readSelections,selectedServices}from './venue-packages.mjs?v=2-master';
 import{initializeApp,deleteApp}from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js';
 import{enableAppCheck}from './app-check.js';
-import{mountEventNavigation}from './event-navigation.mjs?v=2-quote';
-import{mountAgentCateringQuote}from './agent-catering-quote.mjs?v=1';
+import{mountEventNavigation}from './event-navigation.mjs?v=3-master';
+import{mountMasterServices}from './master-services-admin.mjs?v=1';
+import{mountAgentCateringQuote}from './agent-catering-quote.mjs?v=2-master';
 import{db,auth}from './event-login-session.mjs?v=1';
 import{phoneEmail,loginIdentity,loginRole}from './event-login.mjs?v=1';
 // Old agent bookmarks use the same login and role routing.
@@ -12,9 +13,9 @@ import{signInWithEmailAndPassword,signOut,getAuth,setPersistence,inMemoryPersist
 import*as f from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
 const $=id=>document.getElementById(id),V=id=>$(id).value,N=id=>Number(V(id)),set=(id,x)=>$(id).value=x??'';
 let venues=VENUES,rows=[],slots={},user,settings,venueId='',media=[],editId='',activeAgreement=null,originalStatus='';
-const pages=['home','booking','calendar','venues','records','quote','catering','team','settings'];
+const pages=['home','booking','calendar','venues','records','quote','extras','catering','team','settings'];
 const staffPages=['home','booking','quote','calendar','records'];
-let mobileNav,agentQuote=null;
+let mobileNav,agentQuote=null,masterEditor=null;
 let owner=false,teamRole=null,teamRows=[],activeTeamId='',teamSaving=false,unsubSlots=null,unsubTeam=null,epoch=0,dataReady=false,slotsReady=false,menuPending=null,menuLoadedAt=0,loadingCore=false,loginFailure="";
 const isStaffBooking=b=>['manager','staff'].includes(b?.createdByRole);
 function staffProjection(b){const {cost,history,original,...projection}=b;return projection}
@@ -63,8 +64,9 @@ function page(p){
  for(const b of $('nav').querySelectorAll('button'))b.classList.toggle('active',b.dataset.page===p);
  $('loadingData').hidden=dataReady;
  if(!dataReady)return;
- if(p==='booking'){startSlots();availability();loadMenu()}
+ if(p==='booking'){startSlots();availability();const previous=catalogue;loadMenu().then(()=>{if(currentPage==='booking'&&dataReady&&catalogue&&catalogue!==previous&&!editId){const selection=readSelections($('bServices'),bookingChoices);if(selection){const saved=selectedServices(bookingChoices,selection);serviceChoices(saved);quote()}}})}
  if(p==='quote')openCateringQuote();
+ if(p==='extras'&&owner&&!masterEditor){const session=epoch;masterEditor=mountMasterServices($('masterServicesRoot'),{fs:f,db,authorized:()=>session===epoch&&owner,onSaved:()=>{menuLoadedAt=0;agentQuote=null;catalogue=null}})}
  if(p==='records')renderRecords();
  if(p==='calendar'){startSlots();renderCalendar()}
  if(p==='venues')renderVenues();
@@ -122,7 +124,7 @@ function syncEventFacilities(){
  priorIncluded=next;renderFacilities();
 }
 function serviceChoices(selected=[]){
- const built=bookingServiceChoices(venue(),V('bEvent'),selected);bookingChoices=built.choices;
+ const built=bookingServiceChoices(venue(),V('bEvent'),selected,catalogue?.masterServices);bookingChoices=built.choices;
  renderExtraChoices($('bServices'),bookingChoices,built.selected,{admin:true});
  if(!bookingChoices.length)$('bServices').innerHTML='<p class="sub">No extra services configured.</p>';
  $('serviceCount').textContent=built.selected.size+' selected'
@@ -314,7 +316,7 @@ auth.onAuthStateChanged(async u=>{
  if(user&&user.uid!==u?.uid){$('admin').hidden=true;location.reload();return}
  const session=++epoch;
  unsubSlots?.();unsubTeam?.();unsubSlots=unsubTeam=null;
- agentQuote=null;$('agentQuoteRoot').replaceChildren();owner=false;teamRole=null;user=null;rows=[];slots={};venues=[];teamRows=[];settings=null;catalogue=null;menuLoadedAt=0;menuPending=null;dataReady=false;slotsReady=false;loadingCore=false;currentPage='home';activeAgreement=null;
+ agentQuote=null;masterEditor?.dispose();masterEditor=null;$('masterServicesRoot').replaceChildren();$('agentQuoteRoot').replaceChildren();owner=false;teamRole=null;user=null;rows=[];slots={};venues=[];teamRows=[];settings=null;catalogue=null;menuLoadedAt=0;menuPending=null;dataReady=false;slotsReady=false;loadingCore=false;currentPage='home';activeAgreement=null;
  for(const d of document.querySelectorAll('dialog[open]'))d.close();
  for(const id of ['metrics','upcoming','bookingList','calendarRecords','adminCalendar','venueList','teamSummary','teamList','bMenuPicker'])$(id).replaceChildren();
  for(const p of pages)$(p).hidden=true;

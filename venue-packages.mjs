@@ -1,3 +1,4 @@
+import {publicMasterServices,masterKey} from './master-services.mjs?v=1';
 // Extends the existing venue.services list. Old fixed-price services and
 // venue-wide facilities remain valid, and booking snapshots keep agreed rates.
 import {escape as E,serviceApplies,money,readFacility} from './events-model.mjs?v=11';
@@ -42,7 +43,18 @@ export function includedItems(v,event){
  return [...new Set([...base.filter(x=>!scopedNames.has(nameKey(x))),...scoped])];
 }
 export function extraChoices(v,event){
- return (v?.services||[]).flatMap((s,i)=>s&&s.included!==true&&typeof s.name==='string'&&Number.isSafeInteger(Number(s.price))&&Number(s.price)>=0&&serviceApplies(s,event)?[{key:String(i),service:s}]:[]);
+ return (v?.services||[]).flatMap((s,i)=>s&&s.included!==true&&typeof s.name==='string'&&Number.isSafeInteger(Number(s.price))&&Number(s.price)>0&&serviceApplies(s,event)?[{key:String(i),service:s}]:[]);
+}
+export function combinedExtraChoices(v,event,master=[]){
+ const local=extraChoices(v,event),used=new Set(local.map(x=>masterKey(x.service.name)));
+ const included=new Set(includedItems(v,event).map(x=>masterKey(readFacility(x).name)));
+ let shared=[];try{shared=publicMasterServices(master)}catch{}
+ for(const s of shared){
+  const key=masterKey(s.name);
+  if(used.has(key)||s.unit==='fixed'&&included.has(key))continue;
+  used.add(key);local.push({key:'master-'+s.id,service:s});
+ }
+ return local;
 }
 export function serviceSnapshot(s,qty=1){
  const n=quantityFor(s,qty),rate=Number(s.price),price=n*rate;
@@ -58,7 +70,7 @@ export function selectedServices(choices,selection){
 export function parseSelections(value,choices){
  const selected=new Map();
  for(const token of String(value||'').split(',')){
-  const m=token.match(/^(\d+)(?::(\d+))?$/);
+  const m=token.match(/^(\d+|master-[a-z0-9-]{1,60})(?::(\d+))?$/);
   if(!m)continue;
   const choice=choices.find(x=>x.key===m[1]);
   if(!choice)continue;
@@ -69,8 +81,8 @@ export function parseSelections(value,choices){
 export const encodeSelections=selection=>[...selection].map(([k,n])=>k+':'+n).join(',');
 // Historic bookings retain their exact service names, quantities and rates even
 // when a venue price or the catalogue has subsequently changed.
-export function bookingServiceChoices(v,event,saved=[]){
- const choices=extraChoices(v,event),selected=new Map();
+export function bookingServiceChoices(v,event,saved=[],master=[]){
+ const choices=combinedExtraChoices(v,event,master),selected=new Map();
  saved.forEach((s,i)=>{
   const match=choices.find(x=>!selected.has(x.key)&&(s.serviceName
    ?x.service.name===s.serviceName&&unitOf(x.service)===s.unit&&Number(x.service.price)===s.unitPrice
@@ -78,7 +90,7 @@ export function bookingServiceChoices(v,event,saved=[]){
   if(match){try{selected.set(match.key,quantityFor(match.service,s.quantity||1));return}catch{}}
   // If the rate changed, hide the corresponding new option: no accidental
   // double charge when editing a historic agreement.
-  const obsolete=choices.findIndex(x=>x.service.name===(s.serviceName||s.name)&&!selected.has(x.key));
+  const obsolete=choices.findIndex(x=>masterKey(x.service.name)===masterKey(s.serviceName||s.name)&&!selected.has(x.key));
   if(obsolete>=0)choices.splice(obsolete,1);
   const key='saved-'+i;
   choices.push({key,service:{name:s.name,price:s.price,unit:'fixed'},historic:s});

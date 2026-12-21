@@ -141,3 +141,5 @@ input[type=checkbox]{display:inline;vertical-align:middle;width:20px;min-height:
 .party #venueExtras .extra-quantity{width:70px;font-size:11px;margin:0;display:flex;flex-direction:column;gap:2px}
 .party #venueExtras .extra-quantity input{width:100%;min-height:38px;margin:0;padding:5px;font-size:16px;text-align:center}
 .party #venueExtras .extra-quantity input:disabled{opacity:.6}
+
+#venueExtrasBox .optional-label{font:500 11px/1.2 system-ui;color:#8f5b68;margin-left:6px}#venueExtrasBox .sub{font-size:13px;color:#715e64;margin:5px 0 10px}#venueExtrasBox .extra-choice{margin:6px 0}#venueExtrasBox .extra-name{min-width:0}
