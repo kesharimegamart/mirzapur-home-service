@@ -57,6 +57,24 @@ const sdk=(defaults)=>`
  const dim=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.right>innerWidth+1&&getComputedStyle(e).position!=='fixed'&&!e.closest('.media')}).slice(0,4).map(e=>e.id||e.className||e.tagName)}));
  assert.ok(dim.scroll<=dim.width+1,name+' '+width+' overflow '+JSON.stringify(dim));assert.equal(errors.length,0,name+' '+width+' '+errors.join(';'));
  };
+ if(width===390){
+  // First paint remains usable even if the catalogue module and banner images fail.
+  const blockModule='**/events-home.mjs?*',blockImages='**/*-mobile.webp';
+  await page.route(blockModule,r=>r.abort());
+  await page.route(blockImages,r=>r.abort());
+  await page.goto('http://mhs.local/',{waitUntil:'domcontentloaded'});
+  assert.equal(await page.locator('#venueCards .venue-card').count(),3);
+  assert.ok(!(await page.locator('#venueCards').innerText()).includes('Loading venues'));
+  assert.ok(!(await page.locator('#venueCards').innerText()).includes('₹'));
+  for(const selector of ['.hero','.catering-feature-card']){
+   const css=await page.locator(selector).evaluate(e=>({color:getComputedStyle(e).backgroundColor,image:getComputedStyle(e).backgroundImage}));
+   assert.equal(css.color,'rgb(101, 17, 35)');
+   assert.ok(!css.image.includes('url('),css.image);
+  }
+  assert.equal(await page.locator('.hero-menu-button').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(167, 25, 53)');
+  await check('homepage without photos or catalogue script');
+  await page.unroute(blockModule);await page.unroute(blockImages);
+ }
  await page.goto('http://mhs.local/',{waitUntil:'domcontentloaded'});await page.locator('#venueCards .venue-card').first().waitFor();await page.getByText('₹60,000',{exact:false}).waitFor();await check('home');
  const layout=await page.evaluate(()=>({header:Math.round(document.querySelector('.customer-top').getBoundingClientRect().height),hero:Math.round(document.querySelector('.hero').getBoundingClientRect().height),venuesTop:Math.round(document.querySelector('#venues').getBoundingClientRect().top),navHeight:Math.round(document.querySelector('.mobile-bottom').getBoundingClientRect().height),firstVenueHeight:Math.round(document.querySelector('.venue-card').getBoundingClientRect().height)}));
  assert.equal(await page.locator('#venueCards .venue-card').count(),3);assert.equal(await page.locator('.hero .actions a').count(),2);
