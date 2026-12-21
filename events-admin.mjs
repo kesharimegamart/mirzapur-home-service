@@ -1,6 +1,7 @@
 import{mountMenuPicker}from './events-menu.mjs';
 import{quote as cateringQuote}from './catering-model.mjs?v=5';
-import{BRAND,VENUES,EVENTS,SLOTS,money,today,escape as E,lines,totalFor,packageBreakdown,serviceEvents,serviceApplies,slotKeys,booked,validateBooking,agreement,wa,safeMedia,BOOKING_TERMS,bookingTerms,paymentDueDate,readFacility,facilityText,generatorText,readGenerator,customSlot,readCustomTime,displayBookingTime,KITCHEN_UTENSILS,readUtensil,utensilText,bookingMessage}from './events-model.mjs?v=9';
+import{BRAND,VENUES,EVENTS,SLOTS,money,today,escape as E,lines,totalFor,packageBreakdown,serviceEvents,serviceApplies,slotKeys,booked,validateBooking,agreement,wa,safeMedia,BOOKING_TERMS,bookingTerms,paymentDueDate,readFacility,facilityText,generatorText,readGenerator,customSlot,readCustomTime,displayBookingTime,KITCHEN_UTENSILS,readUtensil,utensilText,bookingMessage,EXPENSE_CATEGORIES,expenseReport,expenseTotals,expenseUpdate}from './events-model.mjs?v=10';
+import{publishConfig}from './catering-sync.mjs';
 import{db,auth}from './company-session.js';
 import{signInWithEmailAndPassword,signOut}from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
 import*as f from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
@@ -12,13 +13,13 @@ const status=(t,bad=false)=>{$('status').textContent=t;$('status').classList.tog
 const venue=()=>venues.find(v=>v.id===V('bVenue'));
 let currentPage='home',catalogue=null,facilityRows=[],utensilRows=[],amountManual=false,originalManual=false,dueManual=false,saving=false;
 async function loadMenu(){try{const s=await f.getDocFromServer(f.doc(db,'cateringConfig','public'));if(s.data()?.config?.json){catalogue=JSON.parse(s.data().config.json);mountMenuPicker($('bMenuPicker'),$('bMenu'),catalogue)}}catch{}}
-function page(p){if(!pages.includes(p))return;currentPage=p;for(const k of pages)$(k).hidden=k!==p;for(const b of $('nav').querySelectorAll('button'))b.classList.toggle('active',b.dataset.page===p);if(p==='booking')loadMenu();if(p==='records')renderRecords();if(p==='calendar')renderCalendar();if(p==='venues')renderVenues();if(p==='home')renderHome();if(p==='catering'&&!$('cateringFrame').getAttribute('src'))$('cateringFrame').src='catering-admin.html?embed=1';window.scrollTo({top:0,behavior:'smooth'})}
-document.addEventListener('click',e=>{const p=e.target.closest('[data-page]');if(p){if(p.dataset.page==='booking'&&(currentPage!=='booking'||editId))reset();page(p.dataset.page)}const b=e.target.closest('[data-booking]');if(b){const r=rows.find(x=>x.id===b.dataset.booking);if(r){if(b.dataset.action==='edit'){fillBooking(r);page('booking')}else showAgreement(r)}}const v=e.target.closest('[data-venue]');if(v)openVenue(venues.find(x=>x.id===v.dataset.venue))});
+function page(p){if(!pages.includes(p))return;currentPage=p;for(const k of pages)$(k).hidden=k!==p;for(const b of $('nav').querySelectorAll('button'))b.classList.toggle('active',b.dataset.page===p);if(p==='booking')loadMenu();if(p==='records')renderRecords();if(p==='calendar')renderCalendar();if(p==='venues')renderVenues();if(p==='home')renderHome();if(p==='catering'&&!$('cateringFrame').getAttribute('src'))$('cateringFrame').src='catering-admin.html?embed=1&v=10';window.scrollTo({top:0,behavior:'smooth'})}
+document.addEventListener('click',e=>{const p=e.target.closest('[data-page]');if(p){if(p.dataset.page==='booking'&&(currentPage!=='booking'||editId))reset();page(p.dataset.page)}const b=e.target.closest('[data-booking]');if(b){const r=rows.find(x=>x.id===b.dataset.booking);if(r){if(b.dataset.action==='edit'){fillBooking(r);page('booking')}else if(b.dataset.action==='expenses')openExpenses(r);else showAgreement(r)}}const v=e.target.closest('[data-venue]');if(v)openVenue(venues.find(x=>x.id===v.dataset.venue))});
 function setSelectors(){const list=venues.map(v=>[v.id,v.name]);for(const id of ['bVenue','cVenue']){let old=V(id);$(id).innerHTML=opts(list,old)}}
 const presets=['AC Guest Rooms','AC Hall','Chairs','Tables','VIP Chairs','Helpers','Waiters','Lady Waiters','Halwai','Dinner Plates','Quarter Plates','Bowls','Water Glasses','Spoons','Serving Bowls','Buffet Counters','Stage','Lighting','Crockery'];
 $('bPresetFacility').innerHTML='<option value="">Select facility</option>'+presets.map(x=>'<option>'+E(x)+'</option>').join('');
 function bookingFeedback(t='',bad=false){$('bookingFeedback').textContent=t;$('bookingFeedback').classList.toggle('error',bad)}
-function reset(){editId='';originalStatus='';amountManual=false;originalManual=false;dueManual=false;$('bookingForm').reset();$('bookingTitle').textContent='Quick Booking';bookingFeedback();setSelectors();set('bDate',today());set('bSlot','evening');set('bTime','6 PM – 6 AM');set('bStartTime','11:00');set('bEndTime','17:00');updateCustomTime();set('bGuests',100);set('bCatering','');set('bDue',paymentDueDate(V('bDate')));$('bCatering').readOnly=false;for(const d of $('bookingForm').querySelectorAll('details'))d.open=false;applyVenue();calc()}
+function reset(){editId='';originalStatus='';amountManual=false;originalManual=false;dueManual=false;$('bookingForm').reset();set('bCost',0);set('bExtras',0);set('bExtraReason','');$('bookingTitle').textContent='Quick Booking';bookingFeedback();setSelectors();set('bDate',today());set('bSlot','evening');set('bTime','6 PM – 6 AM');set('bStartTime','11:00');set('bEndTime','17:00');updateCustomTime();set('bGuests',100);set('bCatering','');set('bDue',paymentDueDate(V('bDate')));$('bCatering').readOnly=false;for(const d of $('bookingForm').querySelectorAll('details'))d.open=false;applyVenue();calc()}
 function applyVenue(){const v=venue();if(!v)return;$('bEvent').innerHTML=opts((v.events?.length?v.events:EVENTS).map(x=>[x,x]),V('bEvent'));facilityChoices(v.facilities||[],false);set('bTerms',bookingTerms(v.terms||[]).join('\n'));serviceChoices();quote();availability()}
 function facilityChoices(selected=[],historic=true){
  const generated=selected.find(x=>readGenerator(x)),g=generated?readGenerator(generated):null;
@@ -73,7 +74,7 @@ $('calculateMenuQuote').onclick=async()=>{if(editId)return;await loadMenu();cons
  const q=cateringQuote(catalogue,{n,ids:[...new Set(ids)],mode:'full',plates:'china',team:'normal',buffet:true,level:0});
  set('bCatering',q.total);target.textContent='Standard catering estimate (crockery, regular waiters, buffet). Adjust for custom service.';quote();
  }catch(e){target.textContent=e.message}};
-function calc(){const bal=N('bAmount')+N('bExtras')-N('bAdvance');$('bBalance').textContent=money(bal);$('bProfit').textContent=money(N('bAmount')+N('bExtras')-N('bCost'));$('quickAmount').textContent=money(N('bAmount'));$('quickBalance').textContent=money(bal)}
+function calc(){const bal=N('bAmount')+N('bExtras')-N('bAdvance');$('bBalance').textContent=money(bal);$('quickAmount').textContent=money(N('bAmount'));$('quickBalance').textContent=money(bal)}
 function selectedTiming(){
  if(V('bSlot')==='custom')return customSlot(V('bStartTime'),V('bEndTime'));
  return {slot:V('bSlot'),time:V('bTime'),label:V('bTime')};
@@ -103,7 +104,7 @@ $('bookingForm').onsubmit=async e=>{
  if(share){try{popup=window.open('about:blank','_blank');if(popup)popup.opener=null}catch{}}
  const ref=editId?f.doc(db,'eventBookings',editId):f.doc(f.collection(db,'eventBookings'));
  await f.runTransaction(db,async tx=>{
- const oldSnap=await tx.get(ref),old=oldSnap.data();if(editId&&!oldSnap.exists())throw Error('Booking not found');
+ const oldSnap=await tx.get(ref),old=oldSnap.data();if(editId&&!oldSnap.exists())throw Error('Booking not found');if(old&&(old.cost!==b.cost||old.extras!==b.extras||old.extraReason!==b.extraReason))throw Error('Expenses changed. Reopen the booking.');
  const prior=locked(old)?slotKeys(old.venueId,old.date,old.slot):[],next=locked(b)?slotKeys(b.venueId,b.date,b.slot):[],all=[...new Set([...prior,...next])];
  const snapshots=await Promise.all(all.map(k=>tx.get(f.doc(db,'eventSlots',k))));
  for(let i=0;i<all.length;i++){const key=all[i],d=snapshots[i].data();if(next.includes(key)&&d?.booked&&d.bookingId!==ref.id)throw Error('यह स्लॉट किसी और बुकिंग के लिए लॉक है।');if(prior.includes(key)&&d?.booked&&d.bookingId!==ref.id)throw Error('स्लॉट रिकॉर्ड जाँचें।')}
@@ -120,14 +121,14 @@ $('bookingForm').onsubmit=async e=>{
  }catch(err){if(popup)popup.close();if(saved)status('Booking saved. Open Bookings to view.',true);else bookingFeedback(err.message||'सेव नहीं हुआ।',true)}
  finally{saving=false;$('saveBooking').disabled=$('saveShare').disabled=false}
 };
-function rec(b){const total=b.amount+b.extras,due=total-b.advance,label={confirmed:'Confirmed',pending:'Pending',completed:'Completed',cancelled:'Cancelled'}[b.status]||b.status;return '<article class="booking-record"><header><div><b>'+E(b.name)+'</b><small>'+E(b.venueName)+'</small></div><span class="tag '+(b.status==='pending'?'wait':b.status==='cancelled'?'busy':'')+'">'+E(label)+'</span></header><div class="booking-record-meta">'+E(b.date)+' · '+E(b.event)+' · '+E(b.guests)+' guests<br>'+E(displayBookingTime(b.time))+' · '+E(b.mobile)+'</div><div class="booking-record-money"><div><small>Total</small><strong>'+money(total)+'</strong></div><div><small>Received</small><strong>'+money(b.advance)+'</strong></div><div><small>Due</small><strong>'+money(due)+'</strong></div></div>'+(b.dueDate&&due>0?'<p class="booking-record-due">Payment due: '+E(b.dueDate)+'</p>':'')+'<div class="actions"><button data-booking="'+E(b.id)+'" data-action="edit">Edit Booking</button><button class="secondary" data-booking="'+E(b.id)+'">Agreement</button></div></article>'}
+function rec(b){const report=expenseReport(b),expenseLabel=report.finalized?'Profit: '+money(b.amount+b.extras-b.cost):report.recorded?'Recorded Cost: '+money(b.cost):'Expenses pending';const total=b.amount+b.extras,due=total-b.advance,label={confirmed:'Confirmed',pending:'Pending',completed:'Completed',cancelled:'Cancelled'}[b.status]||b.status;return '<article class="booking-record"><header><div><b>'+E(b.name)+'</b><small>'+E(b.venueName)+'</small></div><span class="tag '+(b.status==='pending'?'wait':b.status==='cancelled'?'busy':'')+'">'+E(label)+'</span></header><div class="booking-record-meta">'+E(b.date)+' · '+E(b.event)+' · '+E(b.guests)+' guests<br>'+E(displayBookingTime(b.time))+' · '+E(b.mobile)+'</div><div class="booking-record-money"><div><small>Total</small><strong>'+money(total)+'</strong></div><div><small>Received</small><strong>'+money(b.advance)+'</strong></div><div><small>Due</small><strong>'+money(due)+'</strong></div></div>'+(b.dueDate&&due>0?'<p class="booking-record-due">Payment due: '+E(b.dueDate)+'</p>':'')+'<p class="expense-card-note">'+E(expenseLabel)+'</p><div class="actions"><button data-booking="'+E(b.id)+'" data-action="edit">Edit Booking</button><button class="secondary" data-booking="'+E(b.id)+'">Agreement</button><button class="secondary" data-booking="'+E(b.id)+'" data-action="expenses">Expense &amp; Profit</button></div></article>'}
 function renderHome(){const a=rows.filter(x=>x.status!=='cancelled'),up=a.filter(x=>x.date>=today()&&x.status==='confirmed').sort((a,b)=>a.date.localeCompare(b.date));$('metrics').innerHTML=[['Bookings',a.length],['Upcoming',up.length],['Received',money(a.reduce((s,b)=>s+b.advance,0))],['Balance Due',money(a.reduce((s,b)=>s+b.amount+b.extras-b.advance,0))]].map(([t,v])=>'<div class="metric"><span>'+t+'</span><strong>'+v+'</strong></div>').join('');$('upcoming').innerHTML=up.slice(0,8).map(rec).join('')||'<p class="sub">कोई आगामी कन्फर्म बुकिंग नहीं।</p>'}
 function renderRecords(){const q=V('search').toLowerCase(),filter=V('filter');$('bookingList').innerHTML=rows.filter(b=>(!filter||filter===b.status)&&[b.name,b.mobile,b.venueName,b.date,b.id].some(x=>String(x).toLowerCase().includes(q))).sort((a,b)=>b.date.localeCompare(a.date)).map(rec).join('')||'<p class="sub">कोई बुकिंग नहीं मिली।</p>'}
 $('search').oninput=renderRecords;$('filter').onchange=renderRecords;
 let selectedDate='';
 function renderCalendar(){const v=venues.find(x=>x.id===V('cVenue'));if(!v)return;const [y,m]=V('cMonth').split('-').map(Number);if(!y||!m)return;const n=new Date(y,m,0).getDate(),start=new Date(y,m-1,1).getDay();$('adminCalendar').innerHTML=['S','M','T','W','T','F','S'].map(x=>'<small style="text-align:center">'+x+'</small>').join('')+Array.from({length:start},()=>'<span></span>').join('')+Array.from({length:n},(_,i)=>{const d=y+'-'+String(m).padStart(2,'0')+'-'+String(i+1).padStart(2,'0');const a=booked(slots,v.id,d,'morning'),b=booked(slots,v.id,d,'evening');return '<button class="day '+(a&&b?'busy':a||b?'partial':'free')+'" data-day="'+d+'">'+(i+1)+'</button>'}).join('');$('calendarRecords').innerHTML=rows.filter(b=>b.venueId===v.id&&(selectedDate?b.date===selectedDate:b.date.startsWith(V('cMonth')))).sort((a,b)=>a.date.localeCompare(b.date)).map(rec).join('')||'<p class="sub">कोई बुकिंग नहीं।</p>'}
 $('cMonth').value=today().slice(0,7);$('cMonth').onchange=$('cVenue').onchange=()=>{selectedDate='';renderCalendar()};$('adminCalendar').onclick=e=>{if(e.target.dataset.day){selectedDate=e.target.dataset.day;renderCalendar()}};
-async function showAgreement(b){activeAgreement=b;$('agreementText').textContent=agreement(b,b.id);$('messageStatus').textContent='';$('messageHistory').innerHTML='<details><summary>Payment history</summary>'+ (b.history||[]).map(h=>'<p>'+E(h.recordedAt?.slice(0,10))+' · Received '+money(h.received)+' · '+E(h.status)+'</p>').join('')+'</details>';$('agreementModal').showModal()}
+async function showAgreement(b){activeAgreement=b;$('agreementText').textContent=agreement(b,b.id);$('messageStatus').textContent='';$('messageHistory').innerHTML='<details><summary>Payment history</summary>'+ (b.history||[]).filter(h=>h.kind!=='expenses').map(h=>'<p>'+E(h.recordedAt?.slice(0,10))+' · Received '+money(h.received)+' · '+E(h.status)+'</p>').join('')+'</details>';$('agreementModal').showModal()}
 $('closeAgreement').onclick=()=>$('agreementModal').close();$('copyAgreement').onclick=async()=>{try{await navigator.clipboard.writeText($('agreementText').textContent);$('messageStatus').textContent='कॉपी हुआ।'}catch{$('messageStatus').textContent='टेक्स्ट चुनकर कॉपी करें।'}};$('printAgreement').onclick=()=>window.print();
 async function logAgreement(b){try{await f.addDoc(f.collection(db,'eventMessages'),{bookingId:b.id,type:'agreement',status:'whatsapp_opened',createdAt:f.serverTimestamp(),createdBy:user.uid})}catch{}}
 $('sendAgreement').onclick=()=>{if(!activeAgreement)return;const url=wa('91'+activeAgreement.mobile,bookingMessage(activeAgreement,activeAgreement.id));if(!url)return;window.open(url,'_blank','noopener');$('messageStatus').textContent='WhatsApp में Send दबाकर ग्राहक को भेजें।';logAgreement(activeAgreement)};
@@ -155,4 +156,72 @@ $('settingsForm').onsubmit=async e=>{e.preventDefault();$('saveSettings').disabl
 async function reload(){const [vs,bs,ss,cfg]=await Promise.all([f.getDocsFromServer(f.collection(db,'eventVenues')),f.getDocsFromServer(f.collection(db,'eventBookings')),f.getDocsFromServer(f.collection(db,'eventSlots')),f.getDocFromServer(f.doc(db,'businessSettings','public'))]);const live=vs.docs.map(d=>({...d.data(),id:d.id}));venues=[...live,...VENUES.filter(v=>!live.some(x=>x.id===v.id))];rows=bs.docs.map(d=>({...d.data(),id:d.id}));slots=Object.fromEntries(ss.docs.map(d=>[d.id,d.data()]));settings=cfg.data();set('waNumber',settings?.serviceWhatsApp||'');$('waEnabled').checked=settings?.whatsappEnabled===true;setSelectors();renderHome();renderRecords();renderVenues();renderCalendar()}
 $('eventLogin').onsubmit=async e=>{e.preventDefault();$('loginSubmit').disabled=true;try{await signInWithEmailAndPassword(auth,V('loginEmail').trim(),V('loginPassword'));set('loginPassword','')}catch(err){$('gateText').textContent='लॉगिन नहीं हुआ। ईमेल और पासवर्ड जाँचें।'}finally{$('loginSubmit').disabled=false}};
 $('logout').onclick=async()=>{await signOut(auth);location.reload()};
-auth.onAuthStateChanged(async u=>{if(!u){$('gateText').textContent='मौजूदा Admin खाते से लॉगिन करें।';$('admin').hidden=true;$('cateringFrame').removeAttribute('src');$('gate').hidden=false;return}try{const role=await f.getDocFromServer(f.doc(db,'admins',u.uid));if(role.data()?.active!==true)throw Error('Admin access required');user=u;await reload();reset();loadMenu();$('gate').hidden=true;$('admin').hidden=false;const tab=new URLSearchParams(location.search).get('tab');if(pages.includes(tab))page(tab);f.onSnapshot(f.collection(db,'eventSlots'),s=>{slots=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));availability();if(currentPage==='calendar')renderCalendar()});}catch(err){$('gateText').textContent='एडमिन कनेक्शन या नई Firebase अनुमति उपलब्ध नहीं। '+(err.code||err.message);$('gate').hidden=false;$('admin').hidden=true}})
+// Same-origin embedded Catering uses the validated main admin session, without a second login.
+function shareCateringSession(u){
+ const guard=()=>{if(auth.currentUser?.uid!==u.uid)throw Error('Admin session expired.');};
+ window.mhsCateringSession=Object.freeze({auth,db,fs:f,
+  publish:values=>{guard();return publishConfig(f,db,structuredClone(values))},
+  create:entry=>{guard();return f.addDoc(f.collection(db,'cateringRequests'),{...structuredClone(entry),uid:u.uid,createdAt:f.serverTimestamp()})},
+  update:async(id,data,cost)=>{guard();const batch=f.writeBatch(db);batch.update(f.doc(db,'cateringRequests',id),structuredClone(data));batch.set(f.doc(db,'cateringCosts',id),{cost});await batch.commit()}
+ });
+}
+auth.onAuthStateChanged(async u=>{delete window.mhsCateringSession;if(!u){$('gateText').textContent='मौजूदा Admin खाते से लॉगिन करें।';$('admin').hidden=true;$('cateringFrame').removeAttribute('src');$('gate').hidden=false;return}try{const role=await f.getDocFromServer(f.doc(db,'admins',u.uid));if(role.data()?.active!==true)throw Error('Admin access required');user=u;shareCateringSession(u);await reload();reset();loadMenu();$('gate').hidden=true;$('admin').hidden=false;const tab=new URLSearchParams(location.search).get('tab');if(pages.includes(tab))page(tab);f.onSnapshot(f.collection(db,'eventSlots'),s=>{slots=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));availability();if(currentPage==='calendar')renderCalendar()});}catch(err){delete window.mhsCateringSession;$('gateText').textContent='एडमिन कनेक्शन या नई Firebase अनुमति उपलब्ध नहीं। '+(err.code||err.message);$('gate').hidden=false;$('admin').hidden=true}})
+
+
+// Separate post-booking accounting; expense writes never modify date/slot/payment or share private line items.
+let activeExpense=null,expenseSaving=false;
+const expenseVersion=b=>JSON.stringify([b.cost,b.extras,b.extraReason,expenseReport(b)]);
+const expenseFeedback=(message='',bad=false)=>{$('expenseFeedback').textContent=message;$('expenseFeedback').classList.toggle('error',bad)};
+$('expenseCategory').innerHTML=opts(EXPENSE_CATEGORIES.map(x=>[x,x]),EXPENSE_CATEGORIES[0]);
+function addExpenseRow(item={name:'',amount:''}){
+ if($('expenseRows').children.length>=60){expenseFeedback('Maximum 60 expenses.',true);return}
+ const row=document.createElement('div');row.className='expense-row';
+ row.innerHTML='<label>Expense<input data-expense-name maxlength="100" value="'+E(item.name)+'" placeholder="Expense name" required></label><label>Amount ₹<input data-expense-amount type="number" min="0" step="1" inputmode="numeric" value="'+E(item.amount)+'" placeholder="0" required></label><button type="button" class="secondary" data-expense-remove aria-label="Remove expense">×</button>';
+ $('expenseRows').append(row);return row;
+}
+function expenseItems(){return [...$('expenseRows').children].map(row=>{const amount=row.querySelector('[data-expense-amount]').value;return {name:row.querySelector('[data-expense-name]').value,amount:amount===''?NaN:Number(amount)}})}
+function updateExpenseTotals(){
+ if(!activeExpense)return;
+ const b=activeExpense,items=expenseItems();
+ const r=items.filter(x=>Number.isSafeInteger(x.amount)&&x.amount>=0).reduce((sum,x)=>sum+x.amount,0);
+ const extras=N('expenseExtra'),billing=b.amount+extras,balance=billing-b.advance;
+ $('expenseCost').textContent=money(r);$('expenseBilling').textContent=money(billing);$('expenseBalance').textContent=money(balance);
+ const complete=items.every(x=>x.name.trim()&&Number.isSafeInteger(x.amount)&&x.amount>=0);
+ const finalized=$('expenseFinal').checked;
+ $('expenseProfitLabel').textContent=finalized?'Actual Profit':'Profit (recorded costs)';
+ $('expenseProfit').textContent=(items.length||finalized)&&complete&&balance>=0?money(billing-r):'Pending';
+}
+function openExpenses(b){
+ activeExpense=b;const report=expenseReport(b);$('expenseBooking').textContent=b.name+' · '+b.venueName+' · '+b.date;
+ $('expenseAgreed').textContent=money(b.amount);$('expenseRows').replaceChildren();for(const item of report.items)addExpenseRow(item);
+ set('expenseExtra',b.extras||0);set('expenseReason',b.extraReason||'');$('expenseExtraDetails').open=!!b.extras;$('expenseFinal').checked=report.finalized;
+ expenseFeedback();updateExpenseTotals();$('expenseModal').showModal();
+}
+$('addExpense').onclick=()=>{const name=V('expenseCategory');const row=addExpenseRow({name:name==='Other'?'':name,amount:''});$('expenseFinal').checked=false;updateExpenseTotals();row?.querySelector(name==='Other'?'[data-expense-name]':'[data-expense-amount]').focus()};
+$('expenseRows').onclick=e=>{if(e.target.hasAttribute('data-expense-remove')){e.target.closest('.expense-row').remove();$('expenseFinal').checked=false;updateExpenseTotals()}};
+$('expenseRows').oninput=()=>{$('expenseFinal').checked=false;updateExpenseTotals()};
+$('expenseExtra').oninput=()=>{$('expenseFinal').checked=false;updateExpenseTotals()};
+$('expenseFinal').onchange=updateExpenseTotals;
+$('closeExpense').onclick=()=>{if(!expenseSaving)$('expenseModal').close()};
+$('expenseModal').oncancel=e=>{if(expenseSaving)e.preventDefault()};
+$('expenseForm').onsubmit=async e=>{
+ e.preventDefault();if(expenseSaving||!activeExpense)return;
+ expenseSaving=true;$('saveExpenses').disabled=$('closeExpense').disabled=true;expenseFeedback('Saving expenses…');
+ let saved=false;
+ try{
+  const b=activeExpense,items=expenseItems(),extras=N('expenseExtra'),reason=V('expenseReason'),finalized=$('expenseFinal').checked;
+  expenseUpdate(b,items,extras,reason,finalized,new Date().toISOString());
+  const ref=f.doc(db,'eventBookings',b.id);
+  let updated;
+  await f.runTransaction(db,async tx=>{
+   const snap=await tx.get(ref),old=snap.data();
+   if(!snap.exists())throw Error('Booking not found.');
+   if(expenseVersion(old)!==expenseVersion(b))throw Error('Expenses changed. Close and reopen.');
+   updated=expenseUpdate(old,items,extras,reason,finalized,new Date().toISOString());
+   tx.update(ref,{...updated,updatedAt:f.serverTimestamp(),updatedBy:user.uid});
+  });
+  saved=true;Object.assign(b,updated);$('expenseModal').close();renderRecords();renderCalendar();renderHome();status('Expenses saved.');
+  try{await reload()}catch{status('Expenses saved. Refresh to update records.',true)}
+ }catch(err){expenseFeedback(saved?'Saved. Refresh the page.':err.message||'Expenses not saved.',true)}
+ finally{expenseSaving=false;$('saveExpenses').disabled=$('closeExpense').disabled=false}
+};

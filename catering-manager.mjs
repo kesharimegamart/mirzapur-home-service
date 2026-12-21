@@ -13,7 +13,7 @@ const n=id=>Number($(id).value),val=id=>$(id).value.trim()
 const card=(name,body,control='')=>'<section class="card"><div class="bar"><h2>'+name+'</h2>'+control+'</div>'+body+'</section>'
 const tiles=arr=>'<div class="metrics">'+arr.map(([a,b])=>'<div class="metric"><small>'+a+'</small><strong>'+b+'</strong></div>').join('')+'</div>'
 const shortcuts=keys=>'<div class="shortcuts">'+keys.map(([k,t])=>action('go:'+k,'<i>'+icon(k)+'</i>'+links[k]+'<small>'+t+'</small>','shortcut')).join('')+'</div>'
-let c,base,db,fs,auth,publish,version=0,rows=[],demo=false,dirty=false,page='home',timer,submit,offline=false
+let c,base,db,fs,auth,publish,bridge,version=0,rows=[],demo=false,dirty=false,page='home',timer,submit,offline=false
 const tell=t=>{clearTimeout(timer);$('toast').hidden=false;$('toast').textContent=t;timer=setTimeout(()=>$('toast').hidden=true,4000)}
 function change(){
  dirty=true;$('savebar').hidden=false;$('dirty').textContent=demo?'डेमो बदलाव':offline?'केवल ड्राफ्ट':'बदलाव बाकी हैं'
@@ -99,7 +99,7 @@ function newBooking(){
  let id='DEMO-'+(rows.length+1)
  if(!demo){
  check(!offline,'Firebase उपलब्ध नहीं है।')
- const saved=await fs.addDoc(fs.collection(db,'cateringRequests'),{...entry,uid:auth.currentUser.uid,createdAt:fs.serverTimestamp()})
+ const saved=bridge?await bridge.create(entry):await fs.addDoc(fs.collection(db,'cateringRequests'),{...entry,uid:auth.currentUser.uid,createdAt:fs.serverTimestamp()})
  id=saved.id
  }
  rows.unshift({...entry,id})
@@ -137,10 +137,8 @@ async function booking(id){
  check(!confirmed(data)||data.amount>0&&data.advance>0,'कन्फर्म करने के लिए बिल और जमा रकम भरें।')
  if(!demo){
  check(!offline,'कनेक्शन जाँचें।')
- const batch=fs.writeBatch(db)
- batch.update(fs.doc(db,'cateringRequests',id),data)
- batch.set(fs.doc(db,'cateringCosts',id),{cost})
- await batch.commit()
+ if(bridge)await bridge.update(id,data,cost)
+ else{const batch=fs.writeBatch(db);batch.update(fs.doc(db,'cateringRequests',id),data);batch.set(fs.doc(db,'cateringCosts',id),{cost});await batch.commit()}
  }
  Object.assign(r,data,{cost});render();tell(demo?'डेमो अपडेट हुआ':'बुकिंग अपडेट हुई')
 }
@@ -208,19 +206,23 @@ $('demo').onclick=()=>{
  rows=[{summary:dt()+' • उदाहरण • 50 मेहमान',id:'DEMO-01',status:'pending',amount:20000},{summary:dt()+' • उदाहरण • 100 मेहमान',id:'DEMO-02',status:'confirmed',amount:40000,advance:10000,cost:30000}]
  show()
 }
+function gateError(message){$('gateTitle').textContent='Catering Manager';$('status').textContent=message;$('gateActions').hidden=false}
 async function start(){
  if(location.hash==='#demo'){$('demo').click();return}
  try{
- const session=await import('./company-session.js')
- fs=await import('https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js')
- auth=session.auth;db=session.db
+ // Embedded pages must reuse the parent admin's authenticated app. No sign-in or persistence reset in the iframe.
+ if(new URLSearchParams(location.search).get('embed')==='1'&&window.parent!==window){
+  try{if(window.parent.location.origin===location.origin)bridge=window.parent.mhsCateringSession}catch{}
+ }
+ if(bridge){({auth,db,fs}=bridge)}
+ else{const session=await import('./company-session.js');fs=await import('https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js');auth=session.auth;db=session.db;await auth.authStateReady()}
  const u=auth.currentUser
- if(!u||!(await fs.getDocFromServer(fs.doc(db,'admins',u.uid))).data()?.active){$('status').textContent='कंपनी एडमिन से लॉगिन करके यह पेज खोलें।';return}
+ if(!u||!(await fs.getDocFromServer(fs.doc(db,'admins',u.uid))).data()?.active){gateError('मुख्य Admin Dashboard में लॉगिन करें।');return}
  if(demo)return
- auth.onAuthStateChanged(v=>{if(v?.uid!==u.uid){$('workspace').hidden=true;$('gate').hidden=false;$('status').textContent='Login again in the main Admin Dashboard.'}})
+ auth.onAuthStateChanged(v=>{if(v?.uid!==u.uid){$('workspace').hidden=true;$('gate').hidden=false;gateError('Login again in the main Admin Dashboard.')}})
  const draft=initialDraft(defaults)
  try{
- publish=values=>publishConfig(fs,db,values)
+ publish=bridge?values=>bridge.publish(values):values=>publishConfig(fs,db,values)
  const [pub,priv,book,cost]=await Promise.all(['public','private'].map(k=>fs.getDocFromServer(fs.doc(db,'cateringConfig',k))).concat(['cateringRequests','cateringCosts'].map(k=>fs.getDocsFromServer(fs.collection(db,k)))))
  if(demo)return
  version=pub.data()?.updatedAt?.toMillis()??0
@@ -233,7 +235,7 @@ async function start(){
  show()
  if(!offline&&sessionStorage.getItem('cateringSaved')){sessionStorage.removeItem('cateringSaved');tell('लाइव मेन्यू सेव हुआ।')}
  }
- }catch{$('status').textContent='एडमिन कनेक्शन नहीं मिला। लॉगिन जाँचें या डेमो देखें।'}
+ }catch{gateError('Admin session unavailable. Refresh the main dashboard.');}
 }
 start()
 

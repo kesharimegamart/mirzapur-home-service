@@ -132,3 +132,33 @@ export function bookingMessage(b,id){
 }
 export function wa(number,message){return /^[1-9]\d{7,14}$/.test(number)?'https://wa.me/'+number+'?text='+encodeURIComponent(message):''}
 export function safeMedia(url){return /^(https:\/\/[^\s]+|data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+)$/.test(url)}
+
+
+// Expenses remain private in the existing admin-only history field; old cost records are retained.
+export const EXPENSE_CATEGORIES=['Halwai','Kirana','Sabzi','Waiters / Staff','Generator / Diesel','DJ','Decoration','Crockery / Utensils','Transport','Venue / Pool Rent','Other'];
+export function expenseReport(b){
+ const entry=(b.history||[]).findLast(h=>h.kind==='expenses');
+ return entry?{items:entry.items||[],finalized:entry.finalized===true,recorded:true}:{
+  items:b.cost>0?[{name:'Previous recorded cost',amount:b.cost}]:[],finalized:false,recorded:b.cost>0};
+}
+export function expenseTotals(b,items,extras){
+ if(items.length>60)throw Error('Maximum 60 expense items.');
+ const rows=items.map(({name,amount})=>{
+  name=String(name??'').trim();
+  if(!name||name.length>100||!Number.isSafeInteger(amount)||amount<0)throw Error('Check expense name and amount.');
+  return {name,amount};
+ });
+ const cost=rows.reduce((s,x)=>s+x.amount,0),billing=b.amount+extras,balance=billing-b.advance;
+ if(!Number.isSafeInteger(extras)||extras<0||!Number.isSafeInteger(cost)||!Number.isSafeInteger(billing)||balance<0)throw Error('Check additional bill and received amount.');
+ return {items:rows,cost,billing,balance,profit:billing-cost};
+}
+export function expenseUpdate(b,items,extras,extraReason,finalized,recordedAt){
+ const r=expenseTotals(b,items,extras);
+ extraReason=String(extraReason??'').trim();
+ if(extraReason.length>1000||extras>0&&!extraReason)throw Error('Enter the reason for additional bill.');
+ if(!extras)extraReason='';
+ const history=(b.history||[]).filter(h=>h.kind!=='expenses');
+ history.push({kind:'expenses',recordedAt,items:r.items,finalized:finalized===true});
+ if(history.length>500)throw Error('Booking history limit reached.');
+ return {cost:r.cost,extras,extraReason,history};
+}
