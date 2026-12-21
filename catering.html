@@ -18,7 +18,7 @@
 <label>Date<input type="date" required id="date"></label>
 <label>Start Time<input required type="time" id="time" value="19:00"></label></div>
 <label>Venue / Location<select id="venueSelect"><option value="">My Own Location</option></select></label>
-<div id="venueDetails" hidden><p id="venueAddress"></p><div class="grid"><label>Time Slot<select id="venueSlot"><option value="morning">Morning</option><option value="evening">Evening</option><option value="full">Full day</option></select></label><div id="venueRate" class="venue-rate"></div></div><p id="venueAvailability" role="status"></p><details id="venueFacilities" hidden><summary>Included Facilities & Terms</summary><div id="venueIncluded"></div></details><div id="venueExtrasBox" hidden><h3>Extra Services</h3><div id="venueExtras"></div></div></div>
+<div id="venueDetails" hidden><p id="venueAddress"></p><div><label>Time Slot<select id="venueSlot"><option value="morning">Morning</option><option value="evening" selected>Evening</option><option value="full">Full day</option></select></label></div><p id="venueAvailability" role="status"></p><details id="venueFacilities" hidden><summary>Included Facilities & Terms</summary><div id="venueIncluded"></div></details><div id="venueExtrasBox" hidden><h3>Extra Services</h3><div id="venueExtras"></div></div></div>
 <label id="ownAddress">Event Address<input required maxlength="180" id="place" placeholder="मोहल्ला, लैंडमार्क, शहर" pattern=".*\S.*"></label>
 <label>Catering Service<select id="mode"><option value="full">Full Catering</option><option value="delivery">Food Delivery</option><option value="cook">On-site Cooking</option><option value="staff">Staff & Equipment Only</option></select></label>
 <p id="min"></p></form>
@@ -35,6 +35,6 @@
 <button id="copy">Copy Quote</button> <button id="print">Print / PDF</button><p id="feedback" role="status"></p></section></div>
 <p id="notice" role="status"></p>
 </main><footer><div><span id="amount"></span><button class="primary" id="next">Continue →</button></div></footer>
-<script type="module" src="catering.mjs?v=8"></script></body></html>
+<script type="module" src="catering.mjs?v=9"></script></body></html>
 
 

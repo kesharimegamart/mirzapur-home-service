@@ -28,18 +28,18 @@ function updateVenueUI(){
  $('venueDetails').hidden=!v;$('ownAddress').hidden=!!v;$('place').disabled=!!v;
  if(v){
   $('venueAddress').textContent=v.address;
-  $('venueRate').innerHTML='<strong>'+(rateReady(v,'complete')?money(v.platePrice)+'/guest':'Rate on request')+'</strong><small>Venue charge</small>';
+  
   $('venueAvailability').textContent=venueBusy()?'Slot booked — choose another.':slotsKnown&&v.ready&&val('date')?'Available · final confirmation pending':'Availability: confirmation pending';
   $('venueAvailability').classList.toggle('warn',venueBusy());
   $('venueIncluded').innerHTML=[...(v.facilities||[]),...(v.terms||[])].map(t=>'<p>'+safe(t)+'</p>').join('');
   $('venueFacilities').hidden=!$('venueIncluded').innerHTML;
   const eligible=(v.services||[]).map((s,i)=>({s,i})).filter(({s})=>serviceApplies(s,val('event')));
   selectedExtras=selectedExtras.filter(i=>eligible.some(x=>x.i===i));
-  $('venueExtrasBox').hidden=!eligible.length;$('venueExtras').innerHTML=eligible.map(({s,i})=>'<label class="choice"><input type="checkbox" data-extra="'+i+'" '+(selectedExtras.includes(i)?'checked':'')+'>'+safe(s.name)+' · '+money(s.price)+'</label>').join('');
+  $('venueExtrasBox').hidden=!eligible.length;$('venueExtras').innerHTML=eligible.map(({s,i})=>'<label class="choice"><input type="checkbox" data-extra="'+i+'" '+(selectedExtras.includes(i)?'checked':'')+'>'+safe(s.name)+'</label>').join('');
  }else{selectedExtras=[];$('venueAvailability').textContent=''}
 }
 function combined(){const v=selectedVenue();return packageBreakdown(v&&rateReady(v,'complete')?v:null,'complete',state.n,getVenueExtras(),q.total)}
-function totalLabel(){return selectedVenue()&&!rateReady(selectedVenue(),'complete')?'Estimate (excl. venue)':'Total Estimate'}
+function totalLabel(){return 'Total Package Estimate'}
 function locationLabel(){const v=selectedVenue();return v?v.name+' • '+v.address:val('place')}
 function slotMatches(){if(!selectedVenue())return true;const h=Number(val('time').slice(0,2)),slot=val('venueSlot');return slot==='full'||(slot==='morning'?h>=6&&h<18:h>=18||h<6)}
 function validateDetails(){
@@ -137,8 +137,7 @@ function summary(){
  const v=selectedVenue(),p=combined(),known=!v||rateReady(v,'complete');
  return ['MIRZAPUR CATERING & EVENTS • Estimated Quote',val('event')+' • '+val('date')+' '+val('time')+(v?' | '+val('venueSlot'):'')+' • '+val('meal'),locationLabel(),state.n+' guests • '+$('mode').selectedOptions[0].text,
  ...chosen(),...arrangements(),names[q.level]+' • '+upgrades[q.level],
- 'Catering: '+money(p.catering)+(v?'\nVenue: '+(known?money(v.platePrice)+' × '+state.n+' = '+money(p.venue):'Rate on request'):''),
- ...getVenueExtras().map(x=>x.name+': '+money(x.price)),totalLabel()+': '+money(p.total)+(known?' • '+money(p.total/state.n)+'/guest':''),
+ ...getVenueExtras().map(x=>x.name),totalLabel()+': '+(known?money(p.total):'On request'),
  (catalogueLive?'Availability and final rate subject to confirmation.':'Catalogue not verified — draft estimate, confirm menu rates.')].join('\n')
 }
 function review(){
@@ -147,11 +146,11 @@ function review(){
  $('bill').innerHTML='<h2>Your Menu & Quote</h2><p>'+esc([val('event'),val('date'),val('time'),val('meal'),locationLabel(),$('mode').selectedOptions[0].text].join(' • '))+'</p>'+
  row('guests',state.n)+row('Menu Items',q.food.length)+list(chosen())+
  '<h3>Included Service</h3>'+list(arrangements())+'<p>'+names[q.level]+' • '+upgrades[q.level]+'</p>'+
- row('Catering (incl. services)',money(p.catering))+(v?row('Venue Charge',known?money(v.platePrice)+' × '+state.n+' = '+money(p.venue):'On request'):'')+getVenueExtras().map(s=>row(s.name,money(s.price))).join('')+
- (known?row('Per Guest',money(p.total/state.n)):'')+row(totalLabel(),money(p.total))+(!known?'<p class="warn">Venue rate की पुष्टि बाकी है।</p>':'')+
- (over>0?'<p class="warn">बजट से '+money(over)+' अधिक। मेन्यू या सर्विस बदल सकते हैं।</p>':'')+button('Edit Menu','step 1')
+ (getVenueExtras().length?'<h3>Selected Extra Services</h3>'+list(getVenueExtras().map(s=>s.name)):'')+
+ row(totalLabel(),known?money(p.total):'On request')+(!known?'<p class="warn">Final package rate confirmation pending.</p>':'')+
+ (over>0?'<p class="warn">बजट से अधिक। मेन्यू या सर्विस बदल सकते हैं।</p>':'')+button('Edit Menu','step 1')
  $('upgrade').innerHTML=!q.eligible||!(c.premium||c.royal)?(state.mode==='full'?'<p>अपग्रेड के लिए हमारी क्रॉकरी, वेटर व बुफे चुनें।</p>':''):
- '<section class="panel"><h2>Service Upgrade</h2><p>खाने का मेन्यू वही रहेगा। पहले से चुने हुए लेडीज वेटर का अंतर घटाया गया है।</p>'+names.map((name,i)=>i===1&&!c.premium||i===2&&!c.royal?'':button((q.level===i?'✓ ':'')+name+' • +'+money(q.options[i])+'<span>'+upgrades[i]+'</span><span>'+money(q.options[i]/state.n)+' अतिरिक्त प्रति व्यक्ति</span>','level '+i,i===q.level)).join('')+'</section>'
+ '<section class="panel"><h2>Service Upgrade</h2><p>खाने का मेन्यू वही रहेगा। पहले से चुने हुए लेडीज वेटर का अंतर घटाया गया है।</p>'+names.map((name,i)=>i===1&&!c.premium||i===2&&!c.royal?'':button((q.level===i?'✓ ':'')+name+'<span>'+upgrades[i]+'</span>','level '+i,i===q.level)).join('')+'</section>'
 }
 function render(){
  const entered=Number(val('guests'));state.n=Number.isSafeInteger(entered)&&entered>0&&entered<=100000?entered:c.minimum;state.mode=val('mode')
@@ -173,7 +172,7 @@ function render(){
  }
  if(step!==2){$('bill').replaceChildren();$('upgrade').replaceChildren();$('feedback').textContent=''}
  if(step===2)review()
- $('amount').innerHTML=step===2?'<b>'+money(combinedPrice.total)+'</b>'+(!v||rateReady(v,'complete')?money(combinedPrice.total/state.n)+'/guest':'Venue rate pending'):step===1?'<b>'+state.n+' guests</b>'+q.food.length+' items selected':'<b>Book Your Menu</b>'
+ $('amount').innerHTML=step===2?'<b>'+(!v||rateReady(v,'complete')?money(combinedPrice.total):'On request')+'</b>Total Package Estimate':step===1?'<b>'+state.n+' guests</b>'+q.food.length+' items selected':'<b>Book Your Menu</b>'
  $('next').textContent=['Continue →','View Quote →',phone?'Send on WhatsApp':'Copy Quote'][step]
  $('next').disabled=step===2&&(!c.open||venueBusy())
  $('notice').textContent=!c.open?'अभी बुकिंग बंद है।':step===2&&!catalogueLive?'Menu rates: confirmation pending.':''
