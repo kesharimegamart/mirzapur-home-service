@@ -225,7 +225,7 @@ const sdk=(defaults)=>`
    const original=expected.total+(own?0:34000)+5000;
    assert.match(await page.locator('#aqTotal').innerText(),new RegExp('₹'+original.toLocaleString('en-IN')));
    assert.ok(!costWords.test(await page.locator('#aqReview').innerText()));
-   await page.locator('#aqCopy').click();
+   await page.locator('#aqCopy').click();await page.waitForFunction(()=>typeof window.__mockCopiedQuote==='string');
    assert.ok((await page.evaluate(()=>window.__mockCopiedQuote)).includes('Total Package Estimate: ₹'+original.toLocaleString('en-IN')));
    await check('agent native quote');
    await page.locator('#aqNext').click();await page.locator('#booking:not([hidden])').waitFor();
