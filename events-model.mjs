@@ -27,10 +27,52 @@ export function slotKeys(venue,day,slot){
  return (slot==='full'?['morning','evening']:[slot]).map(s=>venue+'_'+day+'_'+s);
 }
 export function booked(slots,id,day,slot){return slotKeys(id,day,slot).some(k=>slots[k]?.booked)}
+// New booking defaults are snapshots; old bookings retain their saved rules and dates.
+export const BOOKING_TERMS=[
+ 'तय समय तक ही Venue का उपयोग होगा।',
+ 'पूरा बकाया भुगतान कार्यक्रम से 7 दिन पहले करना होगा; कम समय में हुई बुकिंग के लिए दर्ज भुगतान तारीख मान्य होगी।',
+ 'बुकिंग में दर्ज बर्तन, स्टाफ, कुर्सी, टेबल और सुविधाओं की सूची व संख्या ही मान्य होगी।',
+ 'अतिरिक्त बर्तन, स्टाफ, मेहमान, समय और सुविधाओं के लिए सहमति से अतिरिक्त शुल्क लगेगा।',
+ 'सामान की टूट-फूट, गुम होने या संपत्ति को नुकसान की भरपाई ग्राहक करेगा।',
+ 'Generator और DJ की सुविधा बुकिंग में लिखी शर्तों के अनुसार होगी।',
+ 'कैंसिलेशन और रिफंड की शर्तें बुकिंग में स्पष्ट दर्ज होंगी।'
+];
+export function bookingTerms(existing=[]){return [...new Set([...existing,...BOOKING_TERMS])]}
+export function paymentDueDate(eventDate,now=today()){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(eventDate))return '';
+ const epoch=Date.parse(eventDate+'T00:00:00Z');if(!Number.isFinite(epoch))return '';
+ const due=new Date(epoch-7*86400000).toISOString().slice(0,10);
+ return due<now?(eventDate<now?eventDate:now):due;
+}
+// Existing Firestore facility strings remain the storage format, so no rule or record migration is needed.
+export function readFacility(text){
+ const value=String(text),m=value.match(/^(.+?) — (\d+)$/),legacy=value.match(/^(\d+) (.+)$/);
+ const name=m?m[1]:legacy?legacy[2]:value,qty=m?m[2]:legacy?legacy[1]:'';
+ return {name,qty,original:value,originalName:name,originalQty:qty};
+}
+export function facilityText(row){
+ const name=String(row.name||'').trim(),qty=String(row.qty??'').trim();
+ if(!name||name.includes('\n')||name.length>300)throw Error('Facility का नाम जाँचें।');
+ if(qty!==''&&(!/^\d+$/.test(qty)||!Number.isSafeInteger(+qty)||+qty<1||+qty>100000))throw Error('Facility की संख्या 1 से 100000 के बीच रखें।');
+ if(row.original&&name===row.originalName&&qty===row.originalQty)return row.original;
+ return name+(qty?' — '+Number(qty):'');
+}
+export function generatorText(mode,hours,rate){
+ if(!mode)return '';
+ if(!['included','excluded'].includes(mode))throw Error('Generator option जाँचें।');
+ const h=Number(hours),r=String(rate??'').trim();
+ if(mode==='included'&&(!Number.isFinite(h)||h<=0||h>168||Math.round(h*4)!==h*4))throw Error('Generator के शामिल घंटे जाँचें।');
+ if(r!==''&&(!/^\d+$/.test(r)||!Number.isSafeInteger(+r)||+r<0))throw Error('Generator का अतिरिक्त रेट जाँचें।');
+ return 'Generator: '+(mode==='included'?h+' hours included':'Not included')+(r!==''?'; extra ₹'+Number(r)+'/hour':'');
+}
+export function readGenerator(text){
+ const m=String(text).match(/^Generator: (?:(\d+(?:\.\d+)?) hours included|(Not included))(?:; extra ₹(\d+)\/hour)?$/);
+ return m?{mode:m[2]?'excluded':'included',hours:m[1]||'',rate:m[3]||''}:null;
+}
 export function validateBooking(b){
  if(!b.name.trim()||!/^([6-9]\d{9})$/.test(b.mobile)||!b.venueId||!b.event||!b.time.trim()||!b.date||!SLOTS.some(x=>x[0]===b.slot))throw Error('नाम, मोबाइल, तारीख और समय जाँचें।');
  if(![b.guests,b.original,b.amount,b.advance,b.cost,b.extras].every(n=>Number.isSafeInteger(n)&&n>=0)||b.guests<1||b.amount<1||b.advance>b.amount+b.extras)throw Error('मेहमान और रकम जाँचें।');
- if(b.status==='confirmed' && b.advance===0)throw Error('कन्फर्म बुकिंग के लिए एडवांस दर्ज करें।');
+ if(['confirmed','completed'].includes(b.status) && b.advance===0)throw Error('कन्फर्म बुकिंग के लिए एडवांस दर्ज करें।');
  return b;
 }
 // Preserve internal pricing snapshots in the booking record but exclude them from customer agreements.

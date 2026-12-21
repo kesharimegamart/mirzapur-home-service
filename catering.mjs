@@ -1,5 +1,5 @@
 import {defaults,labels,quote} from './catering-model.mjs?v=5'
-import {VENUES,EVENTS,serviceApplies,rateReady,booked,packageBreakdown,escape as safe} from './events-model.mjs?v=5'
+import {VENUES,EVENTS,serviceApplies,rateReady,booked,packageBreakdown,bookingTerms,escape as safe} from './events-model.mjs?v=7'
 const $=id=>document.getElementById(id),val=id=>$(id).value
 const money=n=>'₹'+n.toLocaleString('en-IN',{maximumFractionDigits:2})
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
@@ -31,7 +31,7 @@ function updateVenueUI(){
   
   $('venueAvailability').textContent=venueBusy()?'Slot booked — choose another.':slotsKnown&&v.ready&&val('date')?'Available · final confirmation pending':'Availability: confirmation pending';
   $('venueAvailability').classList.toggle('warn',venueBusy());
-  $('venueIncluded').innerHTML=[...(v.facilities||[]),...(v.terms||[])].map(t=>'<p>'+safe(t)+'</p>').join('');
+  $('venueIncluded').innerHTML=[...(v.facilities||[]),...bookingTerms(v.terms||[])].map(t=>'<p>'+safe(t)+'</p>').join('');
   $('venueFacilities').hidden=!$('venueIncluded').innerHTML;
   const eligible=(v.services||[]).map((s,i)=>({s,i})).filter(({s})=>serviceApplies(s,val('event')));
   selectedExtras=selectedExtras.filter(i=>eligible.some(x=>x.i===i));
