@@ -32,6 +32,9 @@ function updateVenueUI(){
   if(willPrefill&&(catalogueLive||!String(params.get('extras')).includes('master-')))prefill=false;
  }
  $('venueExtrasBox').hidden=!choices.length;
+ if(step!==2||!choices.length)$('venueExtrasBox').open=false;
+ const extraCount=$('venueExtras').querySelectorAll('[data-extra-key]:checked').length;
+ $('venueExtrasCount').textContent=readSelections($('venueExtras'),choices)===null?'Check quantity':extraCount?extraCount+' selected':'Optional';
  $('venueDetails').hidden=!v;$('ownAddress').hidden=!!v;$('place').disabled=!!v;
  if(v){
   $('venueAddress').textContent=v.address;

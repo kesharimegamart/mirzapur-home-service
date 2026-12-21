@@ -84,8 +84,14 @@ const sdk=(defaults)=>`
  for(const label of ['बर्तन सफाई स्टाफ – 2','Live Chaat Counter','Live Tandoor Counter','Buffet Setup'])assert.ok(body.includes(label),label);
  assert.ok(body.includes('₹'+expected.total.toLocaleString('en-IN')),body);
  await check('customer quote');
+ await page.locator('#venueExtrasBox summary').waitFor();
+ assert.equal(await page.locator('#venueExtrasBox').getAttribute('open'),null);
+ assert.ok(await page.locator('#venueExtras [data-extra-key="master-coffee-machine"]').isHidden());
+ assert.ok((await page.locator('#venueExtrasBox').boundingBox()).height<=66);
+ await check('compact collapsed extras');
  if(width===390){
   // Customer master extras are optional, positive and available at the final step.
+  await page.locator('#venueExtrasBox summary').click();
   await page.locator('#venueExtras [data-extra-key="master-coffee-machine"]').waitFor();
   assert.equal(await page.locator('#venueExtras [data-extra-key="master-dosa-tawa"]').count(),0);
   assert.equal(await page.locator('#venueExtras [data-extra-key="master-heater"]').count(),0);
@@ -97,8 +103,14 @@ const sdk=(defaults)=>`
   await page.locator('#venueExtras [data-extra-qty="master-coffee-machine"]').fill('');
   assert.ok(await page.locator('#next').isDisabled());
   await page.locator('#venueExtras [data-extra-qty="master-coffee-machine"]').fill('2');
+  await page.locator('#venueExtrasBox summary').click();
+  assert.equal(await page.locator('#venueExtrasCount').innerText(),'1 selected');
+  assert.ok(await page.locator('#venueExtras [data-extra-qty="master-coffee-machine"]').isHidden());
+  assert.ok((await page.locator('#amount').innerText()).includes('₹'+(expected.total+5000).toLocaleString('en-IN')));
   await page.locator('#copy').click();
   assert.match(await page.evaluate(()=>window.__mockCopiedQuote),/Coffee Machine × 2 sets/);
+  await page.locator('#venueExtrasBox summary').click();
+  assert.equal(await page.locator('#venueExtras [data-extra-qty="master-coffee-machine"]').inputValue(),'2');
   await page.locator('#venueExtras [data-extra-key="master-coffee-machine"]').uncheck();
   // Copy and WhatsApp use the same summary() text. Verify it without external navigation.
   await page.locator('#copy').click();
@@ -127,6 +139,9 @@ const sdk=(defaults)=>`
   await check('multi-meal customer quote');
   // Venue-only quote, event-specific included count and quantity handoff to menu.
   await page.goto('http://mhs.local/event-booking.html?venue=mango',{waitUntil:'domcontentloaded'});
+  await page.locator('#servicesDisclosure summary').waitFor();
+  assert.equal(await page.locator('#servicesDisclosure').getAttribute('open'),null);
+  await page.locator('#servicesDisclosure summary').click();
   await page.locator('#services [data-extra-key="2"]').waitFor();
   await page.locator('#facilityDisclosure summary').click();
   assert.match(await page.locator('#facility').innerText(),/Chairs — 100/);
@@ -135,7 +150,11 @@ const sdk=(defaults)=>`
   await page.locator('#services [data-extra-key="0"]').check();
   assert.match(await page.locator('#prices').innerText(),/₹64,000/);
   assert.ok(!(await page.locator('#services').innerText()).includes('₹'));
+  await page.locator('#servicesDisclosure summary').click();
+  assert.equal(await page.locator('#servicesCount').innerText(),'2 selected');
+  assert.match(await page.locator('#prices').innerText(),/₹64,000/);
   await check('venue quantity');
+  await page.locator('#servicesDisclosure summary').click();
   await page.locator('#event').selectOption('Wedding');
   assert.ok(!(await page.locator('#facility').innerText()).includes('Chairs — 100'));
   assert.equal(await page.locator('#services [data-extra-key="3"]').count(),0);
@@ -149,6 +168,10 @@ const sdk=(defaults)=>`
   for(const i of ids){await page.locator('#find').fill(defaults.items[i].name);await page.locator('#items input[value="'+i+'"]').check()}
   await page.locator('#next').click();
   await page.getByRole('heading',{name:'Your Menu & Quote'}).waitFor();
+  await page.locator('#venueExtrasBox summary').waitFor();
+  assert.equal(await page.locator('#venueExtrasBox').getAttribute('open'),null);
+  assert.equal(await page.locator('#venueExtrasCount').innerText(),'2 selected');
+  await page.locator('#venueExtrasBox summary').click();
   await page.locator('#venueExtras [data-extra-qty="2"]').waitFor();
   assert.equal(await page.locator('#venueExtras [data-extra-qty="2"]').inputValue(),'50');
   assert.ok(await page.locator('#venueExtras [data-extra-key="0"]').isChecked());
@@ -241,6 +264,8 @@ const sdk=(defaults)=>`
    }
    await check('agent menu');
    await page.locator('#aqNext').click();await page.locator('#aqReview:not([hidden])').waitFor();
+   assert.equal(await page.locator('#aqAdditional').getAttribute('open'),null);
+   await page.locator('#aqAdditional summary').click();
    if(!own){
     await page.locator('#aqExtras [data-extra-key="2"]').check();await page.locator('#aqExtras [data-extra-qty="2"]').fill('50');
     await page.locator('#aqExtras [data-extra-key="0"]').check();
@@ -253,6 +278,10 @@ const sdk=(defaults)=>`
    const original=baseQuote.total+(own?0:34000)+5000;
    assert.match(await page.locator('#aqTotal').innerText(),new RegExp('₹'+original.toLocaleString('en-IN')));
    assert.ok(!costWords.test(await page.locator('#aqReview').innerText()));
+   await page.locator('#aqAdditional summary').click();
+   assert.equal(await page.locator('#aqExtrasCount').innerText(),(own?1:3)+' selected');
+   assert.ok(await page.locator('#aqExtras [data-extra-qty="master-coffee-machine"]').isHidden());
+   assert.match(await page.locator('#aqTotal').innerText(),new RegExp('₹'+original.toLocaleString('en-IN')));
    await page.locator('#aqCopy').click();await page.waitForFunction(()=>typeof window.__mockCopiedQuote==='string');
    assert.ok((await page.evaluate(()=>window.__mockCopiedQuote)).includes('Total Package Estimate: ₹'+original.toLocaleString('en-IN')));
    await check('agent native quote');

@@ -1,0 +1,16 @@
+/* Optional add-ons remain collapsed unless the user opens the native disclosure. */
+details.extras-disclosure{background:#fff;border:1px solid #ded0d3;border-radius:11px;padding:0;margin:12px 0;min-width:0}
+details.extras-disclosure[hidden]{display:none!important}
+details.extras-disclosure>summary{display:flex;align-items:center;gap:9px;min-height:48px;box-sizing:border-box;padding:10px 12px;cursor:pointer;list-style:none;color:#a71935;font:700 14px/1.3 system-ui,sans-serif;border-radius:10px;outline-offset:2px}
+details.extras-disclosure>summary::-webkit-details-marker{display:none}
+details.extras-disclosure>summary::marker{content:''}
+details.extras-disclosure>summary::before{content:'+';display:grid;place-items:center;width:24px;height:24px;flex:none;border-radius:6px;background:#a71935;color:#fff;font-size:20px;font-weight:500;line-height:1}
+details.extras-disclosure[open]>summary::before{content:'−'}
+details.extras-disclosure>summary>span{flex:1;min-width:0}
+details.extras-disclosure>summary>small{font:600 11px/1.25 system-ui,sans-serif;color:#76545b;text-align:right;white-space:nowrap}
+details.extras-disclosure>summary:focus-visible{outline:2px solid #a71935}
+details.extras-disclosure[open]>summary{background:#fff6f7;border-bottom:1px solid #e8dadd;border-radius:10px 10px 0 0}
+details.extras-disclosure>.extras-body{padding:4px 10px 10px;min-width:0}
+details.extras-disclosure:not([open])>.extras-body{display:none}
+details.extras-disclosure #services{margin:0}
+@media(max-width:350px){details.extras-disclosure>summary{padding:9px;gap:7px;font-size:13px}details.extras-disclosure>summary>small{font-size:10px}}

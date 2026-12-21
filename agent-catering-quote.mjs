@@ -29,7 +29,7 @@ export function mountAgentCateringQuote(root,{catalogue,venues,getSlots,onBook,o
  '<div id="aqBuilder" hidden><section class="panel" id="aqMenuPanel"><div class="section-head"><h2>Select Menu</h2><span class="sub" id="aqItemCount"></span></div><div id="aqMealSchedule" class="meal-schedule"></div><div class="aq-tools"><input type="search" id="aqSearch" aria-label="Search Menu" placeholder="Search menu"><button type="button" class="secondary" id="aqPicked">Selected</button></div><div id="aqItems"></div><p class="sub" id="aqEmpty" hidden>No matching items.</p></section>'+
  '<section class="panel"><h2>Service Arrangements</h2><label>Plates & Crockery<select id="aqPlates"></select></label><div id="aqServing"><label>Waiters<select id="aqTeam">'+select({normal:'Regular Waiters',lady:'Lady Waiters',mix:'Mixed Team',own:'Customer’s Own Staff'},'normal')+'</select></label><label class="aq-check"><input type="checkbox" id="aqBuffet" checked> Buffet Counter</label></div><label id="aqUpgradeField" hidden>Service Package<select id="aqUpgrade"></select></label><div class="aq-chips" id="aqCrew"></div></section>'+
  '<section class="panel" id="aqVenueServices" hidden><h2>Venue Facilities</h2><div id="aqIncluded"></div></section></div>'+
- '<section class="panel" id="aqReview" hidden></section><section class="panel aq-additional" id="aqAdditional" hidden><h2>Additional Services <small class="sub">Optional</small></h2><p class="sub">Select extra quantities beyond included facilities.</p><div id="aqExtras"></div></section><div id="aqReviewActions" hidden><button type="button" class="secondary" id="aqCopy">Copy Quote</button></div><p class="status" id="aqStatus" role="status"></p>'+
+ '<section class="panel" id="aqReview" hidden></section><details class="extras-disclosure aq-additional" id="aqAdditional" hidden><summary><span>Add Extra Services</span><small id="aqExtrasCount">Optional</small></summary><div class="extras-body"><div id="aqExtras"></div></div></details><div id="aqReviewActions" hidden><button type="button" class="secondary" id="aqCopy">Copy Quote</button></div><p class="status" id="aqStatus" role="status"></p>'+
  '<div class="aq-save"><div><small id="aqTotalLabel">Package Estimate</small><strong id="aqTotal">—</strong></div><button type="button" id="aqBack" class="secondary" hidden>Back</button><button type="button" id="aqNext">Select Menu</button></div>';
  const mealSchedule=mountMealSchedule($('aqMealSchedule'),{changed:switchMeal=>{selected=new Set(mealSchedule.ids);if(switchMeal){$('aqSearch').value='';onlyPicked=false;$('aqItems').replaceChildren()}menu();render()},added:()=>{$('aqSlot').value='full';refreshExtras()}});
  const mealRows=()=>mealSchedule.snapshot(Number(V('aqGuests')));
@@ -100,6 +100,9 @@ export function mountAgentCateringQuote(root,{catalogue,venues,getSlots,onBook,o
   $('aqTotal').textContent=step>0&&canQuote(result)?money(result.total.total):'—';
   $('aqTotalLabel').textContent=step===0?'Catering Quote':step===1?'Running Estimate':'Total Estimate';
   $('aqDetails').hidden=step!==0;$('aqBuilder').hidden=step!==1;$('aqReview').hidden=step!==2;$('aqAdditional').hidden=step!==2||!choices.length;$('aqReviewActions').hidden=step!==2||!canQuote(result);
+  if(step!==2||!choices.length)$('aqAdditional').open=false;
+  const extraCount=$('aqExtras').querySelectorAll('[data-extra-key]:checked').length;
+  $('aqExtrasCount').textContent=readSelections($('aqExtras'),choices)===null?'Check quantity':extraCount?extraCount+' selected':'Optional';
   $('aqBack').hidden=step===0;
   $('aqNext').textContent=step===0?'Select Menu':step===1?'Review Quote':'Use Quote in Booking';
   $('aqNext').disabled=step===2&&(!canQuote(result)||!c.open||dateClosed()||isBooked()||(!venue()&&!offsiteBooking));
