@@ -10,11 +10,18 @@ export const money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{maximumFraction
 export const today=()=>new Date(Date.now()+19800000).toISOString().slice(0,10);
 export const escape=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
 export const lines=s=>String(s||'').split('\n').map(x=>x.trim()).filter(Boolean);
-export function totalFor(v,type,guests,services){
- const amount=(Number(v.venuePrice)||0)+(type==='venue'?0:(Number(v.platePrice)||0)*Number(guests))+(services||[]).reduce((sum,x)=>sum+Number(x.price||0),0);
- if(!Number.isSafeInteger(amount)||amount<0)throw Error('Invalid amount');
- return amount;
+// A service may apply to several events; old single-event and All Events records still work.
+export function serviceEvents(s){return Array.isArray(s?.events)?[...new Set(s.events.filter(x=>typeof x==='string'&&x))]:s?.event?[s.event]:[]}
+export function serviceApplies(s,event){const selected=serviceEvents(s);return !selected.length||selected.includes(event)}
+export function packageBreakdown(v,type,guests,services=[],catering=0){
+ const n=Number(guests),food=type==='venue'?0:Number(catering);
+ const venue=v?type==='venue'?Number(v.venuePrice||0):Number(v.platePrice||0)*n:0;
+ const extras=services.reduce((sum,x)=>sum+Number(x.price||0),0),total=venue+extras+food;
+ if(![n,food,venue,extras,total].every(x=>Number.isSafeInteger(x)&&x>=0))throw Error('Invalid amount');
+ return {venue,extras,catering:food,total};
 }
+export function totalFor(v,type,guests,services,catering=0){return packageBreakdown(v,type,guests,services,catering).total}
+export function rateReady(v,type){return !!v?.ready&&Number(type==='venue'?v.venuePrice:v.platePrice)>0}
 export function slotKeys(venue,day,slot){
  if(!/^[a-zA-Z0-9_-]{1,80}$/.test(venue)||!/^\d{4}-\d{2}-\d{2}$/.test(day)||!SLOTS.some(x=>x[0]===slot))throw Error('Invalid slot');
  return (slot==='full'?['morning','evening']:[slot]).map(s=>venue+'_'+day+'_'+s);

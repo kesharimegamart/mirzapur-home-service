@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id),esc=x=>String(x).replaceAll('&','&amp;')
 const rupee=x=>'₹'+Number(x).toLocaleString('en-IN',{maximumFractionDigits:2})
 const paths={home:'M3 10 12 3l9 7v11h-6v-7H9v7H3Z',menu:'M4 3v7q3 4 6 0V3M7 3v18M19 3q-6 4-5 11h5M19 3v18',book:'M3 5h18v16H3ZM7 3v4m10-4v4M3 10h18M8 15l3 3 5-5',cost:'M4 20h16M6 16v-4m6 4V4m6 12V8',more:'M4 6h16M4 12h16M4 18h16M9 4v4m7 2v4m-9 2v4',category:'M3 3h7v7H3Zm11 0h7v7h-7ZM3 14h7v7H3Zm11 0h7v7h-7Z',upgrade:'M2 6l5 4 5-7 5 7 5-4-3 13H5ZM5 16h14',staff:'M7 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10ZM2 21q0-7 6-7t6 7m1-17q7 4 0 8m1 2q6 1 6 7'}
 const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'
-const links={home:'डैशबोर्ड',menu:'मेन्यू',book:'बुकिंग',cost:'मुनाफा',more:'सेटिंग',category:'कैटेगरी',staff:'स्टाफ खर्च',upgrade:'अपग्रेड'}
+const links={home:'Dashboard',menu:'Menu',book:'Catering Bookings',cost:'Profit',more:'Settings',category:'Categories',staff:'Staff Costs',upgrade:'Upgrades'}
 const action=(cmd,txt,cls='')=>'<button type="button" data-cmd="'+cmd+'" class="'+cls+'">'+txt+'</button>'
 const field=(name,id,v,type='number',extra='min="0" step="0.01" required')=>'<label>'+name+'<input type="'+type+'" id="'+id+'" value="'+esc(v)+'" '+extra+'></label>'
 const tick=(text,id,on)=>'<label><input id="'+id+'" type="checkbox" '+(on?'checked':'')+'>'+text+'</label>'
@@ -23,23 +23,23 @@ const confirmed=r=>['confirmed','completed'].includes(r.status)
 const date=r=>r.summary.match(/\d{4}-\d{2}-\d{2}/)?.[0]||''
 function dashboard(){
  const active=rows.filter(confirmed),total=active.reduce((s,x)=>s+x.amount,0)
- const metrics=tiles([['आज की पार्टी',active.filter(x=>date(x)===dt()).length],['आने वाली पार्टी',active.filter(x=>date(x)>dt()&&x.status==='confirmed').length],['कन्फर्म बिल',rupee(total)],['लक्ष्य मार्जिन',c.margin+'%']])
- return metrics+'<div class="bar"><h2>काम चुनें</h2><small>'+c.items.filter(x=>x.enabled).length+' उपलब्ध आइटम</small></div>'+
- shortcuts([['menu','आइटम जोड़ें और बदलें'],['category','क्रम और नाम बदलें'],['staff','हलवाई, वेटर और सामान'],['upgrade','Premium और Royal'],['book',rows.filter(r=>r.status==='pending').length+' नई रिक्वेस्ट'],['cost','खर्च और रिपोर्ट'],['more','तारीख और सर्विस']])+
- card('नई पूछताछ',bookings(rows.filter(x=>x.status==='pending').slice(0,3)),action('new','+ पूछताछ','primary'))
+ const metrics=tiles([['Today',active.filter(x=>date(x)===dt()).length],['Upcoming',active.filter(x=>date(x)>dt()&&x.status==='confirmed').length],['Confirmed Billing',rupee(total)],['Target Margin',c.margin+'%']])
+ return metrics+'<div class="bar"><h2>Manage Catering</h2><small>'+c.items.filter(x=>x.enabled).length+' उपलब्ध आइटम</small></div>'+
+ shortcuts([['menu','आइटम जोड़ें और बदलें'],['category','क्रम और नाम बदलें'],['staff','हलवाई, वेटर और सामान'],['upgrade','Premium और Royal'],['book',rows.filter(r=>r.status==='pending').length+' new requests'],['cost','खर्च और रिपोर्ट'],['more','तारीख और सर्विस']])+
+ card('New Enquiries',bookings(rows.filter(x=>x.status==='pending').slice(0,3)),action('new','+ पूछताछ','primary'))
 }
 function render(next=page){
  page=next
  $('nav').innerHTML=Object.keys(links).slice(0,5).map(k=>action('go:'+k,icon(k)+links[k],k===page?'on':'')).join('')
  const view={
- home:dashboard,menu:()=>card('खाने का मेन्यू','<div class="filters"><input id="search" type="search" placeholder="नाम खोजें" aria-label="आइटम खोजें"><select id="filter" aria-label="श्रेणी"><option value="-1">सभी श्रेणियाँ</option>'+opts(c.groups,-2)+'</select></div><div id="list"></div>',action('edit:-1','+ आइटम','primary')),
- category:()=>card('कैटेगरी',c.groups.map((g,i)=>'<div class="entry"><div>'+esc(g)+'<small>'+c.items.filter(x=>x.group===i).length+' आइटम</small></div>'+action('category:'+i,'बदलें')+'</div>').join(''),action('category:-1','+ जोड़ें','primary')),
+ home:dashboard,menu:()=>card('Catering Menu','<div class="filters"><input id="search" type="search" placeholder="Search items" aria-label="आइटम खोजें"><select id="filter" aria-label="श्रेणी"><option value="-1">All Categories</option>'+opts(c.groups,-2)+'</select></div><div id="list"></div>',action('edit:-1','+ Add Item','primary')),
+ category:()=>card('Category',c.groups.map((g,i)=>'<div class="entry"><div>'+esc(g)+'<small>'+c.items.filter(x=>x.group===i).length+' आइटम</small></div>'+action('category:'+i,'बदलें')+'</div>').join(''),action('category:-1','+ जोड़ें','primary')),
  book:()=>card('सभी बुकिंग','<p>WhatsApp पर मिली पूछताछ यहाँ दर्ज करें। एडवांस मिलने पर स्थिति कन्फर्म करें।</p>'+bookings(rows),action('new','+ पूछताछ','primary')),
- cost:()=>card('बिक्री पर मुनाफा',field('लक्ष्य मार्जिन %','margin',c.margin,'number','min="0" max="99" step="0.01"')+field('कुल अनुमानित लागत ₹','estimate',60000)+'<div id="calc"></div>'+action('margin','मार्जिन रखें','primary'))+
- card('बुकिंग रिपोर्ट',report()),
- staff:()=>card('स्टाफ और सामान',Object.entries(labels).filter(([k])=>k!=='kitchen').map(([k,t])=>'<div class="entry"><div>'+t+'<small>'+rupee(c.rates[k])+'</small></div>'+action('charge:'+k,'बदलें')+'</div>').join(''))+table('labour','हलवाई टीम',['मेहमान','कुल लागत ₹'])+table('staff','सर्विस टीम',['मेहमान','वेटर','क्लीनर']),
- upgrade:()=>card('सर्विस अपग्रेड',tick('Premium','premium',c.premium)+tick('Royal','royal',c.royal))+table('upgrades','अतिरिक्त लागत',['मेहमान','Premium ₹','Royal ₹']),
- more:()=>card('बुकिंग सेटिंग',tick('कैटरिंग चालू','open',c.open)+field('न्यूनतम मेहमान','minimum',c.minimum,'number','min="1" required')+field('तैयारी का स्थिर हिस्सा %','share',c.share,'number','min="0" max="80" required')+field('बंद तारीखें • YYYY-MM-DD, YYYY-MM-DD','closedDates',c.closedDates,'text','')+action('settings','बदलाव रखें','primary'))+shortcuts([['category','नाम और क्रम'],['upgrade','सर्विस'],['staff','खर्च']])
+ cost:()=>card('बिक्री पर मुनाफा',field('Target Margin %','margin',c.margin,'number','min="0" max="99" step="0.01"')+field('कुल अनुमानित लागत ₹','estimate',60000)+'<div id="calc"></div>'+action('margin','मार्जिन रखें','primary'))+
+ card('Booking Report',report()),
+ staff:()=>card('Staff & Equipment',Object.entries(labels).filter(([k])=>k!=='kitchen').map(([k,t])=>'<div class="entry"><div>'+t+'<small>'+rupee(c.rates[k])+'</small></div>'+action('charge:'+k,'बदलें')+'</div>').join(''))+table('labour','हलवाई टीम',['मेहमान','कुल लागत ₹'])+table('staff','सर्विस टीम',['मेहमान','वेटर','क्लीनर']),
+ upgrade:()=>card('Service Upgrades',tick('Premium','premium',c.premium)+tick('Royal','royal',c.royal))+table('upgrades','अतिरिक्त लागत',['मेहमान','Premium ₹','Royal ₹']),
+ more:()=>card('Catering Settings',tick('कैटरिंग चालू','open',c.open)+field('न्यूनतम मेहमान','minimum',c.minimum,'number','min="1" required')+field('तैयारी का स्थिर हिस्सा %','share',c.share,'number','min="0" max="80" required')+field('बंद तारीखें • YYYY-MM-DD, YYYY-MM-DD','closedDates',c.closedDates,'text','')+action('settings','बदलाव रखें','primary'))+shortcuts([['category','नाम और क्रम'],['upgrade','सर्विस'],['staff','खर्च']])
  }
  $('page').innerHTML=view[page]()
  if(page==='menu')list()
@@ -86,7 +86,7 @@ $('edit').onsubmit=async e=>{
 }
 $('modal').oncancel=e=>{if($('cancel').disabled)e.preventDefault()}
 function newBooking(){
- modal('नई पूछताछ',field('कार्यक्रम की तारीख','day',dt(),'date','required')+
+ modal('New Enquiries',field('कार्यक्रम की तारीख','day',dt(),'date','required')+
  field('ग्राहक का नाम','partyName','','text','maxlength="80" required')+
  field('मोबाइल','mobile','','tel','inputmode="tel" maxlength="10" pattern="[6-9][0-9]{9}" required')+
  '<label>WhatsApp मैसेज या मेन्यू और पता<textarea rows="5" maxlength="8900" required id="notes"></textarea></label>'+
@@ -111,7 +111,7 @@ function edit(i,isGroup){
  const a=isGroup?c.groups:c.items
  const x=i<0?{name:'',rate:0,group:isGroup?0:Math.max(0,n('filter')),station:'',enabled:true,kitchen:true}:isGroup?{name:a[i]}:a[i]
  const max=a.length+(i<0?1:0)
- const body=field('नाम','name',x.name,'text','required maxlength="60"')+(isGroup?'':'<label>कैटेगरी<select id="group">'+opts(c.groups,x.group)+'</select></label>'+field('प्रति व्यक्ति लागत ₹ • 100 मेहमान','rate',x.rate)+'<label>अतिरिक्त कारीगर<select id="station">'+opts(['कोई नहीं','तंदूर','चाट'],['','tandoor','chaat'].indexOf(x.station))+'</select></label>'+tick('हलवाई चाहिए','kitchen',x.kitchen)+tick('उपलब्ध','enabled',x.enabled))+
+ const body=field('नाम','name',x.name,'text','required maxlength="60"')+(isGroup?'':'<label>Category<select id="group">'+opts(c.groups,x.group)+'</select></label>'+field('प्रति व्यक्ति लागत ₹ • 100 मेहमान','rate',x.rate)+'<label>अतिरिक्त कारीगर<select id="station">'+opts(['कोई नहीं','तंदूर','चाट'],['','tandoor','chaat'].indexOf(x.station))+'</select></label>'+tick('हलवाई चाहिए','kitchen',x.kitchen)+tick('उपलब्ध','enabled',x.enabled))+
  field(isGroup?'क्रम':'पूरे मेन्यू में क्रम','position',i<0?max:i+1,'number','required min="1" max="'+max+'"')+(i>=0?action('delete:'+i,'हटाएँ','danger'):'')
  modal(i<0?'नया जोड़ें':'विवरण बदलें',body,()=>{
  const name=val('name'),pos=n('position')-1
@@ -160,7 +160,7 @@ document.onclick=async e=>{
  if(op==='toggle'){c.items[i].enabled=!c.items[i].enabled;change();list()}
  if(op==='charge')modal(labels[arg],field('लागत ₹','value',c.rates[arg]),()=>c.rates[arg]=n('value'))
  if(op==='delete'){
- if(page==='category'&&(c.groups.length===1||c.items.some(x=>x.group===i))){$('invalid').textContent='पहले इसके आइटम दूसरी कैटेगरी में भेजें।';return}
+ if(page==='category'&&(c.groups.length===1||c.items.some(x=>x.group===i))){$('invalid').textContent='पहले इसके आइटम दूसरी Category में भेजें।';return}
  if(!confirm('इसे मेन्यू से हटाएँ?'))return
  if(page==='category'){c.groups.splice(i,1);c.items.forEach(x=>{if(x.group>i)x.group--})}
  else c.items.splice(i,1)
@@ -217,7 +217,7 @@ async function start(){
  const u=auth.currentUser
  if(!u||!(await fs.getDocFromServer(fs.doc(db,'admins',u.uid))).data()?.active){$('status').textContent='कंपनी एडमिन से लॉगिन करके यह पेज खोलें।';return}
  if(demo)return
- auth.onAuthStateChanged(v=>{if(v?.uid!==u.uid)location.replace('admin.html')})
+ auth.onAuthStateChanged(v=>{if(v?.uid!==u.uid){$('workspace').hidden=true;$('gate').hidden=false;$('status').textContent='Login again in the main Admin Dashboard.'}})
  const draft=initialDraft(defaults)
  try{
  publish=values=>publishConfig(fs,db,values)
@@ -236,3 +236,4 @@ async function start(){
  }catch{$('status').textContent='एडमिन कनेक्शन नहीं मिला। लॉगिन जाँचें या डेमो देखें।'}
 }
 start()
+

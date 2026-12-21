@@ -72,3 +72,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.6 system-ui;backgrou
 }
 textarea{box-sizing:border-box;width:100%;border:1px solid var(--edge);border-radius:10px;padding:10px;font:inherit;background:#fffcf8;resize:vertical}dialog form>.primary{margin-top:10px}
 
+
+/* Embedded in the unified admin without a second login or top-level page. */
+body.embedded{background:#fff9f5}body.embedded>header,body.embedded .hero{display:none}body.embedded main{padding:0 10px 100px;max-width:100%}body.embedded nav{position:sticky;top:0;bottom:auto;inset-inline:auto;border-radius:10px;padding:5px;margin:8px 0 12px;box-shadow:none;z-index:4;display:flex;flex-wrap:wrap}body.embedded nav button{min-width:78px;flex:1;font-size:12px;padding:8px 3px}body.embedded #savebar{bottom:8px}body.embedded #info{margin-top:5px}body.embedded .metrics,.embedded .shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}body.embedded .card{margin:10px 0}body.embedded .entry{flex-wrap:wrap}.embedded .entry>div:first-child{min-width:125px}
+@media(min-width:780px){body.embedded .metrics,.embedded .shortcuts{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:600px),(hover:none) and (pointer:coarse) and (orientation:portrait) and (max-width:1100px){body.embedded nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}body.embedded nav button{min-width:0;font-size:11px;min-height:41px}.embedded .metric strong{font-size:21px}.embedded .shortcut{font-size:14px}.embedded input,.embedded select{font-size:16px}.embedded .card{border-radius:12px}}
