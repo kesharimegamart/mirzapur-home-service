@@ -188,14 +188,14 @@ $('save').onclick=async()=>{
  check(!offline,'सर्वर कनेक्शन के बिना बदलाव प्रकाशित नहीं होंगे।')
  $('save').disabled=true;$('workspace').inert=true;$('undo').disabled=true
  await publish({draft:c,revision:version})
- sessionStorage.setItem('cateringSaved','1');location.reload();return
+ dirty=false;sessionStorage.setItem('cateringSaved','1');location.reload();return
  }
  reset();tell('डेमो में बदलाव रखे गए। लाइव साइट नहीं बदली।')
  }catch(err){tell(err.code==='aborted'?'दूसरे एडमिन ने बदलाव किए हैं। पेज दोबारा खोलें।':err.code?'सेव नहीं हुआ। Firebase कनेक्शन जाँचें।':err.message)}
  finally{$('save').disabled=false;$('workspace').inert=false;$('undo').disabled=false}
 }
 function show(){
- reset();$('gate').hidden=true;$('workspace').hidden=false
+ if(document.body.classList.contains('admin-panel')&&!demo)$('globalAdminLinks').hidden=false;reset();$('gate').hidden=true;$('workspace').hidden=false
  $('identity').textContent=demo?'डेमो • अभ्यास के लिए':auth.currentUser.email||'Admin'
  $('info').textContent=demo?'नमूना डेटा • यहाँ बदलाव सिर्फ इस पेज पर रहेंगे।':offline?'Firebase उपलब्ध नहीं है। अनुमानित रेट का ड्राफ्ट देख सकते हैं। लाइव सेव बंद है।':version?'लाइव • मेन्यू जुड़ा है':'लाइव कनेक्शन • पहली बार सेव करने से पहले अनुमानित लागत जाँचें।'
  render('home')
@@ -237,5 +237,7 @@ async function start(){
  }
  }catch{gateError('Admin session unavailable. Refresh the main dashboard.');}
 }
+$('mainAdminPage').onchange=()=>{const p=$('mainAdminPage').value;if(p!=='catering')location.assign('event-admin.html?tab='+encodeURIComponent(p))};
+window.addEventListener('beforeunload',e=>{if(dirty&&!demo){e.preventDefault();e.returnValue=''}});
 start()
 

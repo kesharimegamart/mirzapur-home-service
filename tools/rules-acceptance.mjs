@@ -1,7 +1,7 @@
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {initializeTestEnvironment,assertSucceeds,assertFails} from '@firebase/rules-unit-testing';
-import {doc,getDoc,setDoc,updateDoc,writeBatch,serverTimestamp,Timestamp} from 'firebase/firestore';
+import {doc,getDoc,getDocs,collection,query,where,setDoc,updateDoc,deleteDoc,writeBatch,serverTimestamp,Timestamp} from 'firebase/firestore';
 if(process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8080'&&process.env.FIRESTORE_EMULATOR_HOST!=='localhost:8080')throw Error('Only local Firestore emulator allowed');
 const env=await initializeTestEnvironment({projectId:'demo-mhs-acceptance',firestore:{host:'127.0.0.1',port:8080,rules:await readFile('firestore-tree-candidate.rules','utf8')}});
 const d=(db,path)=>doc(db,path);
@@ -154,6 +154,68 @@ try{
  await assertSucceeds(getDoc(d(guest,'eventSlots/test_2027-01-25_evening')));
  await assertFails(setDoc(d(a,'eventSlots/test_2027-01-25_evening'),{...slot,bookingId:'forged'}));
  await assertFails(setDoc(d(admin,'eventSlots/test_2027-01-25_evening'),{...slot,bookingId:'another'}));
+ console.log('Event team roles, own-booking projection and slot integrity');
+ const manager=env.authenticatedContext('event-manager',{email:'manager@example.test'}).firestore();
+ const staff=env.authenticatedContext('event-staff',{email:'staff@example.test'}).firestore();
+ const wrongEmail=env.authenticatedContext('event-manager',{email:'wrong@example.test'}).firestore();
+ const member=(name,email,role,canConfirm)=>({name,email,role,canConfirm,active:true,createdAt:serverTimestamp(),updatedAt:serverTimestamp(),updatedBy:'company'});
+ const mgr=member('Test Manager','manager@example.test','manager',true),junior=member('Test Staff','staff@example.test','staff',false);
+ await assertFails(setDoc(d(manager,'eventTeam/event-manager'),mgr));
+ await assertSucceeds(setDoc(d(admin,'eventTeam/event-manager'),mgr));
+ await assertSucceeds(setDoc(d(admin,'eventTeam/event-staff'),junior));
+ await assertSucceeds(getDoc(d(manager,'eventTeam/event-manager')));
+ await assertFails(getDoc(d(manager,'eventTeam/event-staff')));
+ await assertFails(getDoc(d(guest,'eventTeam/event-manager')));
+ await assertFails(getDocs(collection(manager,'eventTeam')));
+ await assertFails(getDoc(d(manager,'eventBookings/test-booking')));
+ await assertFails(getDoc(d(manager,'cateringConfig/private')));
+ await assertFails(getDoc(d(manager,'cateringCosts/no-cost')));
+ const mk=(uid,name,role,date,status='confirmed')=>({...eventBooking,createdAt:serverTimestamp(),updatedAt:serverTimestamp(),updatedBy:uid,createdByUid:uid,createdByName:name,createdByRole:role,history:[],cost:0,date,status});
+ const projected=({cost,history,original,...p})=>p;
+ const staffBook=(actor,id,b,{mirror=true,lock=true,projection=projected(b)}={})=>{
+  const batch=writeBatch(actor);
+  batch.set(d(actor,'eventBookings/'+id),b);
+  if(mirror)batch.set(d(actor,'eventStaffBookings/'+id),projection);
+  if(lock&&b.status==='confirmed')for(const slot of b.slot==='full'?['morning','evening']:[b.slot])batch.set(d(actor,'eventSlots/'+b.venueId+'_'+b.date+'_'+slot),{booked:true,bookingId:id,updatedAt:serverTimestamp()});
+  return batch.commit();
+ };
+ const mb=mk('event-manager','Test Manager','manager','2027-02-01');
+ await assertFails(staffBook(manager,'missing-projection',mb,{mirror:false}));
+ await assertFails(staffBook(manager,'missing-lock',mb,{lock:false}));
+ await assertFails(staffBook(manager,'private-cost',mb,{projection:{...projected(mb),cost:0}}));
+ await assertFails(staffBook(manager,'wrong-name',{...mb,createdByName:'Other Manager'}));
+ await assertFails(staffBook(manager,'private-cost-forged',{...mb,cost:10}));
+ await assertFails(staffBook(manager,'cancelled',{...mb,status:'cancelled'}));
+ await assertFails(staffBook(manager,'colliding',{...mb,date:'2027-01-25'}));
+ await assertFails(staffBook(wrongEmail,'wrong-email',mb));
+ await assertSucceeds(staffBook(manager,'staff-booking',mb));
+ await assertSucceeds(staffBook(manager,'staff-full',{...mb,date:'2027-02-04',slot:'full',time:'6 AM to 6 AM'}));
+ await assertFails(getDoc(d(manager,'eventBookings/staff-booking')));
+ await assertSucceeds(getDoc(d(admin,'eventBookings/staff-booking')));
+ await assertSucceeds(getDoc(d(manager,'eventStaffBookings/staff-booking')));
+ await assertFails(getDoc(d(staff,'eventStaffBookings/staff-booking')));
+ await assertFails(getDoc(d(guest,'eventStaffBookings/staff-booking')));
+ await assertFails(getDocs(collection(manager,'eventStaffBookings')));
+ await assertSucceeds(getDocs(query(collection(manager,'eventStaffBookings'),where('createdByUid','==','event-manager'))));
+ await assertFails(updateDoc(d(manager,'eventBookings/staff-booking'),{status:'cancelled',updatedAt:serverTimestamp(),updatedBy:'event-manager'}));
+ await assertFails(updateDoc(d(manager,'eventStaffBookings/staff-booking'),{status:'cancelled'}));
+ await assertFails(deleteDoc(d(manager,'eventSlots/test_2027-02-01_evening')));
+ await assertFails(setDoc(d(manager,'eventSlots/test_2027-02-02_evening'),{booked:true,bookingId:'staff-booking',updatedAt:serverTimestamp()}));
+ await assertFails(staffBook(staff,'staff-confirm',mk('event-staff','Test Staff','staff','2027-02-02')));
+ await assertSucceeds(staffBook(staff,'staff-enquiry',mk('event-staff','Test Staff','staff','2027-02-02','pending')));
+ const msg={bookingId:'staff-booking',type:'agreement',status:'whatsapp_opened',createdAt:serverTimestamp(),createdBy:'event-manager'};
+ await assertSucceeds(setDoc(d(manager,'eventMessages/own'),msg));
+ await assertFails(setDoc(d(manager,'eventMessages/other'),{...msg,bookingId:'test-booking'}));
+ await assertFails(setDoc(d(manager,'eventMessages/other2'),{...msg,bookingId:'staff-enquiry'}));
+ const prev=(await getDoc(d(admin,'eventBookings/staff-booking'))).data();
+ const changes={cost:5000,extras:500,extraReason:'Extra plates',history:[{kind:'expenses',items:[{name:'Private staff costs',amount:5000}],finalized:true}],updatedAt:serverTimestamp(),updatedBy:'company'};
+ await assertFails(updateDoc(d(admin,'eventBookings/staff-booking'),changes)); // mirror required
+ {const batch=writeBatch(admin);batch.update(d(admin,'eventBookings/staff-booking'),changes);batch.set(d(admin,'eventStaffBookings/staff-booking'),projected({...prev,...changes}));await assertSucceeds(batch.commit())}
+ const view=(await getDoc(d(manager,'eventStaffBookings/staff-booking'))).data();assert.equal(view.extras,500);assert.equal('cost' in view,false);assert.equal('history' in view,false);assert.equal('original' in view,false);
+ await assertFails(updateDoc(d(admin,'eventBookings/staff-booking'),{createdByName:'Forged',updatedAt:serverTimestamp(),updatedBy:'company'}));
+ await assertSucceeds(updateDoc(d(admin,'eventTeam/event-manager'),{active:false,updatedAt:serverTimestamp(),updatedBy:'company'}));
+ await assertFails(getDoc(d(manager,'eventStaffBookings/staff-booking')));
+ await assertFails(staffBook(manager,'blocked',{...mb,date:'2027-02-03'}));
  console.log('Local candidate rules acceptance smoke tests passed');
 }finally{await env.cleanup()}
 
