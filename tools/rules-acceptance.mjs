@@ -145,9 +145,9 @@ try{
  await assertSucceeds(getDoc(d(guest,'eventVenues/test')));
  await assertSucceeds(setDoc(d(admin,'eventVenues/hidden'),{...vEvent,active:false}));
  await assertFails(getDoc(d(guest,'eventVenues/hidden')));
- const eventBooking={venueId:'test',venueName:'Test Venue',event:'Wedding',type:'venue',guests:100,date:'2027-01-25',slot:'evening',time:'6 PM–6 AM',name:'Test Customer',mobile:'9000000000',address:'',facilities:['AC'],terms:['Payment due'],services:[],menu:'',notes:'',original:100000,amount:90000,advance:25000,extras:0,cost:65000,dueDate:'2027-01-18',status:'confirmed',createdAt:serverTimestamp(),updatedAt:serverTimestamp(),updatedBy:'company',history:[],extraReason:''};
+ const eventBooking={venueId:'test',venueName:'Test Venue',event:'Wedding',type:'venue',guests:100,date:'2027-01-25',slot:'full',time:'6 PM–6 AM',name:'Test Customer',mobile:'9000000000',address:'',facilities:['AC'],terms:['Payment due'],services:[],menu:'',notes:'',original:100000,amount:90000,advance:25000,extras:0,cost:65000,dueDate:'2027-01-18',status:'confirmed',createdAt:serverTimestamp(),updatedAt:serverTimestamp(),updatedBy:'company',history:[],extraReason:''};
  const slot={booked:true,bookingId:'test-booking',updatedAt:serverTimestamp()};
- {const batch=writeBatch(admin);batch.set(d(admin,'eventBookings/test-booking'),eventBooking);batch.set(d(admin,'eventSlots/test_2027-01-25_evening'),slot);await assertSucceeds(batch.commit())}
+ {const batch=writeBatch(admin);batch.set(d(admin,'eventBookings/test-booking'),eventBooking);batch.set(d(admin,'eventSlots/test_2027-01-25_evening'),slot);batch.set(d(admin,'eventSlots/test_2027-01-25_morning'),slot);await assertSucceeds(batch.commit())}
  await assertFails(getDoc(d(guest,'eventBookings/test-booking')));
  await assertFails(getDoc(d(a,'eventBookings/test-booking')));
  await assertFails(setDoc(d(a,'eventBookings/forged'),eventBooking));
@@ -188,6 +188,7 @@ try{
  await assertFails(staffBook(manager,'cancelled',{...mb,status:'cancelled'}));
  await assertFails(staffBook(manager,'colliding',{...mb,date:'2027-01-25'}));
  await assertFails(staffBook(wrongEmail,'wrong-email',mb));
+ await assertFails(staffBook(manager,'half-day',{...mb,slot:'evening'}));
  await assertSucceeds(staffBook(manager,'staff-booking',mb));
  await assertSucceeds(staffBook(manager,'staff-full',{...mb,date:'2027-02-04',slot:'full',time:'6 AM to 6 AM'}));
  await assertFails(getDoc(d(manager,'eventBookings/staff-booking')));
@@ -212,6 +213,25 @@ try{
  await assertFails(updateDoc(d(admin,'eventBookings/staff-booking'),changes)); // mirror required
  {const batch=writeBatch(admin);batch.update(d(admin,'eventBookings/staff-booking'),changes);batch.set(d(admin,'eventStaffBookings/staff-booking'),projected({...prev,...changes}));await assertSucceeds(batch.commit())}
  const view=(await getDoc(d(manager,'eventStaffBookings/staff-booking'))).data();assert.equal(view.extras,500);assert.equal('cost' in view,false);assert.equal('history' in view,false);assert.equal('original' in view,false);
+ const start=(await getDoc(d(admin,'eventBookings/staff-booking'))).data();
+ const installment={kind:'payment',recordedAt:'2026-12-21T10:30:00.000Z',date:'2026-12-21',method:'UPI',change:1000,received:start.advance+1000,amount:start.amount,extras:start.extras,status:start.status,recordedBy:'event-manager'};
+ const paymentUpdate={advance:installment.received,updatedAt:serverTimestamp(),updatedBy:'event-manager'};
+ const paymentBatch=(actor,item,delta=paymentUpdate,includeMirror=true)=>{
+   const batch=writeBatch(actor);
+   batch.update(d(actor,'eventBookings/staff-booking'),{...delta,history:[...start.history,item]});
+   if(includeMirror)batch.update(d(actor,'eventStaffBookings/staff-booking'),delta);
+   return batch.commit();
+ };
+ await assertFails(paymentBatch(manager,installment,paymentUpdate,false));
+ await assertFails(paymentBatch(staff,installment));
+ await assertFails(paymentBatch(manager,{...installment,change:-1000}));
+ await assertFails(paymentBatch(manager,{...installment,recordedBy:'company'}));
+ await assertFails(paymentBatch(manager,installment,{...paymentUpdate,amount:1}));
+ await assertSucceeds(paymentBatch(manager,installment));
+ const paid=(await getDoc(d(admin,'eventBookings/staff-booking'))).data();
+ assert.equal(paid.advance,start.advance+1000);assert.equal(paid.history.length,start.history.length+1);
+ assert.equal((await getDoc(d(manager,'eventStaffBookings/staff-booking'))).data().advance,paid.advance);
+
  await assertFails(updateDoc(d(admin,'eventBookings/staff-booking'),{createdByName:'Forged',updatedAt:serverTimestamp(),updatedBy:'company'}));
  await assertSucceeds(updateDoc(d(admin,'eventTeam/event-manager'),{active:false,updatedAt:serverTimestamp(),updatedBy:'company'}));
  await assertFails(getDoc(d(manager,'eventStaffBookings/staff-booking')));

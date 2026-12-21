@@ -50,7 +50,9 @@ export const BOOKING_TERMS=[
  'अतिरिक्त बर्तन, स्टाफ, मेहमान, समय और सुविधाओं के लिए सहमति से अतिरिक्त शुल्क लगेगा।',
  'सामान की टूट-फूट, गुम होने या संपत्ति को नुकसान की भरपाई ग्राहक करेगा।',
  'Generator और DJ की सुविधा बुकिंग में लिखी शर्तों के अनुसार होगी।',
- 'कैंसिलेशन और रिफंड की शर्तें बुकिंग में स्पष्ट दर्ज होंगी।'
+ 'कैंसिलेशन और रिफंड की शर्तें बुकिंग में स्पष्ट दर्ज होंगी।',
+ '₹5,000 Security Deposit अलग से देना अनिवार्य है। कार्यक्रम पूरा होने और सामान की जाँच के बाद जमा राशि वापस की जाएगी।',
+ 'कार्यक्रम से एक दिन पहले Kitchen लेने पर अतिरिक्त ₹2,000 शुल्क लगेगा।'
 ];
 const supersededTerms=new Set([
  'सामान या संपत्ति को नुकसान होने पर उसकी भरपाई ग्राहक करेगा।',
@@ -161,4 +163,20 @@ export function expenseUpdate(b,items,extras,extraReason,finalized,recordedAt){
  history.push({kind:'expenses',recordedAt,items:r.items,finalized:finalized===true});
  if(history.length>500)throw Error('Booking history limit reached.');
  return {cost:r.cost,extras,extraReason,history};
+}
+
+export function paymentEntry(b,{amount,date,method,uid,recordedAt=new Date().toISOString()}){
+ if(b.status==='cancelled')throw Error('Cancelled bookings cannot receive payments.');
+ if(!Number.isSafeInteger(amount)||amount<=0||amount>b.amount+b.extras-b.advance)throw Error('Enter an amount within the balance due.');
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>today())throw Error('Check payment date.');
+ if(!['Cash','UPI','Bank Transfer','Other'].includes(method)||!uid)throw Error('Select payment method.');
+ return {kind:'payment',recordedAt,date,method,change:amount,received:b.advance+amount,amount:b.amount,extras:b.extras,status:b.status,recordedBy:uid};
+}
+export function reservedSlot(previous,venueId,date,time=previous?.time){
+ return previous&&previous.venueId===venueId&&previous.date===date&&previous.time===time&&['confirmed','completed'].includes(previous.status)?previous.slot:'full';
+}
+
+export function smsMessage(b,id){
+ const due=b.amount+(b.extras||0)-b.advance;
+ return [BRAND, (STATUS_LABEL[b.status]||'BOOKING DETAILS')+' · '+id.slice(0,10).toUpperCase(), b.venueName+' | '+prettyDate(b.date), 'Timing: '+displayBookingTime(b.time), 'Total: '+money(b.amount+(b.extras||0))+' | Received: '+money(b.advance)+' | Due: '+money(due),'Contact: 8810916070'].join('\n');
 }

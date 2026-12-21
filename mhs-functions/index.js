@@ -32,3 +32,5 @@ export {mhsLargeShopping} from './large-shopping.js';
 
 export {mhsAiAdmin} from './ai-admin.js';
 export {publishCatering} from './catering.js';
+
+export {resetEventAgentPassword} from './event-team.js';

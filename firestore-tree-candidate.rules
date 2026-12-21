@@ -824,12 +824,14 @@ match /memberOffers/{id} {
    allow get: if isAdmin() || isOwner(uid);
    allow list: if isAdmin();
    allow create: if isAdmin() && uid!=request.auth.uid && validEventMember(request.resource.data) && request.resource.data.createdAt==request.time;
-   allow update: if isAdmin() && validEventMember(request.resource.data) && request.resource.data.createdAt==resource.data.createdAt && request.resource.data.email==resource.data.email;
+   allow update: if isAdmin() && validEventMember(request.resource.data) && request.resource.data.createdAt==resource.data.createdAt && request.resource.data.email==resource.data.email && request.resource.data.get('mobile','')==resource.data.get('mobile','');
    allow delete: if false;
    function validEventMember(d){
-     return d.keys().hasOnly(['name','email','role','active','canConfirm','createdAt','updatedAt','updatedBy'])
+     return d.keys().hasOnly(['name','email','mobile','contactEmail','role','active','canConfirm','createdAt','updatedAt','updatedBy'])
        && d.name is string && d.name.size()>0 && d.name.size()<=80
        && d.email is string && d.email.size()>3 && d.email.size()<=200
+       && (!d.keys().hasAny(['mobile']) || (d.mobile is string && d.mobile.matches('^[6-9][0-9]{9}$') && d.email==d.mobile+'@agent.mhs.invalid'))
+       && (!d.keys().hasAny(['contactEmail']) || (d.contactEmail is string && d.contactEmail.size()<=200))
        && d.role in ['manager','staff'] && d.active is bool && d.canConfirm is bool
        && d.createdAt is timestamp && d.updatedAt==request.time && d.updatedBy==request.auth.uid;
    }
@@ -837,7 +839,7 @@ match /memberOffers/{id} {
  match /eventStaffBookings/{id} {
    allow read: if isAdmin() || (isEventAgent() && resource.data.createdByUid==request.auth.uid);
    allow create: if (isAdmin() || (isEventAgent() && request.resource.data.createdByUid==request.auth.uid)) && validProjection(id);
-   allow update: if isAdmin() && validProjection(id) && sameEventCreator(request.resource.data,resource.data);
+   allow update: if (isAdmin() || (isEventAgent() && resource.data.createdByUid==request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['advance','updatedAt','updatedBy']))) && validProjection(id) && sameEventCreator(request.resource.data,resource.data);
    allow delete: if false;
    function validProjection(id){
      let b=getAfter(/databases/$(database)/documents/eventBookings/$(id)).data;
@@ -878,11 +880,22 @@ match /memberOffers/{id} {
  }
  match /eventBookings/{id} {
    allow get,list: if isAdmin();
-   allow create: if validEventBooking(request.resource.data) && request.resource.data.createdAt==request.time
-     && ((isAdmin() && eventOwnerCreator(request.resource.data)) || (isEventAgent() && validAgentBooking(request.resource.data)));
-   allow update: if isAdmin() && validEventBooking(request.resource.data) && request.resource.data.createdAt==resource.data.createdAt
-     && sameEventCreator(request.resource.data,resource.data) && eventProjectionSynced(id,request.resource.data);
+   allow create: if validEventBooking(request.resource.data) && request.resource.data.slot=='full' && request.resource.data.createdAt==request.time
+     && ((isAdmin() && eventOwnerCreator(request.resource.data) && (!(request.resource.data.status in ['confirmed','completed']) || agentSlotsReady(id,request.resource.data))) || (isEventAgent() && validAgentBooking(request.resource.data)));
+   allow update: if validEventBooking(request.resource.data) && request.resource.data.createdAt==resource.data.createdAt
+     && sameEventCreator(request.resource.data,resource.data) && eventProjectionSynced(id,request.resource.data)
+     && ((request.resource.data.venueId==resource.data.venueId && request.resource.data.date==resource.data.date) || request.resource.data.slot=='full')
+     && (isAdmin() || (isEventAgent() && resource.data.createdByUid==request.auth.uid && validAgentPayment(request.resource.data,resource.data)));
    allow delete: if false;
+   function validAgentPayment(d,old){
+     let p=d.history[d.history.size()-1];
+     return old.status!='cancelled' && d.diff(old).affectedKeys().hasOnly(['advance','history','updatedAt','updatedBy'])
+       && d.advance>old.advance && d.history.size()==old.history.size()+1 && d.history==old.history.concat([p])
+       && p.keys().hasOnly(['kind','recordedAt','date','method','change','received','amount','extras','status','recordedBy'])
+       && p.kind=='payment' && p.change==d.advance-old.advance && p.received==d.advance && p.amount==old.amount && p.extras==old.extras && p.status==old.status
+       && p.recordedBy==request.auth.uid && p.date is string && p.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+       && p.recordedAt is string && p.recordedAt.size()<=32 && p.method in ['Cash','UPI','Bank Transfer','Other'];
+   }
    function validAgentBooking(d){
      let m=eventTeamMember();
      let v=get(/databases/$(database)/documents/eventVenues/$(d.venueId)).data;

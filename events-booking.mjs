@@ -1,4 +1,4 @@
-import{VENUES,EVENTS,money,today,escape as E,totalFor,booked,wa,safeMedia,rateReady,serviceApplies,bookingTerms}from './events-model.mjs?v=8';
+import{VENUES,EVENTS,money,today,escape as E,totalFor,booked,wa,safeMedia,rateReady,serviceApplies,bookingTerms}from './events-model.mjs?v=11';
 const $=id=>document.getElementById(id),V=id=>$(id).value,params=new URLSearchParams(location.search);
 let venues=VENUES,slots={},phone='',connected=false;
 const opts=(xs,selected)=>xs.map(([v,n])=>'<option value="'+E(v)+'" '+(selected===v?'selected':'')+'>'+E(n)+'</option>').join('');
@@ -14,18 +14,18 @@ function render(){const v=venue();if(!v)return;const guests=Number(V('guests'))|
  $('guests').min=combined?Math.max(1,v.minGuests||1):1;$('guests').max=v.capacity||100000;
  $('venueContact').hidden=combined;for(const input of $('venueContact').querySelectorAll('input,textarea'))input.disabled=combined;
  $('packageOptions').hidden=$('facility').hidden&&$('services').hidden;let date=V('date');if(!date)return;
- const busy=booked(slots,v.id,date,V('slot')),known=connected&&v.ready;
+ const busy=booked(slots,v.id,date,'full'),known=connected&&v.ready;
  $('calendarLegend').hidden=!known&&!busy;
- $('availability').textContent=busy?'Slot Booked — choose another date or slot.':!known?'Availability: confirmation pending':'Available · final confirmation pending';$('availability').classList.toggle('error',busy);
+ $('availability').textContent=busy?'Date booked — choose another date.':!known?'Availability: confirmation pending':'Available · final confirmation pending';$('availability').classList.toggle('error',busy);
  $('enquire').textContent=combined?'Select Menu & Get Quote':'Get a Quote on WhatsApp';$('enquire').disabled=busy||(!combined&&!phone);$('confirmNote').hidden=combined;
  const [y,m]=date.split('-').map(Number),count=new Date(y,m,0).getDate(),start=new Date(y,m-1,1).getDay();
- $('calendar').innerHTML=['S','M','T','W','T','F','S'].map(d=>'<small style="text-align:center">'+d+'</small>').join('')+Array.from({length:start},()=>'<span></span>').join('')+Array.from({length:count},(_,i)=>{const d=y+'-'+String(m).padStart(2,'0')+'-'+String(i+1).padStart(2,'0'),a=booked(slots,v.id,d,'morning'),b=booked(slots,v.id,d,'evening');return '<button type="button" class="day '+(a&&b?'busy':a||b?'partial':known?'free':'')+(d<today()?' dim':'')+'" data-day="'+d+'" aria-pressed="'+(d===date)+'" '+(d<today()?'disabled':'')+'>'+ (i+1)+'</button>'}).join('');
+ $('calendar').innerHTML=['S','M','T','W','T','F','S'].map(d=>'<small style="text-align:center">'+d+'</small>').join('')+Array.from({length:start},()=>'<span></span>').join('')+Array.from({length:count},(_,i)=>{const d=y+'-'+String(m).padStart(2,'0')+'-'+String(i+1).padStart(2,'0'),a=booked(slots,v.id,d,'morning'),b=booked(slots,v.id,d,'evening');return '<button type="button" class="day '+(a||b?'busy':known?'free':'')+(d<today()?' dim':'')+'" data-day="'+d+'" aria-pressed="'+(d===date)+'" '+(d<today()?'disabled':'')+'>'+ (i+1)+'</button>'}).join('');
  const list=extras(),set=rateReady(v,type),line=(a,b)=>'<div class="sum"><span>'+E(a)+'</span><b>'+E(b)+'</b></div>';
  $('prices').innerHTML=combined?'<p class="sub">Choose your menu to get the complete package quote.</p>':line('Venue Only',set?money(v.venuePrice):'On request')+(list.length&&set?line('Total Estimate',money(totalFor(v,type,guests,list))):'');
  $('feedback').textContent=!combined&&!phone?'WhatsApp number unavailable.':'';
 }
 $('venue').onchange=renderVenue;$('event').onchange=()=>{renderServices();render()};for(const id of ['type','date','slot','guests','services'])$(id).addEventListener('change',render);$('guests').oninput=render;$('calendar').onclick=e=>{if(e.target.dataset.day){$('date').value=e.target.dataset.day;render()}};
-$('plan').onsubmit=e=>{e.preventDefault();const v=venue();if(!v||booked(slots,v.id,V('date'),V('slot')))return;
+$('plan').onsubmit=e=>{e.preventDefault();const v=venue();if(!v||booked(slots,v.id,V('date'),'full'))return;
  if(V('type')!=='venue'){const p=new URLSearchParams({venue:v.id,event:V('event'),date:V('date'),slot:V('slot'),guests:V('guests'),extras:selected().join(',')});location.href='catering.html?'+p;return}
  if(!phone)return;const message=['MIRZAPUR CATERING & EVENTS • Venue Enquiry',v.name,V('event'),V('date')+' | '+V('slot'),V('guests')+' guests','Venue Only',...extras().map(x=>x.name),rateReady(v,'venue')?'Estimated: '+money(totalFor(v,'venue',+V('guests'),extras())):'Price confirmation required','Name: '+V('name'),'Mobile: '+V('mobile'),V('notes')].join('\n');location.href=wa(phone,message)};
 init();
