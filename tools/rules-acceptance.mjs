@@ -190,6 +190,24 @@ try{
  await assertFails(staffBook(wrongEmail,'wrong-email',mb));
  await assertFails(staffBook(manager,'half-day',{...mb,slot:'evening'}));
  await assertSucceeds(staffBook(manager,'staff-booking',mb));
+ // Off-site catering is a private booking, never a venue or slot reservation.
+ const off={...mb,venueId:'customer-location',venueName:'Customer Location',type:'complete',address:'Customer event address'};
+ await assertFails(setDoc(d(admin,'eventVenues/customer-location'),vEvent));
+ await assertSucceeds(staffBook(manager,'offsite-one',off,{lock:false}));
+ await assertSucceeds(staffBook(manager,'offsite-two',off,{lock:false}));
+ await assertFails(staffBook(manager,'offsite-empty',{...off,address:''},{lock:false}));
+ await assertFails(staffBook(manager,'offsite-type',{...off,type:'venue'},{lock:false}));
+ await assertFails(staffBook(manager,'offsite-name',{...off,venueName:'Test Venue'},{lock:false}));
+ await assertFails(staffBook(manager,'offsite-forged-lock',off));
+ await assertFails(staffBook(staff,'offsite-confirm',{...off,createdByUid:'event-staff',createdByName:'Test Staff',createdByRole:'staff',updatedBy:'event-staff'},{lock:false}));
+ await assertSucceeds(getDoc(d(manager,'eventStaffBookings/offsite-one')));
+ await assertFails(getDoc(d(staff,'eventStaffBookings/offsite-one')));
+ await assertFails(getDoc(d(guest,'eventStaffBookings/offsite-one')));
+ await assertFails(getDoc(d(guest,'eventBookings/offsite-one')));
+ await assertSucceeds(getDoc(d(admin,'eventBookings/offsite-one')));
+ await assertFails(setDoc(d(admin,'eventSlots/customer-location_2027-02-01_morning'),{booked:true,bookingId:'offsite-one',updatedAt:serverTimestamp()}));
+ await assertSucceeds(setDoc(d(admin,'eventBookings/offsite-owner'),{...eventBooking,venueId:'customer-location',venueName:'Customer Location',type:'complete',address:'Another customer location'}));
+
  await assertSucceeds(staffBook(manager,'staff-full',{...mb,date:'2027-02-04',slot:'full',time:'6 AM to 6 AM'}));
  await assertFails(getDoc(d(manager,'eventBookings/staff-booking')));
  await assertSucceeds(getDoc(d(admin,'eventBookings/staff-booking')));

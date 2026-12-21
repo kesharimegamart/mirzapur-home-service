@@ -1,0 +1,152 @@
+import {quote} from './catering-model.mjs?v=5';
+import {customerServices} from './catering-customer-services.mjs?v=1';
+import {EVENTS,money,escape as E,today,booked,rateReady,packageBreakdown,customSlot} from './events-model.mjs?v=13-offsite';
+import {includedItems,extraChoices,renderExtraChoices,updateExtraInput,readSelections,selectedServices} from './venue-packages.mjs?v=1';
+
+const MODES={full:'Full Catering',delivery:'Food Delivery',cook:'On-site Cooking',staff:'Staff & Equipment Only'};
+const PACKAGES=['Standard','Premium','Royal'];
+const UPGRADES=['Standard','Premium – Lady Waiters, upgraded crockery, buffet & table covers','Royal – Premium, floral décor & event supervisor'];
+const slots={morning:'Morning (6 AM–6 PM)',evening:'Evening (6 PM–6 AM)',full:'Full day',custom:'Custom Time'};
+const times={morning:'6 AM – 6 PM',evening:'6 PM – 6 AM',full:'6 AM – next day 6 AM'};
+const choose=(pairs,selected)=>pairs.map(([value,label])=>'<option value="'+E(value)+'" '+(String(value)===String(selected)?'selected':'')+'>'+E(label)+'</option>').join('');
+const select=(pairs,selected)=>choose(Object.entries(pairs),selected);
+const line=(values)=>values.map(t=>'<div class="aq-line">'+E(t)+'</div>').join('');
+export function buildCateringQuote(c,state,venue,extras=[]){
+ const q=quote(c,state);
+ const total=packageBreakdown(venue,'complete',state.n,extras,q.total);
+ const food=c.groups.flatMap((g,i)=>{const items=q.food.filter(x=>x.group===i).map(x=>x.name);return items.length?[g+' — '+items.join(', ')]:[]});
+ const services=customerServices(q,state);
+ return {q,total,food,services};
+}
+export function mountAgentCateringQuote(root,{catalogue,venues,getSlots,onBook,offsiteBooking=false}){
+ let c=catalogue,availableVenues=venues,step=0,choices=[],result=null,scope='',selected=new Set(),onlyPicked=false;
+ const $=id=>root.querySelector('#'+id),V=id=>$(id).value;
+ root.innerHTML='<nav class="aq-steps" aria-label="Catering quote steps"><button type="button" data-step="0">Event</button><button type="button" data-step="1">Menu & Services</button><button type="button" data-step="2">Quote</button></nav>'+
+ '<form class="panel aq-section" id="aqDetails"><h2>Event Details</h2><div class="grid"><label>Customer Name (optional)<input id="aqName" maxlength="80" placeholder="Name"></label><label>Mobile (optional)<input id="aqMobile" type="tel" inputmode="tel" pattern="[6-9][0-9]{9}" maxlength="10" placeholder="10 digit number"></label><label>Guests<input type="number" id="aqGuests" min="1" max="100000" step="1" value="100" required></label><label>Event<select id="aqEvent"></select></label><label>Date<input id="aqDate" type="date" min="'+today()+'" value="'+today()+'" required></label><label>Meal<select id="aqMeal"><option>Dinner</option><option>Lunch</option><option>Breakfast</option></select></label></div>'+
+ '<label>Venue / Location<select id="aqVenue"></select></label><label id="aqAddressField">Event Address<input id="aqAddress" maxlength="350" placeholder="Customer location"></label><label>Timing<select id="aqSlot">'+select(slots,'evening')+'</select></label><div id="aqCustomTime" class="grid" hidden><label>Start Time<input type="time" id="aqStart" value="11:00"></label><label>End Time<input type="time" id="aqEnd" value="17:00"></label></div><p class="sub" id="aqAvailability"></p>'+
+ '<label>Catering Service<select id="aqMode">'+select(MODES,'full')+'</select></label></form>'+
+ '<div id="aqBuilder" hidden><section class="panel" id="aqMenuPanel"><div class="section-head"><h2>Select Menu</h2><span class="sub" id="aqItemCount"></span></div><div class="aq-tools"><input type="search" id="aqSearch" aria-label="Search Menu" placeholder="Search menu"><button type="button" class="secondary" id="aqPicked">Selected</button></div><div id="aqItems"></div><p class="sub" id="aqEmpty" hidden>No matching items.</p></section>'+
+ '<section class="panel"><h2>Service Arrangements</h2><label>Plates & Crockery<select id="aqPlates"></select></label><div id="aqServing"><label>Waiters<select id="aqTeam">'+select({normal:'Regular Waiters',lady:'Lady Waiters',mix:'Mixed Team',own:'Customer’s Own Staff'},'normal')+'</select></label><label class="aq-check"><input type="checkbox" id="aqBuffet" checked> Buffet Counter</label></div><label id="aqUpgradeField" hidden>Service Package<select id="aqUpgrade"></select></label><div class="aq-chips" id="aqCrew"></div></section>'+
+ '<section class="panel" id="aqVenueServices" hidden><h2>Venue Facilities</h2><div id="aqIncluded"></div><h3 id="aqExtraTitle">Extra Services</h3><div id="aqExtras"></div></section></div>'+
+ '<section class="panel" id="aqReview" hidden></section><p class="status" id="aqStatus" role="status"></p>'+
+ '<div class="aq-save"><div><small id="aqTotalLabel">Package Estimate</small><strong id="aqTotal">—</strong></div><button type="button" id="aqBack" class="secondary" hidden>Back</button><button type="button" id="aqNext">Select Menu</button></div>';
+ const venue=()=>availableVenues.find(v=>v.id===V('aqVenue'))||null;
+ function eventOptions(chosen){const v=venue(),events=v?.events?.length?v.events:[...EVENTS,'Bhandara'];$('aqEvent').innerHTML=choose(events.map(x=>[x,x]),chosen);}
+ function venueOptions(chosen){$('aqVenue').innerHTML=choose([['','My Own Location'],...availableVenues.filter(v=>v.active&&v.ready).map(v=>[v.id,v.name])],chosen);eventOptions(V('aqEvent'))}
+ function timing(){return V('aqSlot')==='custom'?customSlot(V('aqStart'),V('aqEnd')):{slot:V('aqSlot'),time:times[V('aqSlot')]}}
+ function state(){return {n:Number(V('aqGuests')),ids:[...selected],mode:V('aqMode'),team:V('aqTeam'),plates:V('aqPlates'),buffet:$('aqBuffet').checked,level:Number(V('aqUpgrade'))||0}}
+ function validGuests(){const v=venue(),n=Number(V('aqGuests'));return Number.isSafeInteger(n)&&n>=Math.max(c.minimum,v?.minGuests||1)&&n<=(v?.capacity||100000)}
+ function validDate(){return /^\d{4}-\d{2}-\d{2}$/.test(V('aqDate'))&&V('aqDate')>=today()}
+ function dateClosed(){return String(c.closedDates||'').split(',').map(x=>x.trim()).includes(V('aqDate'))}
+ function isBooked(){const {slots:current}=getSlots();return !!(venue()&&validDate()&&booked(current,venue().id,V('aqDate'),'full'))}
+ function availability(){
+  const v=venue(),st=getSlots();
+  $('aqAvailability').textContent=!v?'Catering at the customer’s location.':isBooked()?'Venue is booked for this date.':st.ready?'Date available · final check on booking':'Venue date confirmation pending.';
+  $('aqAvailability').classList.toggle('error',isBooked());
+ }
+ function refreshExtras(){
+  const v=venue(),list=extraChoices(v,V('aqEvent')),key=JSON.stringify([v?.id,V('aqEvent'),list]);
+  if(key!==scope){choices=list;scope=key;renderExtraChoices($('aqExtras'),choices)}
+  $('aqVenueServices').hidden=!v;
+  $('aqIncluded').innerHTML=line(includedItems(v,V('aqEvent')));
+  $('aqExtraTitle').hidden=!choices.length;$('aqExtras').hidden=!choices.length;
+  $('aqAddressField').hidden=!!v;$('aqAddress').disabled=!!v;
+  $('aqGuests').min=Math.max(c.minimum,v?.minGuests||1);$('aqGuests').max=v?.capacity||100000;
+  $('aqCustomTime').hidden=V('aqSlot')!=='custom';for(const id of ['aqStart','aqEnd'])$(id).disabled=$('aqCustomTime').hidden;
+  availability();
+ }
+ function syncMode(reset=false){
+  const mode=V('aqMode'),serving=['full','staff'].includes(mode),old=reset?'':V('aqPlates');
+  $('aqServing').hidden=!serving;$('aqMenuPanel').hidden=mode==='staff';
+  $('aqPlates').innerHTML=select(serving?{china:'Crockery',paper:'Disposable Plates',own:'Customer’s Own Plates'}:{own:'Customer’s Own Plates',paper:'Disposable Plates'},old||(serving?'china':'own'));
+  if(mode==='staff')selected.clear();
+  if(reset){$('aqUpgrade').value='0';$('aqItems').replaceChildren()}
+ }
+ function menu(){
+  const term=V('aqSearch').trim().toLowerCase(),query=term||onlyPicked;
+  // Preserve open categories while searching or choosing menu items.
+  const opened=new Set([...$('aqItems').querySelectorAll('details[open]')].map(d=>d.dataset.group));
+  const groups=c.groups.map((g,i)=>{
+   const items=c.items.flatMap((x,j)=>x.group===i&&x.enabled!==false&&(!onlyPicked||selected.has(j))&&x.name.toLowerCase().includes(term)?[{x,j}]:[]);
+   if(!items.length)return '';
+   const n=items.filter(({j})=>selected.has(j)).length;
+   return '<details class="aq-category" data-group="'+i+'" '+(query||opened.has(String(i))||!$('aqItems').children.length&&i===0?'open':'')+'><summary>'+E(g)+' <span>'+(n?n+' selected':items.length+' items')+'</span></summary><div class="aq-menu-list">'+items.map(({x,j})=>'<label><input type="checkbox" data-item="'+j+'" '+(selected.has(j)?'checked':'')+'>'+E(x.name)+'</label>').join('')+'</div></details>';
+  }).join('');
+  $('aqItems').innerHTML=groups;$('aqEmpty').hidden=!!groups;$('aqItemCount').textContent=selected.size+' selected';$('aqPicked').textContent=onlyPicked?'Show All':'Selected ('+selected.size+')';
+ }
+ function calculate(){
+  const s=state(),v=venue(),selectedExtras=readSelections($('aqExtras'),choices);
+  if(!validGuests()||!selectedExtras||v&&!rateReady(v,'complete'))return null;
+  const extras=selectedServices(choices,selectedExtras),built=buildCateringQuote(c,s,v,extras);
+  return {...built,extras,venue:v,state:s};
+ }
+ function canQuote(r){return !!(r&&((r.state.mode==='staff'&&r.q.lines.length>=2)||(r.state.mode!=='staff'&&r.q.food.length)))}
+ function quoteText(r){
+  return ['MIRZAPUR CATERING & EVENTS • Estimated Quote',V('aqEvent')+' · '+V('aqDate')+' · '+timing().time,V('aqMeal')+' · '+r.state.n+' guests',r.venue?.name||V('aqAddress')||'Customer Location',MODES[r.state.mode],...(V('aqName').trim()?['Customer: '+V('aqName').trim()]:[]),...(r.food.length?['','Selected Menu',...r.food]:[]),'','Included Services',...r.services,...(r.venue?['','Venue Facilities',...includedItems(r.venue,V('aqEvent'))]:[]),...(r.extras.length?['','Selected Extra Services',...r.extras.map(x=>x.name)]:[]),'','Service Package: '+PACKAGES[r.q.level],'Total Package Estimate: '+money(r.total.total),'Final booking subject to confirmation.'].join('\n');
+ }
+ function status(text,bad=false){$('aqStatus').textContent=text;$('aqStatus').classList.toggle('error',bad)}
+ function render(){
+  result=calculate();
+  if(result){
+   const level=result.q.level;
+   $('aqUpgradeField').hidden=!result.q.eligible;
+   $('aqUpgrade').innerHTML=choose(UPGRADES.flatMap((x,i)=>i===0||i===1&&c.premium||i===2&&c.royal?[[String(i),x]]:[]),String(level));
+   $('aqCrew').innerHTML=result.services.map(s=>'<span>'+E(s)+'</span>').join('');
+  }else{$('aqUpgradeField').hidden=true;$('aqCrew').replaceChildren()}
+  $('aqTotal').textContent=step>0&&canQuote(result)?money(result.total.total):'—';
+  $('aqTotalLabel').textContent=step===0?'Catering Quote':step===1?'Running Estimate':'Total Estimate';
+  $('aqDetails').hidden=step!==0;$('aqBuilder').hidden=step!==1;$('aqReview').hidden=step!==2;
+  $('aqBack').hidden=step===0;
+  $('aqNext').textContent=step===0?'Select Menu':step===1?'Review Quote':'Use Quote in Booking';
+  $('aqNext').disabled=step===2&&(!canQuote(result)||!c.open||dateClosed()||isBooked()||(!venue()&&!offsiteBooking));
+  root.querySelectorAll('[data-step]').forEach(b=>{b.classList.toggle('active',+b.dataset.step===step);b.setAttribute('aria-current',+b.dataset.step===step?'step':'false')});
+  if(step===2&&canQuote(result)){
+   const r=result,canBook=!!venue()||offsiteBooking;
+   $('aqReview').innerHTML='<h2>Catering Quote</h2><p class="sub">'+E([V('aqEvent'),V('aqDate'),V('aqMeal'),r.state.n+' guests',r.venue?.name||V('aqAddress')||'Customer Location'].join(' · '))+'</p>'+
+    (r.food.length?'<h3>Selected Menu</h3>'+line(r.food):'')+'<h3>Included Services</h3>'+line(r.services)+
+    (r.venue?'<h3>Venue Facilities</h3>'+line(includedItems(r.venue,V('aqEvent'))):'')+(r.extras.length?'<h3>Extra Services</h3>'+line(r.extras.map(x=>x.name)):'')+
+    '<p class="sub">'+E('Service Package: '+PACKAGES[r.q.level])+'</p><div class="sum"><span>Total Package Estimate</span><strong>'+E(money(r.total.total))+'</strong></div>'+
+    (!canBook?'<p class="sub">Customer Location: quote can be copied; venue booking records require a configured venue.</p>':'')+(!c.open||dateClosed()?'<p class="status error">Catering is unavailable on this date.</p>':isBooked()?'<p class="status error">Venue is already booked on this date.</p>':'')+
+    '<button type="button" class="secondary" id="aqCopy">Copy Quote</button>';
+   $('aqCopy').onclick=async()=>{try{await navigator.clipboard.writeText(quoteText(r));status('Quote copied.')}catch{$('aqStatus').textContent=quoteText(r)}};
+  }
+ }
+ function validateEvent(){
+  const v=venue();
+  try{timing()}catch(e){status(e.message,true);return false}
+  if(!validGuests()||!validDate()||!$('aqDetails').checkValidity()){status('Check guest count, date and customer details.',true);return false}
+  if(v&&!rateReady(v,'complete')){status('Venue catering charge is not configured.',true);return false}
+  return true;
+ }
+ function go(next){
+  status('');
+  if(next>0&&!validateEvent()){step=0;render();return}
+  if(next===2&&!canQuote(calculate())){step=1;render();status('Select at least one menu item or service, and check quantities.',true);return}
+  step=next;if(step===1)menu();render();root.scrollIntoView({block:'start'});
+ }
+ $('aqVenue').onchange=()=>{eventOptions(V('aqEvent'));refreshExtras();render()};
+ $('aqEvent').onchange=()=>{refreshExtras();render()};
+ $('aqSlot').onchange=()=>{refreshExtras();render()};
+ $('aqDetails').oninput=e=>{if(['aqVenue','aqEvent','aqSlot','aqMode'].includes(e.target.id))return;refreshExtras();render()};
+ $('aqDetails').onsubmit=e=>{e.preventDefault();go(1)};
+ $('aqMode').onchange=()=>{syncMode(true);menu();render()};
+ $('aqSearch').oninput=menu;
+ $('aqPicked').onclick=()=>{onlyPicked=!onlyPicked;$('aqSearch').value='';menu()};
+ $('aqItems').onchange=e=>{if(!e.target.hasAttribute('data-item'))return;const i=Number(e.target.dataset.item);e.target.checked?selected.add(i):selected.delete(i);menu();render()};
+ for(const id of ['aqPlates','aqTeam','aqBuffet','aqUpgrade'])$(id).onchange=()=>{if(id!=='aqUpgrade')$('aqUpgrade').value='0';render()};
+ $('aqExtras').onchange=e=>{updateExtraInput($('aqExtras'),e.target);render()};$('aqExtras').oninput=e=>{if(e.target.hasAttribute('data-extra-qty'))render()};
+ $('aqBack').onclick=()=>go(step-1);
+ $('aqNext').onclick=()=>{
+  if(step<2){go(step+1);return}
+  status('');
+  if(!validateEvent()||!canQuote(result)||!c.open||dateClosed()||isBooked()||(!venue()&&!offsiteBooking))return status('Booking confirmation unavailable for this quote.',true);
+  const r=calculate(),v=r.venue,t=timing();
+  if(!v&&!V('aqAddress').trim()){step=0;render();status('Enter the customer’s event address before booking.',true);$('aqAddress').focus();return}
+  onBook({venueId:v?.id||'',venueName:v?.name||'Customer Location',name:V('aqName').trim(),mobile:V('aqMobile'),address:V('aqAddress').trim(),event:V('aqEvent'),date:V('aqDate'),meal:V('aqMeal'),timing:t,preferredSlot:V('aqSlot'),start:V('aqStart'),end:V('aqEnd'),guests:r.state.n,mode:MODES[r.state.mode],level:PACKAGES[r.q.level],menu:r.q.food.map(x=>x.name),facilities:[...includedItems(v,V('aqEvent')),...r.services],services:r.extras,catering:r.q.total,total:r.total.total});
+ };
+ root.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>go(Number(b.dataset.step)));
+ venueOptions('');syncMode(true);refreshExtras();menu();render();
+ return {refresh(){availability();render()},update(next,nextVenues){
+  const previous=[...selected].map(i=>c.items[i]?.name);c=next;availableVenues=nextVenues;selected=new Set(c.items.flatMap((x,i)=>previous.includes(x.name)&&x.enabled!==false?[i]:[]));venueOptions(V('aqVenue'));refreshExtras();menu();render();
+ }};
+}

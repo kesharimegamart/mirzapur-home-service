@@ -1,3 +1,6 @@
+export const OFFSITE_ID='customer-location';
+export const OFFSITE_VENUE={id:OFFSITE_ID,name:'Customer Location',address:'',active:true,ready:true,venuePrice:0,platePrice:0,capacity:100000,minGuests:1,facilities:[],services:[],terms:[],media:[]};
+export const isOffsite=b=>b?.venueId===OFFSITE_ID;
 export const BRAND='Mirzapur Catering & Events';
 export const EVENTS=['Birthday','Wedding','Tilak','Engagement','Anniversary','God Bharai','Meeting','Other'];
 export const SLOTS=[['morning','Morning'],['evening','Evening'],['full','Full day']];
@@ -111,7 +114,7 @@ export function agreement(b,id){
  const menu=lines(b.menu).filter(line=>!/^Pricing: Catering INR \d+ \| Venue INR \d+ \| Add-ons INR \d+$/.test(line));
  const facilities=(b.facilities||[]).filter(x=>!readUtensil(x)),utensils=(b.facilities||[]).map(readUtensil).filter(Boolean).map(x=>facilityText(x));
  const additional=b.extras||0,total=b.amount+additional,due=total-b.advance;
- const out=[BRAND.toUpperCase(),STATUS_LABEL[b.status]||'BOOKING DETAILS','Booking ID: '+id,'','Customer: '+b.name,'Mobile: '+b.mobile,'Venue: '+b.venueName,'Event: '+b.event,'Date: '+prettyDate(b.date),'Timing: '+displayBookingTime(b.time),'Guests: '+b.guests,'Package: '+(PACKAGE_LABEL[b.type]||b.type)];
+ const out=[BRAND.toUpperCase(),STATUS_LABEL[b.status]||'BOOKING DETAILS','Booking ID: '+id,'','Customer: '+b.name,'Mobile: '+b.mobile,'Venue: '+b.venueName,'Event: '+b.event,'Date: '+prettyDate(b.date),'Timing: '+displayBookingTime(b.time),'Guests: '+b.guests,'Package: '+(isOffsite(b)?'Catering at Customer Location':PACKAGE_LABEL[b.type]||b.type)];
  if(b.address)out.push('Address: '+b.address);
  if(facilities.length)out.push('','INCLUDED FACILITIES',...facilities.map(x=>'• '+x));
  if(b.services?.length)out.push('','SELECTED EXTRA SERVICES',...b.services.map(x=>'• '+x.name));

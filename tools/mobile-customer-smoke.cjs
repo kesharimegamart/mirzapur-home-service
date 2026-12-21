@@ -166,6 +166,45 @@ const sdk=(defaults)=>`
   assert.equal(writes.filter(w=>w.ref.col==='eventSlots').length,2);
   const projection=writes.find(w=>w.ref.col==='eventStaffBookings').data;
   assert.ok(!Object.hasOwn(projection,'cost')&&!Object.hasOwn(projection,'original'));assert.equal(projection.amount,final);
+
+  // Full native agent wizard: same catalogue/estimate as customer, with optional location.
+  for(const own of [false,true]){
+   await page.goto('http://mhs.local/event-admin.html?tab=quote&role=agent',{waitUntil:'domcontentloaded'});
+   await page.locator('#aqNext').waitFor();
+   await page.locator('#aqVenue').selectOption(own?'':'mango');
+   await page.locator('#aqEvent').selectOption('Birthday');
+   await page.locator('#aqName').fill('Quote Customer');await page.locator('#aqMobile').fill('9876543210');
+   if(own)await page.locator('#aqAddress').fill('Test Customer Address');
+   await check('agent quote details');
+   await page.locator('#aqNext').click();
+   for(const i of ids){await page.locator('#aqSearch').fill(defaults.items[i].name);await page.locator('#aqItems [data-item="'+i+'"]').check()}
+   if(!own){
+    await page.locator('#aqExtras [data-extra-key="2"]').check();await page.locator('#aqExtras [data-extra-qty="2"]').fill('50');
+    await page.locator('#aqExtras [data-extra-key="0"]').check();
+   }
+   await check('agent menu');
+   await page.locator('#aqNext').click();await page.locator('#aqReview:not([hidden])').waitFor();
+   const original=expected.total+(own?0:34000);
+   assert.match(await page.locator('#aqTotal').innerText(),new RegExp('₹'+original.toLocaleString('en-IN')));
+   assert.ok(!costWords.test(await page.locator('#aqReview').innerText()));
+   await page.locator('#aqCopy').click();
+   assert.ok((await page.evaluate(()=>window.__mockCopiedQuote)).includes('Total Package Estimate: ₹'+original.toLocaleString('en-IN')));
+   await check('agent native quote');
+   await page.locator('#aqNext').click();await page.locator('#booking:not([hidden])').waitFor();
+   assert.equal(await page.locator('#bVenue').inputValue(),own?'customer-location':'mango');
+   assert.equal(await page.locator('#bName').inputValue(),'Quote Customer');
+   assert.equal(await page.locator('#bMobile').inputValue(),'9876543210');
+   assert.equal(await page.locator('#bOriginal').inputValue(),String(original));
+   await page.locator('#bAmount').fill(String(original-1000));await page.locator('#bAdvance').fill('5000');
+   await page.locator('#bStatus').selectOption('confirmed');
+   await page.locator('#saveBooking').click();await page.waitForFunction(()=>!!window.__mockBookingWrites);
+   const quoteWrites=await page.evaluate(()=>window.__mockBookingWrites);
+   const qBooking=quoteWrites.find(w=>w.ref.col==='eventBookings').data;
+   assert.equal(qBooking.original,original);assert.equal(qBooking.amount,original-1000);
+   assert.ok(qBooking.facilities.some(x=>x.includes('Waiters')));
+   assert.equal(quoteWrites.filter(w=>w.ref.col==='eventSlots').length,own?0:2);
+   if(own)assert.equal(qBooking.address,'Test Customer Address');
+  }
   assert.equal(errors.length,0,errors.join(';'));
 
  }

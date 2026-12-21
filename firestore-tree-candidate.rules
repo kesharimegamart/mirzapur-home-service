@@ -819,7 +819,8 @@ match /memberOffers/{id} {
  function eventProjectionSynced(id,b){return !eventCreator(b) || (existsAfter(/databases/$(database)/documents/eventStaffBookings/$(id)) && eventProjectionMatches(getAfter(/databases/$(database)/documents/eventStaffBookings/$(id)).data,b));}
  function eventAgentOwnBooking(id){return isEventAgent() && exists(/databases/$(database)/documents/eventStaffBookings/$(id)) && get(/databases/$(database)/documents/eventStaffBookings/$(id)).data.createdByUid==request.auth.uid;}
  function agentSlotConfirmed(bid,b,key){return existsAfter(/databases/$(database)/documents/eventSlots/$(key)) && getAfter(/databases/$(database)/documents/eventSlots/$(key)).data.bookingId==bid && getAfter(/databases/$(database)/documents/eventSlots/$(key)).data.booked==true;}
- function agentSlotsReady(id,b){return b.status=='pending' || ((b.slot=='evening' || agentSlotConfirmed(id,b,b.venueId+'_'+b.date+'_morning')) && (b.slot=='morning' || agentSlotConfirmed(id,b,b.venueId+'_'+b.date+'_evening')));}
+ function validOffsiteBooking(b){return b.venueId=='customer-location' && b.venueName=='Customer Location' && b.type=='complete' && b.address is string && b.address.size()>0 && b.slot=='full';}
+ function agentSlotsReady(id,b){return validOffsiteBooking(b) || b.status=='pending' || ((b.slot=='evening' || agentSlotConfirmed(id,b,b.venueId+'_'+b.date+'_morning')) && (b.slot=='morning' || agentSlotConfirmed(id,b,b.venueId+'_'+b.date+'_evening')));}
  match /eventTeam/{uid} {
    allow get: if isAdmin() || isOwner(uid);
    allow list: if isAdmin();
@@ -849,7 +850,7 @@ match /memberOffers/{id} {
  // Event Management: public catalogue and availability only; private booking records.
  match /eventVenues/{id} {
    allow get,list: if isAdmin() || resource.data.active==true;
-   allow create,update: if isAdmin() && validVenue(request.resource.data);
+   allow create,update: if isAdmin() && id!='customer-location' && validVenue(request.resource.data);
    allow delete: if false;
    function validVenue(d) {
      return d.keys().hasOnly(['name','address','venuePrice','platePrice','capacity','minGuests','facilities','events','services','terms','media','active','ready','updatedAt'])
@@ -874,7 +875,7 @@ match /memberOffers/{id} {
      && validEventSlot(request.resource.data.bookingId);
    function validEventSlot(bid) {
      let b=getAfter(/databases/$(database)/documents/eventBookings/$(bid)).data;
-     return b.status in ['confirmed','completed'] && (id==b.venueId+'_'+b.date+'_morning' && b.slot in ['morning','full'] || id==b.venueId+'_'+b.date+'_evening' && b.slot in ['evening','full']);
+     return b.venueId!='customer-location' && b.status in ['confirmed','completed'] && (id==b.venueId+'_'+b.date+'_morning' && b.slot in ['morning','full'] || id==b.venueId+'_'+b.date+'_evening' && b.slot in ['evening','full']);
    }
    allow delete: if isAdmin();
  }
@@ -896,14 +897,16 @@ match /memberOffers/{id} {
        && p.recordedBy==request.auth.uid && p.date is string && p.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
        && p.recordedAt is string && p.recordedAt.size()<=32 && p.method in ['Cash','UPI','Bank Transfer','Other'];
    }
+   function validConfiguredVenue(d){
+     let v=get(/databases/$(database)/documents/eventVenues/$(d.venueId)).data;
+     return v.active==true && v.ready==true && d.venueName==v.name && d.guests<=v.capacity && (d.type=='venue' || d.guests>=v.minGuests);
+   }
    function validAgentBooking(d){
      let m=eventTeamMember();
-     let v=get(/databases/$(database)/documents/eventVenues/$(d.venueId)).data;
      return eventCreator(d) && d.createdByUid==request.auth.uid && d.createdByName==m.name && d.createdByRole==m.role
        && d.cost==0 && d.extras==0 && d.extraReason=='' && d.history.size()==0
        && (d.status=='pending' || (d.status=='confirmed' && m.canConfirm==true))
-       && v.active==true && v.ready==true && d.venueName==v.name && d.guests<=v.capacity
-       && (d.type=='venue' || d.guests>=v.minGuests)
+       && (d.venueId=='customer-location'?validOffsiteBooking(d):validConfiguredVenue(d))
        && eventProjectionSynced(id,d) && agentSlotsReady(id,d);
    }
    function validEventBooking(d) {
@@ -912,7 +915,7 @@ match /memberOffers/{id} {
        && d.event is string && d.event.size()<=100 && d.type in ['venue','complete','custom']
        && d.name is string && d.name.size()>0 && d.name.size()<=80
        && d.mobile is string && d.mobile.matches('^[6-9][0-9]{9}$')
-       && d.address is string && d.address.size()<=350
+       && d.address is string && d.address.size()<=350 && (d.venueId!='customer-location'||validOffsiteBooking(d))
        && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
        && d.slot in ['morning','evening','full'] && d.time is string && d.time.size()>0 && d.time.size()<=80
        && d.guests is int && d.guests>0 && d.guests<=100000
