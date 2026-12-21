@@ -112,7 +112,7 @@ const STATUS_LABEL={pending:'BOOKING ENQUIRY',confirmed:'BOOKING CONFIRMED',comp
 const PACKAGE_LABEL={venue:'Venue Only',complete:'Venue + Catering',custom:'Custom Package'};
 export function agreement(b,id){
  const menu=lines(b.menu).filter(line=>!/^Pricing: Catering INR \d+ \| Venue INR \d+ \| Add-ons INR \d+$/.test(line));
- const facilities=(b.facilities||[]).filter(x=>!readUtensil(x)),utensils=(b.facilities||[]).map(readUtensil).filter(Boolean).map(x=>facilityText(x));
+ const generators=(b.facilities||[]).filter(x=>readGenerator(x)),facilities=(b.facilities||[]).filter(x=>!readUtensil(x)&&!readGenerator(x)),utensils=(b.facilities||[]).map(readUtensil).filter(Boolean).map(x=>facilityText(x));
  const additional=b.extras||0,total=b.amount+additional,due=total-b.advance;
  const out=[BRAND.toUpperCase(),STATUS_LABEL[b.status]||'BOOKING DETAILS','Booking ID: '+id,'','Customer: '+b.name,'Mobile: '+b.mobile,'Venue: '+b.venueName,'Event: '+b.event,'Date: '+prettyDate(b.date),'Timing: '+displayBookingTime(b.time),'Guests: '+b.guests,'Package: '+(isOffsite(b)?'Catering at Customer Location':PACKAGE_LABEL[b.type]||b.type)];
  if(b.address)out.push('Address: '+b.address);
@@ -121,6 +121,7 @@ export function agreement(b,id){
  if(utensils.length)out.push('','KITCHEN UTENSILS',...utensils.map(x=>'• '+x));
  if(menu.length)out.push('','MENU',...menu.map(x=>'• '+x));
  out.push('','PAYMENT SUMMARY','Agreed Amount: '+money(b.amount));
+ for(const text of generators){const g=readGenerator(text);out.push(g.mode==='excluded'&&g.rate!==''?'Generator Charges: '+money(Number(g.rate))+'/hour (actual usage billed separately)':text);}
  if(additional)out.push('Additional Bill: '+money(additional)+(b.extraReason?' — '+b.extraReason:''),'Total Amount: '+money(total));
  out.push('Advance / Received: '+money(b.advance),'Balance Due: '+money(due),'Payment Due: '+prettyDate(b.dueDate));
  if(b.terms?.length)out.push('','TERMS & CONDITIONS',...b.terms.map((x,i)=>(i+1)+'. '+x));

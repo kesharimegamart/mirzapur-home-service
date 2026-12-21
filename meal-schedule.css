@@ -4,6 +4,8 @@
 .meal-schedule .meal-count{display:block;margin-bottom:3px}
 .meal-schedule select,.meal-schedule input{margin:3px 0 0;min-width:0;width:100%;min-height:40px;height:40px;padding:6px 7px;font-size:13px;background:#fff;box-sizing:border-box;border:1px solid #d9c7cb;border-radius:8px;color:#342027}
 .meal-schedule [data-meal-add]{min-height:40px;padding:6px 10px;font-size:12px;white-space:nowrap;margin:0;background:#a71935;color:#fff;border:0;border-radius:8px}
-.meal-schedule .meal-fields{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1.13fr) minmax(0,.72fr);gap:6px;margin-top:8px}
+.meal-schedule .meal-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:8px}
 .meal-schedule [data-meal-remove]{display:block;margin:6px 0 0 auto;padding:4px 0;background:transparent;color:#a71935;border:0;font-size:11px;min-height:28px}
 @media(max-width:350px){.meal-schedule{padding:8px}.meal-schedule select,.meal-schedule input{padding:4px 3px;font-size:12px}.meal-schedule [data-meal-add]{padding:6px;font-size:11px}}
+
+.meal-schedule .meal-fields>label:first-child{grid-column:1;grid-row:1}.meal-schedule .meal-guests{grid-column:2;grid-row:1}.meal-schedule .meal-from{grid-column:1;grid-row:2}.meal-schedule .meal-to{grid-column:2;grid-row:2}

@@ -54,6 +54,9 @@ const manualAgreement=agreement({...b,amount:25000,advance:5000,facilities:['Hel
 assert.match(manualAgreement,/Helpers — 5/);
 assert.match(manualAgreement,/Dinner Plates — 100/);
 assert.match(manualAgreement,/5 hours included; extra ₹1200\/hour/);
+const separately=agreement({...b,amount:25000,advance:5000,facilities:[generatorText('excluded','','1000')]},'generator-test');
+assert.match(separately,/Agreed Amount: ₹25,000\nGenerator Charges: ₹1,000\/hour \(actual usage billed separately\)/);
+assert.match(separately,/Balance Due: ₹20,000/);
 assert.match(manualAgreement,/₹25,000/);
 assert.match(manualAgreement,/₹20,000/);
 assert.match(manualAgreement,/18 January 2027/);

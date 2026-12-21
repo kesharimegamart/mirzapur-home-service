@@ -1,8 +1,9 @@
+import {GENERATOR_NOTICE,GENERATOR_USAGE,generatorNoteHTML} from './generator-policy.mjs?v=1';
 import {defaults,quote} from './catering-model.mjs?v=5'
-import {mountMealSchedule,scheduledQuote,validMeals,menuLines,mealHeading} from './meal-schedule.mjs?v=1'
+import {mountMealSchedule,scheduledQuote,validMeals,menuLines,mealHeading} from './meal-schedule.mjs?v=2-ranges'
 import {customerServices} from './catering-customer-services.mjs?v=1'
 import {VENUES,EVENTS,serviceApplies,rateReady,booked,packageBreakdown,bookingTerms,escape as safe} from './events-model.mjs?v=8'
-import {includedItems,combinedExtraChoices,renderExtraChoices,updateExtraInput,readSelections,selectedServices,parseSelections} from './venue-packages.mjs?v=2-master'
+import {includedItems,combinedExtraChoices,renderExtraChoices,updateExtraInput,readSelections,selectedServices,parseSelections} from './venue-packages.mjs?v=3-generator'
 const $=id=>document.getElementById(id),val=id=>$(id).value
 const money=n=>'₹'+n.toLocaleString('en-IN',{maximumFractionDigits:2})
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
@@ -143,6 +144,7 @@ function summary(){
  'Service Package: '+names[q.level],...(q.level?[upgrades[q.level]]:[]),
  ...(venueFacilities().length?['','Venue Facilities',...venueFacilities()]:[]),
  ...(getVenueExtras().length?['','Selected Extra Services',...getVenueExtras().map(x=>x.name)]:[]),'',totalLabel()+': '+(known?money(p.total):'On request'),
+ GENERATOR_NOTICE+' · '+GENERATOR_USAGE,
  (catalogueLive?'Availability and final rate subject to confirmation.':'Catalogue not verified — draft estimate, confirm menu rates.')].join('\n')
 }
 function review(){
@@ -154,7 +156,7 @@ function review(){
  (arrangements().length?'<h3>Included Services</h3>'+list(arrangements()):'')+'<p>Service Package: '+names[q.level]+(q.level?' • '+upgrades[q.level]:'')+'</p>'+
  (venueFacilities().length?'<h3>Venue Facilities</h3>'+list(venueFacilities()):'')+
  (getVenueExtras().length?'<h3>Selected Extra Services</h3>'+list(getVenueExtras().map(s=>s.name)):'')+
- row(totalLabel(),!validExtras?'Check quantity':known?money(p.total):'On request')+(!known?'<p class="warn">Final package rate confirmation pending.</p>':'')+
+ row(totalLabel(),!validExtras?'Check quantity':known?money(p.total):'On request')+generatorNoteHTML()+(!known?'<p class="warn">Final package rate confirmation pending.</p>':'')+
  (over>0?'<p class="warn">बजट से अधिक। मेन्यू या सर्विस बदल सकते हैं।</p>':'')+button('Edit Menu','step 1')
  $('upgrade').innerHTML=!q.eligible||!(c.premium||c.royal)?(state.mode==='full'?'<p>अपग्रेड के लिए हमारी क्रॉकरी, वेटर व बुफे चुनें।</p>':''):
  '<section class="panel"><h2>Service Upgrade</h2><p>खाने का मेन्यू वही रहेगा। अपनी पसंद की Service चुनें।</p>'+names.map((name,i)=>i===1&&!c.premium||i===2&&!c.royal?'':button((q.level===i?'✓ ':'')+name+'<span>'+upgrades[i]+'</span>','level '+i,i===q.level)).join('')+'</section>'
@@ -190,7 +192,7 @@ function go(i){
  if(!validateDetails()){step=0;render();$('details').reportValidity();return}
  }
  if(i===2&&(!mealsValid()||!q.food.length&&state.mode!=='staff'||state.mode==='staff'&&q.lines.length<2)){
- step=1;render();$('notice').textContent='हर Meal का समय, मेहमान और कम से कम एक Menu Item चुनें।';$('notice').scrollIntoView();return}
+ step=1;render();$('notice').textContent='हर Meal का सही From–To Time, मेहमान और कम से कम एक Menu Item चुनें।';$('notice').scrollIntoView();return}
  step=i;render();if(i===0)scrollTo(0,0);else $('steps').scrollIntoView()
 }
 $('details').oninput=e=>{if(e.target.closest('#venueExtras')||['venueSelect','event','venueSlot'].includes(e.target.id))return;$('date').setCustomValidity('');$('time').setCustomValidity('');render()}

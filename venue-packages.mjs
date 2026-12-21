@@ -1,3 +1,4 @@
+import {isGeneratorService} from './generator-policy.mjs?v=1';
 import {publicMasterServices,masterKey} from './master-services.mjs?v=1';
 // Extends the existing venue.services list. Old fixed-price services and
 // venue-wide facilities remain valid, and booking snapshots keep agreed rates.
@@ -33,8 +34,8 @@ export function serviceDefinition({name,price,events=[],unit='fixed',included=fa
  return result;
 }
 export function includedItems(v,event){
- const base=(v?.facilities||[]).filter(x=>typeof x==='string'&&x.trim());
- const scoped=(v?.services||[]).filter(s=>s?.included===true&&serviceApplies(s,event)).map(s=>{
+ const base=(v?.facilities||[]).filter(x=>typeof x==='string'&&x.trim()&&!isGeneratorService(x));
+ const scoped=(v?.services||[]).filter(s=>s?.included===true&&serviceApplies(s,event)&&!isGeneratorService(s.name)).map(s=>{
   const qty=quantityFor({...s,unit:unitOf(s)==='fixed'?'piece':s.unit},s.quantity||1);
   return s.name+(unitOf(s)==='hour'?' (hours)':'')+' — '+qty;
  });
@@ -46,10 +47,11 @@ export function extraChoices(v,event){
  return (v?.services||[]).flatMap((s,i)=>s&&s.included!==true&&typeof s.name==='string'&&Number.isSafeInteger(Number(s.price))&&Number(s.price)>0&&serviceApplies(s,event)?[{key:String(i),service:s}]:[]);
 }
 export function combinedExtraChoices(v,event,master=[]){
- const local=extraChoices(v,event),used=new Set(local.map(x=>masterKey(x.service.name)));
+ const local=extraChoices(v,event).filter(x=>!isGeneratorService(x.service.name)),used=new Set(local.map(x=>masterKey(x.service.name)));
  const included=new Set(includedItems(v,event).map(x=>masterKey(readFacility(x).name)));
  let shared=[];try{shared=publicMasterServices(master)}catch{}
  for(const s of shared){
+  if(isGeneratorService(s.name))continue;
   const key=masterKey(s.name);
   if(used.has(key)||s.unit==='fixed'&&included.has(key))continue;
   used.add(key);local.push({key:'master-'+s.id,service:s});

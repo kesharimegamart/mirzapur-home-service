@@ -12,7 +12,7 @@ const sessionMock='const u={uid:"fixture-user",email:"fixture@example.invalid"};
 const sdk=(defaults)=>`
  const venues=${JSON.stringify(mock)},records=[],staffRecords=[],admin=location.pathname.endsWith('event-admin.html'),agent=new URLSearchParams(location.search).get('role')==='agent';
  const team={active:true,role:'manager',name:'Test Agent',email:'fixture@example.invalid',canConfirm:true};
- const master=[{id:'coffee-machine',name:'Coffee Machine',category:'Food & Live Counters',unit:'set',price:2500,active:true},{id:'dosa-tawa',name:'Dosa Tawa',category:'Food & Live Counters',unit:'set',price:null,active:true},{id:'heater',name:'Room / Outdoor Heater',category:'Utilities & Comfort',unit:'piece',price:0,active:true},{id:'fan',name:'Pedestal Fan',category:'Utilities & Comfort',unit:'piece',price:1500,active:false}];
+ const master=[{id:'generator',name:'Generator',category:'Utilities & Comfort',unit:'hour',price:2000,active:true},{id:'coffee-machine',name:'Coffee Machine',category:'Food & Live Counters',unit:'set',price:2500,active:true},{id:'dosa-tawa',name:'Dosa Tawa',category:'Food & Live Counters',unit:'set',price:null,active:true},{id:'heater',name:'Room / Outdoor Heater',category:'Utilities & Comfort',unit:'piece',price:0,active:true},{id:'fan',name:'Pedestal Fan',category:'Utilities & Comfort',unit:'piece',price:1500,active:false}];
  const original=${JSON.stringify(defaults)};
  const configs={public:{config:{open:true,json:JSON.stringify({...original,masterServices:master})},updatedAt:{toMillis:()=>100}},private:{config:{json:JSON.stringify({...original,margin:40,masterServices:master})},updatedAt:{toMillis:()=>100}}};
 
@@ -83,6 +83,7 @@ const sdk=(defaults)=>`
  assert.ok(!costWords.test(body),body);
  for(const label of ['बर्तन सफाई स्टाफ – 2','Live Chaat Counter','Live Tandoor Counter','Buffet Setup'])assert.ok(body.includes(label),label);
  assert.ok(body.includes('₹'+expected.total.toLocaleString('en-IN')),body);
+ assert.match(body,/Generator Charges: ₹1,000\/hour/);
  await check('customer quote');
  await page.locator('#venueExtrasBox summary').waitFor();
  assert.equal(await page.locator('#venueExtrasBox').getAttribute('open'),null);
@@ -94,6 +95,7 @@ const sdk=(defaults)=>`
   await page.locator('#venueExtrasBox summary').click();
   await page.locator('#venueExtras [data-extra-key="master-coffee-machine"]').waitFor();
   assert.equal(await page.locator('#venueExtras [data-extra-key="master-dosa-tawa"]').count(),0);
+  assert.equal(await page.locator('#venueExtras [data-extra-key="master-generator"]').count(),0);
   assert.equal(await page.locator('#venueExtras [data-extra-key="master-heater"]').count(),0);
   assert.equal(await page.locator('#venueExtras [data-extra-key="master-fan"]').count(),0);
   assert.ok(!(await page.locator('#venueExtras').innerText()).includes('₹'));
@@ -117,12 +119,15 @@ const sdk=(defaults)=>`
   const sharedQuote=await page.evaluate(()=>window.__mockCopiedQuote||document.querySelector('#feedback').textContent);
   assert.ok(!costWords.test(sharedQuote),sharedQuote);
   assert.ok(sharedQuote.includes('Crockery – 100 Guests'));
+  assert.match(sharedQuote,/Generator Charges: ₹1,000\/hour/);
   assert.ok(sharedQuote.includes('Total Package Estimate: ₹'+expected.total.toLocaleString('en-IN')));
   // Multi-meal customer: keep each menu independent, and charge shared setup once.
   await page.getByRole('button',{name:'Edit Menu'}).click();
   await page.locator('#mealSchedule [data-meal-add]').click();
   assert.equal(await page.locator('#mealSchedule [data-meal-type]').inputValue(),'Breakfast');
   await page.locator('#mealSchedule [data-meal-guests]').fill('50');
+  await page.locator('#mealSchedule [data-meal-time]').fill('07:00');
+  await page.locator('#mealSchedule [data-meal-end]').fill('09:00');
   await page.locator('#next').click();assert.ok(await page.locator('#builder').isVisible());
   await page.locator('#find').fill(defaults.items[ids[0]].name);await page.locator('#items input[value="'+ids[0]+'"]').check();
   await page.locator('#mealSchedule [data-meal-switch]').selectOption('0');
@@ -130,12 +135,15 @@ const sdk=(defaults)=>`
   await page.locator('#mealSchedule [data-meal-switch]').selectOption('1');
   assert.equal(await page.locator('#items input:checked').count(),1);
   await check('compact multi-meal menu');
+  await page.locator('#mealSchedule [data-meal-end]').fill('07:00');
+  await page.locator('#next').click();assert.ok(await page.locator('#builder').isVisible());
+  await page.locator('#mealSchedule [data-meal-end]').fill('09:00');
   await page.locator('#next').click();
-  const multiExpected=scheduledQuote(defaults,{n:100,mode:'full',ids,team:'normal',plates:'china',buffet:true,level:0},[{type:'Dinner',time:'19:00',n:100,ids},{type:'Breakfast',time:'08:00',n:50,ids:[ids[0]]}]);
-  assert.match(await page.locator('#bill').innerText(),/Breakfast · 8:00 AM · 50 guests/);
-  assert.match(await page.locator('#bill').innerText(),/Dinner · 7:00 PM · 100 guests/);
+  const multiExpected=scheduledQuote(defaults,{n:100,mode:'full',ids,team:'normal',plates:'china',buffet:true,level:0},[{type:'Dinner',time:'21:00',end:'23:00',n:100,ids},{type:'Breakfast',time:'07:00',end:'09:00',n:50,ids:[ids[0]]}]);
+  assert.match(await page.locator('#bill').innerText(),/Breakfast · 7:00 AM – 9:00 AM · 50 guests/);
+  assert.match(await page.locator('#bill').innerText(),/Dinner · 9:00 PM – 11:00 PM · 100 guests/);
   assert.ok((await page.locator('#amount').innerText()).includes('₹'+multiExpected.total.toLocaleString('en-IN')));
-  await page.locator('#copy').click();assert.match(await page.evaluate(()=>window.__mockCopiedQuote),/Breakfast · 8:00 AM · 50 guests/);
+  await page.locator('#copy').click();assert.match(await page.evaluate(()=>window.__mockCopiedQuote),/Breakfast · 7:00 AM – 9:00 AM · 50 guests/);
   await check('multi-meal customer quote');
   // Venue-only quote, event-specific included count and quantity handoff to menu.
   await page.goto('http://mhs.local/event-booking.html?venue=mango',{waitUntil:'domcontentloaded'});
@@ -149,10 +157,14 @@ const sdk=(defaults)=>`
   await page.locator('#services [data-extra-qty="2"]').fill('50');
   await page.locator('#services [data-extra-key="0"]').check();
   assert.match(await page.locator('#prices').innerText(),/₹64,000/);
+  assert.match(await page.locator('#prices').innerText(),/Generator Charges: ₹1,000\/hour/);
   assert.ok(!(await page.locator('#services').innerText()).includes('₹'));
+  assert.equal(await page.locator('#services [data-extra-key="3"]').count(),0);
+  assert.equal(await page.locator('#services [data-extra-key="master-generator"]').count(),0);
   await page.locator('#servicesDisclosure summary').click();
   assert.equal(await page.locator('#servicesCount').innerText(),'2 selected');
   assert.match(await page.locator('#prices').innerText(),/₹64,000/);
+  assert.match(await page.locator('#prices').innerText(),/Generator Charges: ₹1,000\/hour/);
   await check('venue quantity');
   await page.locator('#servicesDisclosure summary').click();
   await page.locator('#event').selectOption('Wedding');
@@ -238,7 +250,7 @@ const sdk=(defaults)=>`
   const booking=writes.find(w=>w.ref.col==='eventBookings').data;
   assert.equal(booking.original,quoted);assert.equal(booking.amount,final);assert.equal(booking.advance,5000);
   assert.equal(booking.createdByName,'Test Agent');assert.equal(booking.status,'confirmed');
-  assert.ok(booking.facilities.includes('Chairs — 100'));assert.ok(booking.services.some(s=>s.name==='Extra Chairs × 50'&&s.price===1000));
+  assert.ok(booking.facilities.includes('Chairs — 100'));assert.ok(booking.facilities.includes('Generator: Not included; extra ₹1000/hour'));assert.ok(booking.services.some(s=>s.name==='Extra Chairs × 50'&&s.price===1000));
   assert.equal(writes.filter(w=>w.ref.col==='eventSlots').length,2);
   const projection=writes.find(w=>w.ref.col==='eventStaffBookings').data;
   assert.ok(!Object.hasOwn(projection,'cost')&&!Object.hasOwn(projection,'original'));assert.equal(projection.amount,final);
@@ -272,16 +284,19 @@ const sdk=(defaults)=>`
    }
    assert.ok(await page.locator('[data-page="extras"][data-owner]').first().isHidden());
    assert.equal(await page.locator('#aqExtras [data-extra-key="master-dosa-tawa"]').count(),0);
+   assert.equal(await page.locator('#aqExtras [data-extra-key="master-generator"]').count(),0);
    assert.ok(!(await page.locator('#aqExtras').innerText()).includes('₹'));
    await page.locator('#aqExtras [data-extra-key="master-coffee-machine"]').check();
    await page.locator('#aqExtras [data-extra-qty="master-coffee-machine"]').fill('2');
    const original=baseQuote.total+(own?0:34000)+5000;
    assert.match(await page.locator('#aqTotal').innerText(),new RegExp('₹'+original.toLocaleString('en-IN')));
+   assert.match(await page.locator('#aqReview').innerText(),/Generator Charges: ₹1,000\/hour/);
    assert.ok(!costWords.test(await page.locator('#aqReview').innerText()));
    await page.locator('#aqAdditional summary').click();
    assert.equal(await page.locator('#aqExtrasCount').innerText(),(own?1:3)+' selected');
    assert.ok(await page.locator('#aqExtras [data-extra-qty="master-coffee-machine"]').isHidden());
    assert.match(await page.locator('#aqTotal').innerText(),new RegExp('₹'+original.toLocaleString('en-IN')));
+   assert.match(await page.locator('#aqReview').innerText(),/Generator Charges: ₹1,000\/hour/);
    await page.locator('#aqCopy').click();await page.waitForFunction(()=>typeof window.__mockCopiedQuote==='string');
    assert.ok((await page.evaluate(()=>window.__mockCopiedQuote)).includes('Total Package Estimate: ₹'+original.toLocaleString('en-IN')));
    await check('agent native quote');
@@ -290,6 +305,7 @@ const sdk=(defaults)=>`
    assert.equal(await page.locator('#bName').inputValue(),'Quote Customer');
    assert.equal(await page.locator('#bMobile').inputValue(),'9876543210');
    assert.equal(await page.locator('#bOriginal').inputValue(),String(original));
+   assert.equal(await page.locator('#bGeneratorRate').inputValue(),'1000');
    await page.locator('#bAmount').fill(String(original-1000));await page.locator('#bAdvance').fill('5000');
    await page.locator('#bStatus').selectOption('confirmed');
    await page.locator('#saveBooking').click();await page.waitForFunction(()=>!!window.__mockBookingWrites);
@@ -297,8 +313,9 @@ const sdk=(defaults)=>`
    const qBooking=quoteWrites.find(w=>w.ref.col==='eventBookings').data;
    assert.equal(qBooking.original,original);assert.equal(qBooking.amount,original-1000);assert.ok(qBooking.services.some(s=>s.name==='Coffee Machine × 2 sets'&&s.price===5000));
    assert.ok(qBooking.facilities.some(x=>x.includes('Waiters')));
+   assert.ok(qBooking.facilities.includes('Generator: Not included; extra ₹1000/hour'));
    assert.equal(quoteWrites.filter(w=>w.ref.col==='eventSlots').length,own?0:2);
-   if(own)assert.equal(qBooking.address,'Test Customer Address');else{assert.match(qBooking.menu,/Breakfast · 8:00 AM · 50 guests/);assert.match(qBooking.menu,/Dinner · 7:00 PM · 100 guests/);assert.match(qBooking.notes,/Multi-Meal Catering/)}
+   if(own)assert.equal(qBooking.address,'Test Customer Address');else{assert.match(qBooking.menu,/Breakfast · 7:00 AM – 9:00 AM · 50 guests/);assert.match(qBooking.menu,/Dinner · 9:00 PM – 11:00 PM · 100 guests/);assert.match(qBooking.notes,/Multi-Meal Catering/)}
   }
   assert.equal(errors.length,0,errors.join(';'));
 

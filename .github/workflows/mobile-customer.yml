@@ -17,6 +17,7 @@ on:
       - 'master-services*.mjs'
       - 'meal-schedule*'
       - 'extra-disclosure.css'
+      - 'generator-policy*'
       - 'catering-pricing.mjs'
       - 'catering-sync.mjs'
       - 'catering.html'

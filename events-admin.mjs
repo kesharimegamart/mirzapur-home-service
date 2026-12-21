@@ -1,10 +1,11 @@
-import{BRAND,VENUES,EVENTS,SLOTS,OFFSITE_ID,OFFSITE_VENUE,isOffsite,money,today,escape as E,lines,totalFor,packageBreakdown,serviceEvents,serviceApplies,slotKeys,booked,validateBooking,agreement,wa,safeMedia,BOOKING_TERMS,bookingTerms,paymentDueDate,readFacility,facilityText,generatorText,readGenerator,customSlot,readCustomTime,displayBookingTime,KITCHEN_UTENSILS,readUtensil,utensilText,bookingMessage,EXPENSE_CATEGORIES,expenseReport,expenseTotals,expenseUpdate,paymentEntry,reservedSlot,smsMessage}from './events-model.mjs?v=13-offsite';
-import{SERVICE_PRESETS,SERVICE_UNITS,serviceDefinition,unitOf,includedItems,bookingServiceChoices,renderExtraChoices,updateExtraInput,readSelections,selectedServices}from './venue-packages.mjs?v=2-master';
+import {GENERATOR_RATE,generatorRateLabel} from './generator-policy.mjs?v=1';
+import{BRAND,VENUES,EVENTS,SLOTS,OFFSITE_ID,OFFSITE_VENUE,isOffsite,money,today,escape as E,lines,totalFor,packageBreakdown,serviceEvents,serviceApplies,slotKeys,booked,validateBooking,agreement,wa,safeMedia,BOOKING_TERMS,bookingTerms,paymentDueDate,readFacility,facilityText,generatorText,readGenerator,customSlot,readCustomTime,displayBookingTime,KITCHEN_UTENSILS,readUtensil,utensilText,bookingMessage,EXPENSE_CATEGORIES,expenseReport,expenseTotals,expenseUpdate,paymentEntry,reservedSlot,smsMessage}from './events-model.mjs?v=14-generator';
+import{SERVICE_PRESETS,SERVICE_UNITS,serviceDefinition,unitOf,includedItems,bookingServiceChoices,renderExtraChoices,updateExtraInput,readSelections,selectedServices}from './venue-packages.mjs?v=3-generator';
 import{initializeApp,deleteApp}from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js';
 import{enableAppCheck}from './app-check.js';
 import{mountEventNavigation}from './event-navigation.mjs?v=3-master';
-import{mountMasterServices}from './master-services-admin.mjs?v=1';
-import{mountAgentCateringQuote}from './agent-catering-quote.mjs?v=4-extras';
+import{mountMasterServices}from './master-services-admin.mjs?v=2-generator';
+import{mountAgentCateringQuote}from './agent-catering-quote.mjs?v=5-generator';
 import{db,auth}from './event-login-session.mjs?v=1';
 import{phoneEmail,loginIdentity,loginRole}from './event-login.mjs?v=1';
 // Old agent bookmarks use the same login and role routing.
@@ -87,7 +88,7 @@ function facilityChoices(selected=[],historic=true){
  loadUtensils(selected);
  facilityRows=chosen.map(x=>({...readFacility(x),checked:true}));
  if(historic)for(const x of defaults){const f=readFacility(x);if(!facilityRows.some(r=>r.name===f.name))facilityRows.push({...f,checked:false})}
- set('bGenerator',g?.mode||'');set('bGeneratorHours',g?.hours||'');set('bGeneratorRate',g?.rate||'');updateGenerator();renderFacilities()
+ set('bGenerator',g?.mode||(!historic&&!editId?'excluded':''));set('bGeneratorHours',g?.hours||'');set('bGeneratorRate',g?g.rate:!historic&&!editId?GENERATOR_RATE:'');updateGenerator();renderFacilities()
 }
 function loadUtensils(selected=[]){
  const saved=selected.map(readUtensil).filter(Boolean).map(x=>({...x,checked:true}));
@@ -112,7 +113,7 @@ function renderFacilities(){
 $('bFacilityChoices').oninput=e=>{const t=e.target;if(t.dataset.facilityQty!==undefined)facilityRows[+t.dataset.facilityQty].qty=t.value};
 $('bFacilityChoices').onchange=e=>{const t=e.target;if(t.dataset.facilityCheck!==undefined){const i=+t.dataset.facilityCheck;facilityRows[i].checked=t.checked;$('bFacilityChoices').querySelector('[data-facility-qty="'+i+'"]').disabled=!t.checked;countFacilities()}else if(t.dataset.facilityQty!==undefined)facilityRows[+t.dataset.facilityQty].qty=t.value};
 $('bAddFacility').onclick=()=>{const name=V('bCustomFacility').trim()||V('bPresetFacility');if(!name)return;const normal=x=>x.toLocaleLowerCase().trim();const existing=facilityRows.find(x=>normal(x.name)===normal(name));if(existing)existing.checked=true;else facilityRows.push({name,qty:'',checked:true});set('bCustomFacility','');set('bPresetFacility','');renderFacilities();const i=facilityRows.findIndex(x=>normal(x.name)===normal(name));$('bFacilityChoices').querySelector('[data-facility-qty="'+i+'"]')?.focus()};
-function updateGenerator(){const mode=V('bGenerator'),included=mode==='included';$('generatorFields').hidden=!mode;$('generatorHoursField').hidden=!included;$('bGeneratorHours').disabled=!included;$('bGeneratorHours').required=included;$('bGeneratorRate').disabled=!mode;$('generatorSummary').textContent=included?(V('bGeneratorHours')?V('bGeneratorHours')+' hrs included':'Included'):mode==='excluded'?'Extra charge':''}
+function updateGenerator(){const mode=V('bGenerator'),included=mode==='included';$('generatorFields').hidden=!mode;$('generatorHoursField').hidden=!included;$('bGeneratorHours').disabled=!included;$('bGeneratorHours').required=included;$('bGeneratorRate').disabled=!mode;$('generatorSummary').textContent=included?(V('bGeneratorHours')?V('bGeneratorHours')+' hrs included':'Included'):mode==='excluded'?(V('bGeneratorRate')!==''?generatorRateLabel(V('bGeneratorRate'))+' extra':'Extra charge'):''}
 for(const id of ['bGenerator','bGeneratorHours','bGeneratorRate'])$(id).addEventListener('input',updateGenerator);
 function facilitySnapshot(){const result=[...facilityRows.filter(x=>x.checked).map(facilityText),...utensilRows.filter(x=>x.checked).map(utensilText)];const g=generatorText(V('bGenerator'),V('bGeneratorHours'),V('bGeneratorRate'));if(g)result.push(g);if(result.length>100)throw Error('अधिकतम 100 सुविधाएँ रखें।');return result}
 function syncEventFacilities(){

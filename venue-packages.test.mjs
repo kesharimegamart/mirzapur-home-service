@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {serviceDefinition,includedItems,extraChoices,selectedServices,parseSelections,encodeSelections,bookingServiceChoices,serviceSnapshot,renderExtraChoices,quantityFor} from './venue-packages.mjs';
+import {serviceDefinition,includedItems,extraChoices,combinedExtraChoices,selectedServices,parseSelections,encodeSelections,bookingServiceChoices,serviceSnapshot,renderExtraChoices,quantityFor} from './venue-packages.mjs';
 import {packageBreakdown,agreement} from './events-model.mjs';
 const def=serviceDefinition;
 const v={venuePrice:110000,platePrice:300,facilities:['4 AC Rooms','80 Chairs'],services:[
@@ -14,6 +14,10 @@ const v={venuePrice:110000,platePrice:300,facilities:['4 AC Rooms','80 Chairs'],
 assert.deepEqual(includedItems(v,'Wedding'),['4 AC Rooms','Chairs — 100','Stage Decoration — 1']);
 assert.deepEqual(includedItems(v,'Birthday'),['4 AC Rooms','Chairs — 50']);
 const choices=extraChoices(v,'Wedding');
+const fresh=combinedExtraChoices(v,'Wedding',[{id:'generator',name:'Generator',category:'Utilities & Comfort',unit:'hour',price:2000,active:true}]);
+assert.ok(!fresh.some(x=>/generator/i.test(x.service.name)));
+assert.equal(packageBreakdown(v,'venue',100,selectedServices(fresh,parseSelections('0,3:50,4:3,master-generator:4',fresh))).total,114000);
+
 assert.deepEqual(choices.map(x=>x.key),['0','3','4']);
 assert.deepEqual(extraChoices(v,'Birthday').map(x=>x.key),['0','3','4','5']);
 let selected=parseSelections('0,3:50,4:3,1:100,5:1',choices);

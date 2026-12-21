@@ -1,8 +1,9 @@
+import {GENERATOR_NOTICE,GENERATOR_USAGE,generatorNoteHTML} from './generator-policy.mjs?v=1';
 import {quote} from './catering-model.mjs?v=5';
-import {mountMealSchedule,scheduledQuote,validMeals,menuLines,mealHeading} from './meal-schedule.mjs?v=1';
+import {mountMealSchedule,scheduledQuote,validMeals,menuLines,mealHeading} from './meal-schedule.mjs?v=2-ranges';
 import {customerServices} from './catering-customer-services.mjs?v=1';
 import {EVENTS,money,escape as E,today,booked,rateReady,packageBreakdown,customSlot} from './events-model.mjs?v=13-offsite';
-import {includedItems,combinedExtraChoices,renderExtraChoices,updateExtraInput,readSelections,selectedServices} from './venue-packages.mjs?v=2-master';
+import {includedItems,combinedExtraChoices,renderExtraChoices,updateExtraInput,readSelections,selectedServices} from './venue-packages.mjs?v=3-generator';
 
 const MODES={full:'Full Catering',delivery:'Food Delivery',cook:'On-site Cooking',staff:'Staff & Equipment Only'};
 const PACKAGES=['Standard','Premium','Royal'];
@@ -86,7 +87,7 @@ export function mountAgentCateringQuote(root,{catalogue,venues,getSlots,onBook,o
  }
  function canQuote(r){return !!(r&&((r.state.mode==='staff'&&r.q.lines.length>=2)||(r.state.mode!=='staff'&&r.q.food.length&&validMeals(r.meals,r.state.n,r.state.mode)&&r.food.join('\n').length<=6800)))}
  function quoteText(r){
-  return ['MIRZAPUR CATERING & EVENTS • Estimated Quote',V('aqEvent')+' · '+V('aqDate')+' · '+timing().time,mealLabel()+' · '+r.state.n+' guests',r.venue?.name||V('aqAddress')||'Customer Location',MODES[r.state.mode],...(V('aqName').trim()?['Customer: '+V('aqName').trim()]:[]),...(r.food.length?['','Selected Menu',...r.food]:[]),'','Included Services',...r.services,...(r.venue?['','Venue Facilities',...includedItems(r.venue,V('aqEvent'))]:[]),...(r.extras.length?['','Selected Extra Services',...r.extras.map(x=>x.name)]:[]),'','Service Package: '+PACKAGES[r.q.level],'Total Package Estimate: '+money(r.total.total),'Final booking subject to confirmation.'].join('\n');
+  return ['MIRZAPUR CATERING & EVENTS • Estimated Quote',V('aqEvent')+' · '+V('aqDate')+' · '+timing().time,mealLabel()+' · '+r.state.n+' guests',r.venue?.name||V('aqAddress')||'Customer Location',MODES[r.state.mode],...(V('aqName').trim()?['Customer: '+V('aqName').trim()]:[]),...(r.food.length?['','Selected Menu',...r.food]:[]),'','Included Services',...r.services,...(r.venue?['','Venue Facilities',...includedItems(r.venue,V('aqEvent'))]:[]),...(r.extras.length?['','Selected Extra Services',...r.extras.map(x=>x.name)]:[]),'','Service Package: '+PACKAGES[r.q.level],'Total Package Estimate: '+money(r.total.total),GENERATOR_NOTICE+' · '+GENERATOR_USAGE,'Final booking subject to confirmation.'].join('\n');
  }
  function status(text,bad=false){$('aqStatus').textContent=text;$('aqStatus').classList.toggle('error',bad)}
  function render(){
@@ -113,7 +114,7 @@ export function mountAgentCateringQuote(root,{catalogue,venues,getSlots,onBook,o
    $('aqReview').innerHTML='<h2>Catering Quote</h2><p class="sub">'+E([V('aqEvent'),V('aqDate'),mealLabel(),r.state.n+' guests',r.venue?.name||V('aqAddress')||'Customer Location'].join(' · '))+'</p>'+
     (r.food.length?'<h3>Selected Menu</h3>'+line(r.food):'')+'<h3>Included Services</h3>'+line(r.services)+
     (r.venue?'<h3>Venue Facilities</h3>'+line(includedItems(r.venue,V('aqEvent'))):'')+(r.extras.length?'<h3>Extra Services</h3>'+line(r.extras.map(x=>x.name)):'')+
-    '<p class="sub">'+E('Service Package: '+PACKAGES[r.q.level])+'</p><div class="sum"><span>Total Package Estimate</span><strong>'+E(money(r.total.total))+'</strong></div>'+
+    '<p class="sub">'+E('Service Package: '+PACKAGES[r.q.level])+'</p><div class="sum"><span>Total Package Estimate</span><strong>'+E(money(r.total.total))+'</strong></div>'+generatorNoteHTML()+
     (!canBook?'<p class="sub">Customer Location: quote can be copied; venue booking records require a configured venue.</p>':'')+(!c.open||dateClosed()?'<p class="status error">Catering is unavailable on this date.</p>':isBooked()?'<p class="status error">Venue is already booked on this date.</p>':'');
   }
  }
@@ -128,7 +129,7 @@ export function mountAgentCateringQuote(root,{catalogue,venues,getSlots,onBook,o
  function go(next){
   status('');
   if(next>0&&!validateEvent()){step=0;render();return}
-  if(next===2&&readSelections($('aqExtras'),choices)!==null&&!canQuote(calculate())){step=1;render();status('Check time, guests and at least one item in every meal.',true);return}
+  if(next===2&&readSelections($('aqExtras'),choices)!==null&&!canQuote(calculate())){step=1;render();status('Check From–To time, guests and at least one item in every meal.',true);return}
   step=next;if(step===1)menu();render();root.scrollIntoView({block:'start'});
  }
  $('aqVenue').onchange=()=>{eventOptions(V('aqEvent'));refreshExtras();render()};

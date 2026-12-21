@@ -1,11 +1,12 @@
+import {GENERATOR_NOTICE,isGeneratorService} from './generator-policy.mjs?v=1';
 import {MASTER_UNITS,adminMasterServices,validateMasterServices,saveMasterServices} from './master-services.mjs?v=1';
 import {escape as E} from './events-model.mjs?v=13-offsite';
 
 export function mountMasterServices(root,{fs,db,onSaved,authorized=()=>true}){
  let rows=[],revision=null,dirty=false,busy=false,loaded=false,opened=new Set(),session=0;
- root.innerHTML='<div class="panel ms-editor"><div class="section-head"><h2>Master Service Rates</h2><span class="sub" id="msCount"></span></div><p class="sub">Enter selling rates in ₹. Blank, zero or disabled items stay hidden. Existing venue-specific rates take priority.</p><div class="ms-tools"><input type="search" id="msSearch" placeholder="Search items" aria-label="Search service rates"><select id="msFilter" aria-label="Rate status"><option value="">All Items</option><option value="priced">Priced</option><option value="unpriced">Not Priced</option></select><button class="secondary" type="button" id="msAdd" disabled>+ Add Item</button></div><div id="msRows"></div><p id="msStatus" class="status" role="status">Loading service rates…</p><div class="ms-save"><button type="button" id="msSave" disabled>Save Rates</button><button type="button" class="secondary" id="msReload">Reload</button></div></div>';
+ root.innerHTML='<div class="panel ms-editor"><div class="section-head"><h2>Master Service Rates</h2><span class="sub" id="msCount"></span></div><p class="sub">Enter selling rates in ₹. Blank, zero or disabled items stay hidden. Existing venue-specific rates take priority.</p><p class="sub">'+E(GENERATOR_NOTICE)+' · billed separately, not an automatic add-on.</p><div class="ms-tools"><input type="search" id="msSearch" placeholder="Search items" aria-label="Search service rates"><select id="msFilter" aria-label="Rate status"><option value="">All Items</option><option value="priced">Priced</option><option value="unpriced">Not Priced</option></select><button class="secondary" type="button" id="msAdd" disabled>+ Add Item</button></div><div id="msRows"></div><p id="msStatus" class="status" role="status">Loading service rates…</p><div class="ms-save"><button type="button" id="msSave" disabled>Save Rates</button><button type="button" class="secondary" id="msReload">Reload</button></div></div>';
  const $=id=>root.querySelector('#'+id);
- const isLive=x=>x.active!==false&&Number.isSafeInteger(Number(x.price))&&Number(x.price)>0;
+ const isLive=x=>!isGeneratorService(x.name)&&x.active!==false&&Number.isSafeInteger(Number(x.price))&&Number(x.price)>0;
  const options=(unit)=>Object.entries(MASTER_UNITS).map(([k,v])=>'<option value="'+k+'" '+(unit===k?'selected':'')+'>'+E(v)+'</option>').join('');
  function message(s,err=false){$('msStatus').textContent=s;$('msStatus').classList.toggle('error',err)}
  function state(){const n=rows.filter(isLive).length;$('msCount').textContent=n+' priced';$('msSave').disabled=!loaded||busy||!dirty;$('msAdd').disabled=!loaded||busy;$('msReload').disabled=busy}
@@ -14,6 +15,7 @@ export function mountMasterServices(root,{fs,db,onSaved,authorized=()=>true}){
   for(const d of $('msRows').querySelectorAll('details')){if(d.open)opened.add(d.dataset.group);else opened.delete(d.dataset.group)}
   const groups=new Map();
   rows.forEach((r,i)=>{
+   if(isGeneratorService(r.name))return;
    if(term&&!(r.name+' '+r.category).toLowerCase().includes(term)||filter==='priced'&&!isLive(r)||filter==='unpriced'&&isLive(r))return;
    const group=r.category||'Other Services';if(!groups.has(group))groups.set(group,[]);
    groups.get(group).push({r,i});
