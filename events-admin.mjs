@@ -1,4 +1,5 @@
-import{BRAND,VENUES,EVENTS,SLOTS,money,today,escape as E,lines,totalFor,packageBreakdown,serviceEvents,serviceApplies,slotKeys,booked,validateBooking,agreement,wa,safeMedia,BOOKING_TERMS,bookingTerms,paymentDueDate,readFacility,facilityText,generatorText,readGenerator,customSlot,readCustomTime,displayBookingTime,KITCHEN_UTENSILS,readUtensil,utensilText,bookingMessage,EXPENSE_CATEGORIES,expenseReport,expenseTotals,expenseUpdate,paymentEntry,reservedSlot,smsMessage}from './events-model.mjs?v=11';
+import{BRAND,VENUES,EVENTS,SLOTS,money,today,escape as E,lines,totalFor,packageBreakdown,serviceEvents,serviceApplies,slotKeys,booked,validateBooking,agreement,wa,safeMedia,BOOKING_TERMS,bookingTerms,paymentDueDate,readFacility,facilityText,generatorText,readGenerator,customSlot,readCustomTime,displayBookingTime,KITCHEN_UTENSILS,readUtensil,utensilText,bookingMessage,EXPENSE_CATEGORIES,expenseReport,expenseTotals,expenseUpdate,paymentEntry,reservedSlot,smsMessage}from './events-model.mjs?v=12-packages';
+import{SERVICE_PRESETS,SERVICE_UNITS,serviceDefinition,unitOf,includedItems,bookingServiceChoices,renderExtraChoices,updateExtraInput,readSelections,selectedServices}from './venue-packages.mjs?v=1';
 import{initializeApp,deleteApp}from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js';
 import{enableAppCheck}from './app-check.js';
 import{mountEventNavigation}from './event-navigation.mjs?v=1';
@@ -31,7 +32,7 @@ function configureRole(){
 const opts=(xs,chosen)=>xs.map(([v,n])=>'<option value="'+E(v)+'" '+(v===chosen?'selected':'')+'>'+E(n)+'</option>').join('');
 const status=(t,bad=false)=>{$('status').textContent=t;$('status').classList.toggle('error',bad)};
 const venue=()=>venues.find(v=>v.id===V('bVenue'));
-let currentPage='home',catalogue=null,facilityRows=[],utensilRows=[],amountManual=false,originalManual=false,dueManual=false,saving=false;
+let currentPage='home',catalogue=null,facilityRows=[],bookingChoices=[],priorIncluded=[],utensilRows=[],amountManual=false,originalManual=false,dueManual=false,saving=false;
 async function loadMenu(){
  if(catalogue&&Date.now()-menuLoadedAt<60000)return;
  if(menuPending)return menuPending;
@@ -61,10 +62,10 @@ const presets=['AC Guest Rooms','AC Hall','Chairs','Tables','VIP Chairs','Helper
 $('bPresetFacility').innerHTML='<option value="">Select facility</option>'+presets.map(x=>'<option>'+E(x)+'</option>').join('');
 function bookingFeedback(t='',bad=false){$('bookingFeedback').textContent=t;$('bookingFeedback').classList.toggle('error',bad)}
 function reset(){editId='';originalStatus='';amountManual=false;originalManual=false;dueManual=false;$('bookingForm').reset();set('bCost',0);set('bExtras',0);set('bExtraReason','');$('bookingTitle').textContent='Quick Booking';bookingFeedback();setSelectors();set('bDate',today());set('bSlot','evening');set('bTime','6 PM – 6 AM');set('bStartTime','11:00');set('bEndTime','17:00');updateCustomTime();set('bGuests',100);set('bCatering','');set('bDue',paymentDueDate(V('bDate')));$('bCatering').readOnly=false;for(const d of $('bookingForm').querySelectorAll('details'))d.open=false;applyVenue();calc()}
-function applyVenue(){const v=venue();if(!v)return;$('bEvent').innerHTML=opts((v.events?.length?v.events:EVENTS).map(x=>[x,x]),V('bEvent'));facilityChoices(v.facilities||[],false);set('bTerms',bookingTerms(v.terms||[]).join('\n'));serviceChoices();quote();availability()}
+function applyVenue(){const v=venue();if(!v)return;$('bEvent').innerHTML=opts((v.events?.length?v.events:EVENTS).map(x=>[x,x]),V('bEvent'));priorIncluded=includedItems(v,V('bEvent'));facilityChoices(priorIncluded,false);set('bTerms',bookingTerms(v.terms||[]).join('\n'));serviceChoices();quote();availability()}
 function facilityChoices(selected=[],historic=true){
  const generated=selected.find(x=>readGenerator(x)),g=generated?readGenerator(generated):null;
- const chosen=selected.filter(x=>!readGenerator(x)&&!readUtensil(x)),defaults=(venue()?.facilities||[]).filter(x=>!readGenerator(x)&&!readUtensil(x));
+ const chosen=selected.filter(x=>!readGenerator(x)&&!readUtensil(x)),defaults=includedItems(venue(),V('bEvent')).filter(x=>!readGenerator(x)&&!readUtensil(x));
  loadUtensils(selected);
  facilityRows=chosen.map(x=>({...readFacility(x),checked:true}));
  if(historic)for(const x of defaults){const f=readFacility(x);if(!facilityRows.some(r=>r.name===f.name))facilityRows.push({...f,checked:false})}
@@ -96,17 +97,33 @@ $('bAddFacility').onclick=()=>{const name=V('bCustomFacility').trim()||V('bPrese
 function updateGenerator(){const mode=V('bGenerator'),included=mode==='included';$('generatorFields').hidden=!mode;$('generatorHoursField').hidden=!included;$('bGeneratorHours').disabled=!included;$('bGeneratorHours').required=included;$('bGeneratorRate').disabled=!mode;$('generatorSummary').textContent=included?(V('bGeneratorHours')?V('bGeneratorHours')+' hrs included':'Included'):mode==='excluded'?'Extra charge':''}
 for(const id of ['bGenerator','bGeneratorHours','bGeneratorRate'])$(id).addEventListener('input',updateGenerator);
 function facilitySnapshot(){const result=[...facilityRows.filter(x=>x.checked).map(facilityText),...utensilRows.filter(x=>x.checked).map(utensilText)];const g=generatorText(V('bGenerator'),V('bGeneratorHours'),V('bGeneratorRate'));if(g)result.push(g);if(result.length>100)throw Error('अधिकतम 100 सुविधाएँ रखें।');return result}
-function serviceChoices(selected=[]){const v=venue();const choices=[...(v?.services||[]).filter(s=>serviceApplies(s,V('bEvent')))];for(const s of selected){if(!choices.some(x=>x.name===s.name&&x.price===s.price))choices.push(s)}$('bServices').innerHTML=choices.map((s,i)=>'<label><input type="checkbox" data-name="'+E(s.name)+'" data-price="'+s.price+'" '+(selected.some(x=>x.name===s.name&&x.price===s.price)?'checked':'')+'>'+E(s.name)+' · '+money(s.price)+'</label>').join('')||'<p class="sub">No extra services configured.</p>';$('serviceCount').textContent=selected.length+' selected'}
-function services(){return [...$('bServices').querySelectorAll('input:checked')].map(x=>({name:x.dataset.name,price:+x.dataset.price}))}
+function syncEventFacilities(){
+ const next=includedItems(venue(),V('bEvent')),old=priorIncluded;
+ // Only replace auto-included event items. Manual utensils, generator and other
+ // facilities are retained while changing an event.
+ facilityRows=facilityRows.filter(row=>!old.includes(row.original)||next.includes(row.original)||row.name!==row.originalName||String(row.qty)!==row.originalQty);
+ for(const text of next){const f=readFacility(text);if(!facilityRows.some(r=>r.name.toLowerCase()===f.name.toLowerCase()))facilityRows.push({...f,checked:true})}
+ priorIncluded=next;renderFacilities();
+}
+function serviceChoices(selected=[]){
+ const built=bookingServiceChoices(venue(),V('bEvent'),selected);bookingChoices=built.choices;
+ renderExtraChoices($('bServices'),bookingChoices,built.selected,{admin:true});
+ if(!bookingChoices.length)$('bServices').innerHTML='<p class="sub">No extra services configured.</p>';
+ $('serviceCount').textContent=built.selected.size+' selected'
+}
+function services(){return selectedServices(bookingChoices,readSelections($('bServices'),bookingChoices))}
 function quote(){let v=venue();if(!v)return;const type=V('bType'),combined=type!=='venue';
  $('bCateringField').hidden=!combined;$('bCatering').required=false;$('bCatering').readOnly=!!editId;$('calculateMenuQuote').disabled=!!editId;
- $('serviceCount').textContent=services().length+' selected';
+ const selected=readSelections($('bServices'),bookingChoices);
+ if(!selected){$('packageEstimate').textContent='Check extra service quantity.';return}
+ const extras=selectedServices(bookingChoices,selected);$('serviceCount').textContent=extras.length+' selected';
  const guests=N('bGuests'),food=N('bCatering');if(!Number.isSafeInteger(guests)||guests<0||!Number.isSafeInteger(food)||food<0)return;
- const p=packageBreakdown(v,type,guests,services(),food),known=!combined||V('bCatering')!=='';
+ const p=packageBreakdown(v,type,guests,extras,food),known=!combined||V('bCatering')!=='';
+ $('packageEstimate').textContent=editId?'Saved package: '+money(N('bOriginal')):known?'Package Estimate: '+money(p.total):'Venue + Extras: '+money(p.venue+p.extras)+' · catering quote pending';
  if(!editId){
  $('bPriceBreakdown').textContent=combined?(known?'Catering '+money(p.catering)+' + Venue '+money(p.venue)+' + Extras '+money(p.extras):'Enter final agreed amount directly or calculate menu quote.'):'';
  if(!originalManual)set('bOriginal',known?p.total:0);
- if(!amountManual)set('bAmount',known&&p.total>0?p.total:'');
+ if(!amountManual)set('bAmount',originalManual&&N('bOriginal')>0?N('bOriginal'):known&&p.total>0?p.total:'');
  }
  calc()}
 $('calculateMenuQuote').onclick=async()=>{if(editId)return;await loadMenu();const target=$('menuQuoteStatus');if(!catalogue){target.textContent='Live menu unavailable. Enter the catering quote manually.';return}try{
@@ -116,7 +133,7 @@ $('calculateMenuQuote').onclick=async()=>{if(editId)return;await loadMenu();cons
  const q=cateringQuote(catalogue,{n,ids:[...new Set(ids)],mode:'full',plates:'china',team:'normal',buffet:true,level:0});
  set('bCatering',q.total);target.textContent='Standard catering estimate (crockery, regular waiters, buffet). Adjust for custom service.';quote();
  }catch(e){target.textContent=e.message}};
-function calc(){const bal=N('bAmount')+N('bExtras')-N('bAdvance');$('bBalance').textContent=money(bal);$('quickAmount').textContent=money(N('bAmount'));$('quickBalance').textContent=money(bal)}
+function calc(){const quoted=N('bOriginal'),agreed=N('bAmount'),diff=quoted-agreed;const adjustment=$('negotiatedAdjustment');adjustment.hidden=!(quoted>0&&agreed>0&&diff!==0);adjustment.textContent=diff>0?'Negotiated Discount: '+money(diff):diff<0?'Price Adjustment: +'+money(-diff):'';const bal=agreed+N('bExtras')-N('bAdvance');$('bBalance').textContent=money(bal);$('quickAmount').textContent=money(N('bAmount'));$('quickBalance').textContent=money(bal)}
 function selectedTiming(){
  if(V('bSlot')==='custom')return customSlot(V('bStartTime'),V('bEndTime'));
  return {slot:V('bSlot'),time:V('bTime'),label:V('bTime')};
@@ -126,13 +143,13 @@ function updateCustomTime(){
  if(custom){try{const t=selectedTiming();set('bTime',t.time);$('customTimeSummary').textContent=t.label;$('bEndTime').setCustomValidity('')}catch(e){$('customTimeSummary').textContent=e.message;$('bEndTime').setCustomValidity(e.message);set('bTime','')}}else{$('bEndTime').setCustomValidity('');$('customTimeSummary').textContent=''}
 }
 function availability(){if(!slotsReady){$('bAvailable').textContent='Checking date availability… Final check on save.';$('bAvailable').classList.remove('error');return}const v=venue();if(!v||!V('bDate'))return;let timing;try{timing=selectedTiming()}catch(e){$('bAvailable').textContent=e.message;$('bAvailable').classList.add('error');return}const lock=slotKeys(v.id,V('bDate'),reservedSlot(rows.find(b=>b.id===editId),v.id,V('bDate'),timing.time)).some(k=>slots[k]?.booked&&slots[k]?.bookingId!==editId);$('bAvailable').textContent=lock?'यह तारीख पहले से बुक है।':v.ready?'Date available · final check on save.':'पुरानी बुकिंग की पुष्टि करें।';$('bAvailable').classList.toggle('error',lock)}
-$('bVenue').onchange=applyVenue;$('bEvent').onchange=()=>{serviceChoices();quote()};for(const id of ['bType','bGuests','bServices','bCatering'])$(id).addEventListener('change',quote);$('bCatering').oninput=quote;for(const id of ['bAdvance','bExtras','bCost'])$(id).oninput=calc;
-$('bAmount').oninput=()=>{amountManual=true;calc()};$('bOriginal').oninput=()=>{originalManual=true};$('bDue').oninput=()=>{dueManual=true};
+$('bVenue').onchange=applyVenue;$('bEvent').onchange=()=>{syncEventFacilities();serviceChoices();quote()};$('bServices').onchange=e=>{updateExtraInput($('bServices'),e.target);quote()};$('bServices').oninput=e=>{if(e.target.hasAttribute('data-extra-qty'))quote()};for(const id of ['bType','bGuests','bCatering'])$(id).addEventListener('change',quote);$('bCatering').oninput=quote;for(const id of ['bAdvance','bExtras','bCost'])$(id).oninput=calc;
+$('bAmount').oninput=()=>{amountManual=true;calc()};$('bOriginal').oninput=()=>{originalManual=true;if(!amountManual)set('bAmount',N('bOriginal')||'');calc()};$('bDue').oninput=()=>{dueManual=true};
 $('bDate').onchange=()=>{if(!editId&&!dueManual)set('bDue',paymentDueDate(V('bDate')));availability()};
 $('bSlot').onchange=()=>{if(V('bSlot')!=='custom')set('bTime',V('bSlot')==='morning'?'6 AM – 6 PM':V('bSlot')==='evening'?'6 PM – 6 AM':'6 AM – next day 6 AM');updateCustomTime();availability()};
 for(const id of ['bStartTime','bEndTime'])$(id).addEventListener('input',()=>{updateCustomTime();availability()});
 $('resetBooking').onclick=reset;
-function fillBooking(b){editId=b.id;originalStatus=b.status;amountManual=true;originalManual=true;dueManual=true;bookingFeedback();set('bCatering','');$('bookingTitle').textContent='Edit Booking';set('bVenue',b.venueId);applyVenue();for(const [id,k]of Object.entries({bEvent:'event',bType:'type',bGuests:'guests',bDate:'date',bSlot:'slot',bTime:'time',bName:'name',bMobile:'mobile',bAddress:'address',bMenu:'menu',bNotes:'notes',bOriginal:'original',bAmount:'amount',bAdvance:'advance',bExtras:'extras',bExtraReason:'extraReason',bCost:'cost',bDue:'dueDate',bStatus:'status'}))set(id,b[k]);const custom=readCustomTime(b.time);if(custom){set('bSlot','custom');set('bStartTime',custom.start);set('bEndTime',custom.end)}else if(b.time==='6 PM – 6 AM'||b.time==='6 PM to 6 AM')set('bSlot','evening');else if(b.time==='6 AM – 6 PM')set('bSlot','morning');updateCustomTime();facilityChoices(b.facilities||[]);set('bTerms',(b.terms||[]).join('\n'));serviceChoices(b.services);$('bCateringField').hidden=b.type==='venue';$('bCatering').required=false;$('bCatering').readOnly=true;$('calculateMenuQuote').disabled=true;const historic=String(b.menu||'').match(/^Pricing: Catering INR (\d+) \| Venue INR (\d+) \| Add-ons INR (\d+)\n/);if(historic)set('bCatering',historic[1]);$('bPriceBreakdown').textContent=historic?historic[0].trim():'Saved estimate retained';calc();availability()}
+function fillBooking(b){editId=b.id;originalStatus=b.status;amountManual=true;originalManual=true;dueManual=true;bookingFeedback();set('bCatering','');$('bookingTitle').textContent='Edit Booking';set('bVenue',b.venueId);applyVenue();for(const [id,k]of Object.entries({bEvent:'event',bType:'type',bGuests:'guests',bDate:'date',bSlot:'slot',bTime:'time',bName:'name',bMobile:'mobile',bAddress:'address',bMenu:'menu',bNotes:'notes',bOriginal:'original',bAmount:'amount',bAdvance:'advance',bExtras:'extras',bExtraReason:'extraReason',bCost:'cost',bDue:'dueDate',bStatus:'status'}))set(id,b[k]);const custom=readCustomTime(b.time);if(custom){set('bSlot','custom');set('bStartTime',custom.start);set('bEndTime',custom.end)}else if(b.time==='6 PM – 6 AM'||b.time==='6 PM to 6 AM')set('bSlot','evening');else if(b.time==='6 AM – 6 PM')set('bSlot','morning');updateCustomTime();priorIncluded=includedItems(venue(),V('bEvent'));facilityChoices(b.facilities||[]);set('bTerms',(b.terms||[]).join('\n'));serviceChoices(b.services);$('bCateringField').hidden=b.type==='venue';$('bCatering').required=false;$('bCatering').readOnly=true;$('calculateMenuQuote').disabled=true;const historic=String(b.menu||'').match(/^Pricing: Catering INR (\d+) \| Venue INR (\d+) \| Add-ons INR (\d+)\n/);if(historic)set('bCatering',historic[1]);$('bPriceBreakdown').textContent=historic?historic[0].trim():'Saved estimate retained';$('packageEstimate').textContent='Saved package: '+money(N('bOriginal'));calc();availability()}
 function bookingData(){const v=venue();if(!v)throw Error('No bookable venue. Contact Owner.');let menu=V('bMenu');const timing=selectedTiming();if(V('bCustomUtensil').trim()){$('utensilsSection').open=true;throw Error('नया बर्तन शामिल करने के लिए + Add Custom Item दबाएँ।')}if(V('bCustomFacility').trim()||V('bPresetFacility')){const d=$('bFacilityChoices').closest('details');d.open=true;throw Error('नई सुविधा शामिल करने के लिए + Add Facility दबाएँ।')}if(!editId&&(!V('bDue')||V('bDue')>V('bDate')))throw Error('भुगतान की तारीख कार्यक्रम की तारीख तक रखें।');if(lines(V('bTerms')).length>100)throw Error('अधिकतम 100 नियम रखें।');if(!editId&&v.capacity>0&&N('bGuests')>v.capacity)throw Error('Guest count exceeds venue capacity.');if(!editId&&V('bType')!=='venue'&&N('bGuests')<(v.minGuests||1))throw Error('Minimum plates not met.');
  if(!editId&&V('bType')!=='venue'&&V('bCatering')!==''){const p=packageBreakdown(v,V('bType'),N('bGuests'),services(),N('bCatering'));menu='Pricing: Catering INR '+p.catering+' | Venue INR '+p.venue+' | Add-ons INR '+p.extras+'\n'+menu}
  return validateBooking({venueId:v.id,venueName:v.name,event:V('bEvent'),type:V('bType'),guests:N('bGuests'),date:V('bDate'),slot:reservedSlot(rows.find(b=>b.id===editId),v.id,V('bDate'),timing.time),time:timing.time,name:V('bName').trim(),mobile:V('bMobile'),address:V('bAddress'),facilities:facilitySnapshot(),terms:lines(V('bTerms')),services:services(),menu,notes:V('bNotes'),original:!editId&&!originalManual&&N('bOriginal')===0?N('bAmount'):N('bOriginal'),amount:N('bAmount'),advance:N('bAdvance'),extras:N('bExtras'),extraReason:V('bExtraReason'),cost:N('bCost'),dueDate:V('bDue'),status:V('bStatus')})}
@@ -189,18 +206,44 @@ function serviceEventPicker(row,chosen=[]){
  const values=[...new Set([...lines(V('vEvents')),...chosen])];const box=row.querySelector('.service-event-options');
  box.innerHTML='<label class="event-chip"><input type="checkbox" data-service-all '+(!chosen.length?'checked':'')+'>All Events</label>'+values.map(x=>'<label class="event-chip"><input type="checkbox" data-service-event value="'+E(x)+'" '+(chosen.includes(x)?'checked':'')+'>'+E(x)+'</label>').join('');
 }
-function addServiceRow(x={name:'',price:'',events:[]}){const d=document.createElement('div');d.className='service-row';d.innerHTML='<div class="grid"><label>Service Name<input data-field="name" value="'+E(x.name)+'" placeholder="DJ, Stage, Balloon" required></label><label>Charge ₹<input data-field="price" type="number" min="0" step="1" inputmode="numeric" required value="'+E(x.price)+'"></label></div><div class="service-label">Applicable Events</div><div class="service-event-options"></div><button type="button" class="secondary" data-remove-service>Remove Service</button>';serviceEventPicker(d,serviceEvents(x));$('vServiceRows').append(d)}
-function renderServiceRows(list){$('vServiceRows').replaceChildren();for(const x of list)addServiceRow(x)}
-$('addService').onclick=()=>addServiceRow();$('vServiceRows').onclick=e=>{if(e.target.hasAttribute('data-remove-service'))e.target.closest('.service-row').remove()};
-$('vServiceRows').onchange=e=>{const row=e.target.closest('.service-row');if(!row)return;const all=row.querySelector('[data-service-all]');if(e.target.hasAttribute('data-service-all')){if(e.target.checked)row.querySelectorAll('[data-service-event]').forEach(x=>x.checked=false);else if(!selectedServiceEvents(row).length)all.checked=true}else if(e.target.hasAttribute('data-service-event'))all.checked=!selectedServiceEvents(row).length};
-$('vEvents').onchange=()=>{for(const row of $('vServiceRows').children)serviceEventPicker(row,selectedServiceEvents(row))};
+const presetOptions='<option value="">Choose item</option>'+SERVICE_PRESETS.map(([name])=>'<option>'+E(name)+'</option>').join('');
+for(const id of ['vIncludedPreset','vExtraPreset'])$(id).innerHTML=presetOptions;
+function addServiceRow(x={name:'',price:'',events:[]},included=false){
+ const d=document.createElement('div');d.className='service-row';d.dataset.included=String(included);
+ const unit=included?(unitOf(x)==='fixed'?'piece':unitOf(x)):unitOf(x);
+ const unitOptions=Object.entries(SERVICE_UNITS).filter(([id])=>!included||id!=='fixed').map(([id,label])=>'<option value="'+id+'" '+(id===unit?'selected':'')+'>'+E(included?({piece:'Pieces',person:'People',hour:'Hours',set:'Sets'}[id]):label)+'</option>').join('');
+ d.innerHTML='<label>Item Name<input data-field="name" value="'+E(x.name)+'" placeholder="DJ, Chairs, Stage…" maxlength="150" required></label><div class="grid">'+
+ (included?'<label>Included Quantity<input data-field="quantity" type="number" min="1" max="100000" step="1" inputmode="numeric" required value="'+E(x.quantity??1)+'"></label>':'<label>Charge ₹<input data-field="price" type="number" min="0" step="1" inputmode="numeric" required value="'+E(x.price??'')+'"></label>')+
+ '<label>'+(included?'Unit':'Charge Type')+'<select data-field="unit">'+unitOptions+'</select></label></div><details class="service-events"><summary>Applicable Events <span class="section-count">'+(serviceEvents(x).length?serviceEvents(x).length+' selected':'All Events')+'</span></summary><div class="service-event-options"></div></details><button type="button" class="secondary" data-remove-service>Remove</button>';
+ serviceEventPicker(d,serviceEvents(x));$(included?'vIncludedRows':'vServiceRows').append(d);return d
+}
+function renderServiceRows(list){$('vServiceRows').replaceChildren();$('vIncludedRows').replaceChildren();for(const x of list)addServiceRow(x,x.included===true)}
+function addVenuePreset(included){
+ const id=included?'vIncludedPreset':'vExtraPreset',name=V(id),preset=SERVICE_PRESETS.find(x=>x[0]===name);
+ const row=addServiceRow({name,price:'',quantity:1,events:[],unit:preset?.[1]||'fixed'},included);set(id,'');row.querySelector('[data-field="'+(name?(included?'quantity':'price'):'name')+'"]').focus()
+}
+$('addIncluded').onclick=()=>addVenuePreset(true);$('addService').onclick=()=>addVenuePreset(false);
+for(const id of ['vServiceRows','vIncludedRows']){
+ $(id).onclick=e=>{if(e.target.hasAttribute('data-remove-service'))e.target.closest('.service-row').remove()};
+ $(id).onchange=e=>{const row=e.target.closest('.service-row');if(!row)return;const all=row.querySelector('[data-service-all]');if(e.target.hasAttribute('data-service-all')){if(e.target.checked)row.querySelectorAll('[data-service-event]').forEach(x=>x.checked=false);else if(!selectedServiceEvents(row).length)all.checked=true}else if(e.target.hasAttribute('data-service-event'))all.checked=!selectedServiceEvents(row).length;const n=selectedServiceEvents(row).length;row.querySelector('.section-count').textContent=n?n+' selected':'All Events'};
+}
+$('vEvents').onchange=()=>{for(const row of [...$('vServiceRows').children,...$('vIncludedRows').children])serviceEventPicker(row,selectedServiceEvents(row))};
+function venueServiceDefinitions(){
+ const rows=[...$('vServiceRows').children,...$('vIncludedRows').children];
+ if(rows.length>150)throw Error('Maximum 150 package items.');
+ const items=rows.map(row=>serviceDefinition({name:row.querySelector('[data-field=name]').value,price:row.querySelector('[data-field=price]')?.value,quantity:row.querySelector('[data-field=quantity]')?.value,unit:row.querySelector('[data-field=unit]').value,included:row.dataset.included==='true',events:selectedServiceEvents(row)}));
+ // Different events can have different quantities/rates; overlapping duplicate
+ // definitions would otherwise charge or include the same service twice.
+ for(let i=0;i<items.length;i++)for(let j=0;j<i;j++){const a=items[i],b=items[j];if(a.name.toLowerCase()===b.name.toLowerCase()&&!!a.included===!!b.included&&(!a.events.length||!b.events.length||a.events.some(e=>b.events.includes(e))))throw Error('Duplicate item for the same event: '+a.name)}
+ return items;
+}
 $('newVenue').onclick=()=>openVenue();$('closeVenue').onclick=()=>$('venueModal').close();
 function renderGallery(){$('galleryPreview').innerHTML='<div class="media">'+media.map((m,i)=>'<div>'+(m.kind==='image'?'<img src="'+E(m.url)+'" alt="Venue photo">':'<video controls preload="metadata" src="'+E(m.url)+'"></video>')+'<button type="button" class="secondary" data-remove="'+i+'">Remove</button></div>').join('')+'</div>'}
 $('galleryPreview').onclick=e=>{if(e.target.dataset.remove!==undefined){media.splice(+e.target.dataset.remove,1);renderGallery()}};
 $('addVideo').onclick=()=>{const url=V('vVideo').trim();if(!/^https:\/\/[^\s]+$/.test(url)){status('HTTPS वीडियो लिंक डालें।',true);return}if(media.length>=8){status('अधिकतम 8 मीडिया आइटम।',true);return}media.push({kind:'video',url});set('vVideo','');renderGallery()};
 async function compress(file){const bitmap=await createImageBitmap(file);const can=document.createElement('canvas'),scale=Math.min(1,900/Math.max(bitmap.width,bitmap.height));can.width=Math.round(bitmap.width*scale);can.height=Math.round(bitmap.height*scale);can.getContext('2d').drawImage(bitmap,0,0,can.width,can.height);bitmap.close();let q=.76,data=can.toDataURL('image/jpeg',q);while(data.length>120000&&q>.2){q-=.1;data=can.toDataURL('image/jpeg',q)}if(data.length>120000)throw Error('फोटो बहुत बड़ी है।');return data}
 $('vImage').onchange=async()=>{try{for(const file of $('vImage').files){if(media.length>=8)throw Error('अधिकतम 8 मीडिया आइटम।');media.push({kind:'image',url:await compress(file)})}renderGallery()}catch(e){alert(e.message)}finally{$('vImage').value=''}};
-$('venueForm').onsubmit=async e=>{e.preventDefault();$('saveVenue').disabled=true;try{const services=[...$('vServiceRows').children].map(row=>{const name=row.querySelector('[data-field=name]').value.trim(),price=Number(row.querySelector('[data-field=price]').value),events=selectedServiceEvents(row);if(!name||!Number.isSafeInteger(price)||price<0)throw Error('सेवा का नाम और कीमत जाँचें।');return{name,price,events}});const v={name:V('vName').trim(),address:V('vAddress').trim(),venuePrice:N('vPrice'),platePrice:N('vPlate'),capacity:N('vCapacity'),minGuests:N('vMin'),facilities:lines(V('vFacilities')),events:lines(V('vEvents')),services,terms:lines(V('vTerms')),media,active:$('vActive').checked,ready:$('vReady').checked,updatedAt:f.serverTimestamp()};if(v.minGuests>v.capacity&&v.capacity>0||!v.events.length||v.ready&&(!v.capacity||!v.venuePrice&&!v.platePrice)||JSON.stringify(v).length>850000)throw Error('रेट, क्षमता, कार्यक्रम और फोटो जाँचें।');let ref=venueId?f.doc(db,'eventVenues',venueId):f.doc(f.collection(db,'eventVenues'));await f.setDoc(ref,v);$('venueModal').close();await reload();status('Venue सेव हुआ।')}catch(err){alert(err.message)}finally{$('saveVenue').disabled=false}};
+$('venueForm').onsubmit=async e=>{e.preventDefault();$('saveVenue').disabled=true;try{const services=venueServiceDefinitions();const v={name:V('vName').trim(),address:V('vAddress').trim(),venuePrice:N('vPrice'),platePrice:N('vPlate'),capacity:N('vCapacity'),minGuests:N('vMin'),facilities:lines(V('vFacilities')),events:lines(V('vEvents')),services,terms:lines(V('vTerms')),media,active:$('vActive').checked,ready:$('vReady').checked,updatedAt:f.serverTimestamp()};if(v.minGuests>v.capacity&&v.capacity>0||!v.events.length||v.ready&&(!v.capacity||!v.venuePrice&&!v.platePrice)||JSON.stringify(v).length>850000)throw Error('रेट, क्षमता, कार्यक्रम और फोटो जाँचें।');let ref=venueId?f.doc(db,'eventVenues',venueId):f.doc(f.collection(db,'eventVenues'));await f.setDoc(ref,v);$('venueModal').close();await reload();status('Venue सेव हुआ।')}catch(err){alert(err.message)}finally{$('saveVenue').disabled=false}};
 $('settingsForm').onsubmit=async e=>{e.preventDefault();$('saveSettings').disabled=true;try{if(!settings)throw Error('Legacy business settings उपलब्ध नहीं।');await f.updateDoc(f.doc(db,'businessSettings','public'),{serviceWhatsApp:V('waNumber'),whatsappEnabled:$('waEnabled').checked,updatedAt:f.serverTimestamp()});status('WhatsApp नंबर अपडेट हुआ।')}catch(err){status(err.message,true)}finally{$('saveSettings').disabled=false}};
 async function reload(){
  const session=epoch,uid=user.uid,isOwner=owner;

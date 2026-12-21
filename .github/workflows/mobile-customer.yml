@@ -8,6 +8,10 @@ on:
       - 'events*.css'
       - 'events-home.mjs'
       - 'events-booking.mjs'
+      - 'event-admin.html'
+      - 'events-admin.mjs'
+      - 'events-model.mjs'
+      - 'venue-packages*.mjs'
       - 'catering.html'
       - 'catering.css'
       - 'catering.mjs'
@@ -27,7 +31,7 @@ jobs:
         with:
           node-version: '22'
       - name: Check customer service visibility and pricing
-        run: node catering-customer-services.test.mjs
+        run: node catering-customer-services.test.mjs && node venue-packages.test.mjs
       - name: Install isolated browser test dependency
         run: |
           npm install --prefix "$RUNNER_TEMP/mobile-test" --no-save playwright

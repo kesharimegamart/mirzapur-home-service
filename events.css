@@ -143,3 +143,22 @@ body{overflow-wrap:break-word}button,.button{min-height:44px}a:focus-visible,but
  .customer-booking .top .button{min-height:40px;padding:8px 12px;font-size:12px}.customer-booking main{padding-top:14px;padding-bottom:20px}.customer-booking .page-title{font-size:25px;margin:0 0 9px}.customer-booking .panel{padding:12px;margin:8px 0;border-radius:12px}.customer-booking .panel h2{font-size:18px}.customer-booking .grid{gap:7px}.customer-booking input,.customer-booking select{padding:8px 7px}.customer-booking .media img,.customer-booking .media video{height:116px}
 }
 @media(max-width:350px){.customer-home .wrap,.customer-booking .wrap{padding-inline:10px}.customer-home .hero h1{font-size:25px}.customer-top .brand small{letter-spacing:.6px}.customer-section-heading a{font-size:10px}.customer-home #events .event-tile h3{font-size:10px}.customer-booking .grid label{font-size:12px}}
+
+/* Shared quantity-aware add-on cards. */
+#services,#bServices{grid-template-columns:minmax(0,1fr);gap:7px}
+.extra-choice{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff}
+.extra-choice .extra-name,.quick-booking #bServices .extra-name{display:flex;gap:8px;align-items:center;min-width:0;padding:0;margin:0;border:0;background:transparent;min-height:42px;font-size:14px;font-weight:650}
+.extra-choice .extra-name span{overflow-wrap:anywhere;min-width:0}
+.extra-choice .extra-name input,.quick-booking #bServices .extra-name input{width:19px;height:19px;min-height:0;flex:none;margin:0}
+.extra-choice .extra-quantity,.quick-booking #bServices .extra-quantity{display:flex;flex-direction:column;gap:2px;align-items:stretch;border:0;padding:0;margin:0;min-height:0;width:72px;font-size:11px}
+.extra-choice .extra-quantity input,.quick-booking #bServices .extra-quantity input{width:100%;height:38px;min-height:38px;margin:0;padding:5px;text-align:center;font-size:16px}
+.extra-choice .extra-quantity input:disabled{opacity:.6}.extra-rate{display:block;color:var(--muted);font-size:12px;font-weight:500}
+.venue-package-editor{margin:15px 0;padding:12px;border:1px solid var(--line);border-radius:12px}
+.venue-package-editor h3{margin:0 0 4px}.venue-package-editor .sub{margin:3px 0 8px}
+.venue-preset{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+.venue-preset button{margin-bottom:8px;min-height:43px;white-space:nowrap;font-size:13px;padding:8px 12px}
+.service-events{margin:6px 0 8px}.service-events summary,.legacy-facilities summary{cursor:pointer;font-size:13px;font-weight:650;padding:8px 0}
+.service-events .service-event-options{margin-top:7px}.venue-package-editor .service-row{margin:8px 0}
+@media(max-width:380px){.venue-package-editor{padding:9px}.venue-preset button{padding:8px 7px}.extra-choice{padding:6px 8px}}
+.package-estimate{padding:9px 10px;margin:0 0 10px;border-radius:9px;background:#f9e7eb;color:#8d1833;font-weight:700;font-size:14px}
+.package-estimate:empty{display:none}

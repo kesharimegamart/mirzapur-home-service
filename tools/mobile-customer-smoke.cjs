@@ -2,15 +2,30 @@ const {chromium}=require('playwright');
 const fs=require('fs'),path=require('path'),assert=require('assert/strict');
 const root=path.resolve(__dirname,'..');
 const mock=[
- {id:'mango',name:'The Mango Tree',address:'Dharupur, near Reliance petrol pump, Mirzapur',ready:true,active:true,venuePrice:60000,platePrice:300,capacity:300,minGuests:50,facilities:['6 Guest Rooms','1 Swimming Pool','2 Gardens'],services:[{name:'DJ',price:3000,events:[]}],events:['Birthday','Wedding','Meeting'],terms:[],media:[{kind:'image',url:'https://fixture.local/photo.webp'}]},
+ {id:'mango',name:'The Mango Tree',address:'Dharupur, near Reliance petrol pump, Mirzapur',ready:true,active:true,venuePrice:60000,platePrice:300,capacity:300,minGuests:50,facilities:['6 Guest Rooms','1 Swimming Pool','2 Gardens'],services:[{name:'DJ',price:3000,events:[]},{name:'Chairs',price:0,included:true,unit:'piece',quantity:100,events:['Birthday']},{name:'Extra Chairs',price:20,unit:'piece',events:[]},{name:'Generator',price:1200,unit:'hour',events:['Birthday']}],events:['Birthday','Wedding','Meeting'],terms:[],media:[{kind:'image',url:'https://fixture.local/photo.webp'}]},
  {id:'ridhbhav',name:'RIDHBHAV PALACE',address:'Baghel ki Gali, Wellesleyganj, near Hindu Balika School, Mirzapur',ready:true,active:true,venuePrice:15000,platePrice:200,capacity:300,minGuests:50,facilities:['AC Hall'],services:[],events:['Birthday','Wedding','Meeting'],terms:[],media:[]},
  {id:'vrindavan',name:'Vrindavan Garden',address:'Chunar Road, opposite Binani College, Bharuhna, Mirzapur',ready:true,active:true,venuePrice:110000,platePrice:300,capacity:800,minGuests:100,facilities:['4 AC Rooms'],services:[],events:['Birthday','Wedding','Meeting'],terms:[],media:[]}
 ];
-const sdkMock=`const venues=${JSON.stringify(mock)}; export const collection=(db,id)=>({id});export const query=(q)=>q;export const where=()=>{};export const doc=(db,id,key)=>({id,key});export const getDocsFromServer=async q=>({docs:q.id==='eventVenues'?venues.map(v=>({id:v.id,data:()=>v})):[]});export const getDocFromServer=async q=>({exists:()=>q.id==='businessSettings',data:()=>q.id==='businessSettings'?{whatsappEnabled:true,serviceWhatsApp:'918810916070'}:{}});export const onSnapshot=(q,cb)=>{getDocsFromServer(q).then(cb);return ()=>{}};`;
+const adminAppMock='export const initializeApp=()=>({});export const deleteApp=async()=>{};';
+const adminAuthMock='export const signInWithEmailAndPassword=async()=>{};export const signOut=async()=>{};export const getAuth=()=>({});export const setPersistence=async()=>{};export const inMemoryPersistence={};export const createUserWithEmailAndPassword=async()=>{};export const deleteUser=async()=>{};export const EmailAuthProvider={};export const reauthenticateWithCredential=async()=>{};export const updatePassword=async()=>{};';
+const sessionMock='const u={uid:"fixture-user",email:"fixture@example.invalid"};export const db={};export const auth={currentUser:u,onAuthStateChanged:cb=>queueMicrotask(()=>cb(u))};';
+const sdk=(defaults)=>`
+ const venues=${JSON.stringify(mock)},records=[],staffRecords=[],admin=location.pathname.endsWith('event-admin.html'),agent=new URLSearchParams(location.search).get('role')==='agent';
+ const team={active:true,role:'manager',name:'Test Agent',email:'fixture@example.invalid',canConfirm:true};
+ export const collection=(db,id)=>({col:id,id});export const query=q=>q;export const where=()=>{};
+ export const doc=(db,col,id)=>db.col?{col:db.col,id:col||'test-booking'}:{col,id};
+ export const getDocsFromServer=async q=>({metadata:{fromCache:false},docs:(q.col==='eventVenues'?venues:q.col==='eventBookings'?records:q.col==='eventStaffBookings'?staffRecords:[]).map(v=>({id:v.id,data:()=>v}))});
+ const value=q=>q.col==='businessSettings'?{whatsappEnabled:true,serviceWhatsApp:'918810916070'}:q.col==='admins'&&!agent?{active:true}:q.col==='eventTeam'&&agent?team:q.col==='cateringConfig'&&admin?{config:{json:${JSON.stringify(JSON.stringify(defaults))}}}:undefined;
+ export const getDocFromServer=async q=>({exists:()=>value(q)!==undefined,data:()=>value(q),metadata:{fromCache:false}});
+ export const onSnapshot=(q,...args)=>{const cb=args.find(x=>typeof x==='function');(q.col==='eventTeam'&&q.id==='fixture-user'?getDocFromServer(q):getDocsFromServer(q)).then(cb);return ()=>{}};
+ export const serverTimestamp=()=>null;
+ export const setDoc=async(ref,data)=>{window.__mockVenueSaved=data;const v={...data,id:ref.id},i=venues.findIndex(x=>x.id===ref.id);if(i>=0)venues[i]=v;else venues.push(v)};
+ export const runTransaction=async(db,fn)=>{const writes=[];await fn({get:async()=>({data:()=>undefined,exists:()=>false}),set:(ref,data)=>writes.push({ref,data}),delete:()=>{}});window.__mockBookingWrites=writes;for(const {ref,data} of writes){if(ref.col==='eventBookings')records.push({...data,id:ref.id});if(ref.col==='eventStaffBookings')staffRecords.push({...data,id:ref.id})}};
+ `;
 (async()=>{
  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
  const result=[];
- const {defaults,quote}=await import('../catering-model.mjs');
+ const {defaults,quote}=await import('../catering-model.mjs');const sdkMock=sdk(defaults);
  const ids=['chaat','tandoor'].map(station=>defaults.items.findIndex(i=>i.enabled&&i.station===station));
  const expected=quote(defaults,{n:100,mode:'full',ids,team:'normal',plates:'china',buffet:true,level:0});
  const costWords=/transport|ट्रांसपोर्ट|हलवाई|गैस|internal cost|profit/i;
@@ -20,6 +35,10 @@ const sdkMock=`const venues=${JSON.stringify(mock)}; export const collection=(db
  await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.__mockCopiedQuote=text;}}}));
  await page.route('**/*',async route=>{
  const u=new URL(route.request().url());
+ if(u.hostname==='www.gstatic.com'&&u.pathname.endsWith('firebase-app.js'))return route.fulfill({contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:adminAppMock});
+ if(u.hostname==='www.gstatic.com'&&u.pathname.endsWith('firebase-auth.js'))return route.fulfill({contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:adminAuthMock});
+ if(u.hostname==='mhs.local'&&u.pathname.endsWith('/event-login-session.mjs'))return route.fulfill({contentType:'text/javascript',body:sessionMock});
+ if(u.hostname==='mhs.local'&&u.pathname.endsWith('/app-check.js'))return route.fulfill({contentType:'text/javascript',body:'export const enableAppCheck=()=>{};'});
  if(u.hostname==='www.gstatic.com'&&u.pathname.endsWith('firebase-firestore.js'))return route.fulfill({status:200,contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:sdkMock});
  if(u.pathname.endsWith('/firebase-config.js')&&u.hostname==='mhs.local')return route.fulfill({contentType:'text/javascript',body:'export const db={};'});
  if(u.hostname==='fixture.local'&&u.pathname==='/photo.webp')return route.fulfill({contentType:'image/webp',path:path.join(root,'banquet.webp')});
@@ -67,6 +86,88 @@ const sdkMock=`const venues=${JSON.stringify(mock)}; export const collection=(db
   assert.ok(!costWords.test(sharedQuote),sharedQuote);
   assert.ok(sharedQuote.includes('Crockery – 100 Guests'));
   assert.ok(sharedQuote.includes('Total Package Estimate: ₹'+expected.total.toLocaleString('en-IN')));
+  // Venue-only quote, event-specific included count and quantity handoff to menu.
+  await page.goto('http://mhs.local/event-booking.html?venue=mango',{waitUntil:'domcontentloaded'});
+  await page.locator('#services [data-extra-key="2"]').waitFor();
+  await page.locator('#facilityDisclosure summary').click();
+  assert.match(await page.locator('#facility').innerText(),/Chairs — 100/);
+  await page.locator('#services [data-extra-key="2"]').check();
+  await page.locator('#services [data-extra-qty="2"]').fill('50');
+  await page.locator('#services [data-extra-key="0"]').check();
+  assert.match(await page.locator('#prices').innerText(),/₹64,000/);
+  assert.ok(!(await page.locator('#services').innerText()).includes('₹'));
+  await check('venue quantity');
+  await page.locator('#event').selectOption('Wedding');
+  assert.ok(!(await page.locator('#facility').innerText()).includes('Chairs — 100'));
+  assert.equal(await page.locator('#services [data-extra-key="3"]').count(),0);
+  await page.locator('#event').selectOption('Birthday');
+  await page.locator('#services [data-extra-key="2"]').check();await page.locator('#services [data-extra-qty="2"]').fill('50');
+  await page.locator('#services [data-extra-key="0"]').check();
+  await page.locator('#type').selectOption('complete');
+  await page.locator('#enquire').click();
+  await page.locator('#venueExtras [data-extra-qty="2"]').waitFor();
+  assert.equal(await page.locator('#venueExtras [data-extra-qty="2"]').inputValue(),'50');
+  assert.ok(await page.locator('#venueExtras [data-extra-key="0"]').isChecked());
+  await page.locator('#next').click();
+  await page.getByRole('heading',{name:'Select Menu',exact:true}).waitFor();
+  for(const i of ids){await page.locator('#find').fill(defaults.items[i].name);await page.locator('#items input[value="'+i+'"]').check()}
+  await page.locator('#next').click();
+  await page.getByRole('heading',{name:'Your Menu & Quote'}).waitFor();
+  body=await page.locator('#bill').innerText();
+  assert.match(body,/Chairs — 100/);assert.match(body,/Extra Chairs × 50/);
+  assert.ok(body.includes('₹'+(expected.total+34000).toLocaleString('en-IN')),body);
+  await page.locator('#copy').click();
+  const packageQuote=await page.evaluate(()=>window.__mockCopiedQuote||document.querySelector('#feedback').textContent);
+  assert.match(packageQuote,/Extra Chairs × 50/);assert.ok(!packageQuote.includes('₹20'));
+  await check('catering package quote');
+  // Owner's venue editor: add a real quantity and a separate priced item using only a local mock.
+  await page.goto('http://mhs.local/event-admin.html?tab=venues&role=owner',{waitUntil:'domcontentloaded'});
+  await page.locator('[data-venue="mango"]').waitFor();
+  await page.locator('[data-venue="mango"]').click();
+  await page.locator('#vIncludedPreset').selectOption('AC Hall');await page.locator('#addIncluded').click();
+  await page.locator('#vIncludedRows .service-row').last().locator('[data-field="quantity"]').fill('2');
+  await page.locator('#vExtraPreset').selectOption('Tables');await page.locator('#addService').click();
+  await page.locator('#vServiceRows .service-row').last().locator('[data-field="price"]').fill('50');
+  await page.locator('#saveVenue').click();
+  await page.waitForFunction(()=>!!window.__mockVenueSaved);
+  const savedVenue=await page.evaluate(()=>window.__mockVenueSaved);
+  assert.ok(savedVenue.services.some(s=>s.name==='AC Hall'&&s.included&&s.quantity===2&&s.price===0));
+  assert.ok(savedVenue.services.some(s=>s.name==='Tables'&&s.unit==='piece'&&s.price===50));
+  assert.ok(savedVenue.facilities.includes('6 Guest Rooms'));
+  // Agent can quote, negotiate, save and retain original/actual amounts without owner access.
+  await page.goto('http://mhs.local/event-admin.html?tab=booking&role=agent',{waitUntil:'domcontentloaded'});
+  await page.locator('#booking:not([hidden])').waitFor();
+  await page.locator('#bVenue').selectOption('mango');
+  assert.ok(await page.locator('[data-page="venues"][data-owner]').first().isHidden());
+  await page.locator('#bServices').locator('..').locator('summary').click();
+  await page.locator('#bServices [data-extra-key="2"]').check();
+  await page.locator('#bServices [data-extra-qty="2"]').fill('50');
+  await page.locator('#bServices [data-extra-key="0"]').check();
+  assert.match(await page.locator('#bServices').innerText(),/₹20/);
+  assert.equal(await page.locator('#bOriginal').inputValue(),'64000');
+  assert.equal(await page.locator('#bAmount').inputValue(),'64000');
+  await page.locator('#bType').selectOption('complete');
+  await page.locator('#menuTerms summary').click();
+  await page.locator('#bMenu').fill(ids.map(i=>defaults.items[i].name).join('\n'));
+  await page.locator('#calculateMenuQuote').click();
+  await page.waitForFunction(n=>Number(document.querySelector('#bOriginal').value)===n,expected.total+34000);
+  const quoted=expected.total+34000,final=quoted-1000;
+  await page.locator('#bAmount').fill(String(final));
+  assert.match(await page.locator('#negotiatedAdjustment').innerText(),/₹1,000/);
+  await page.locator('#bName').fill('Test Customer');await page.locator('#bMobile').fill('9876543210');await page.locator('#bAdvance').fill('5000');
+  await page.locator('#bStatus').selectOption('confirmed');
+  await page.locator('#saveBooking').click();
+  await page.waitForFunction(()=>!!window.__mockBookingWrites);
+  const writes=await page.evaluate(()=>window.__mockBookingWrites);
+  const booking=writes.find(w=>w.ref.col==='eventBookings').data;
+  assert.equal(booking.original,quoted);assert.equal(booking.amount,final);assert.equal(booking.advance,5000);
+  assert.equal(booking.createdByName,'Test Agent');assert.equal(booking.status,'confirmed');
+  assert.ok(booking.facilities.includes('Chairs — 100'));assert.ok(booking.services.some(s=>s.name==='Extra Chairs × 50'&&s.price===1000));
+  assert.equal(writes.filter(w=>w.ref.col==='eventSlots').length,2);
+  const projection=writes.find(w=>w.ref.col==='eventStaffBookings').data;
+  assert.ok(!Object.hasOwn(projection,'cost')&&!Object.hasOwn(projection,'original'));assert.equal(projection.amount,final);
+  assert.equal(errors.length,0,errors.join(';'));
+
  }
  
  result.push({width,...layout,pageErrors:errors.length});await context.close();

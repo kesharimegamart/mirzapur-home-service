@@ -113,7 +113,8 @@ export function agreement(b,id){
  const additional=b.extras||0,total=b.amount+additional,due=total-b.advance;
  const out=[BRAND.toUpperCase(),STATUS_LABEL[b.status]||'BOOKING DETAILS','Booking ID: '+id,'','Customer: '+b.name,'Mobile: '+b.mobile,'Venue: '+b.venueName,'Event: '+b.event,'Date: '+prettyDate(b.date),'Timing: '+displayBookingTime(b.time),'Guests: '+b.guests,'Package: '+(PACKAGE_LABEL[b.type]||b.type)];
  if(b.address)out.push('Address: '+b.address);
- const selected=[...facilities,...(b.services||[]).map(s=>s.name)];if(selected.length)out.push('','INCLUDED FACILITIES',...selected.map(x=>'• '+x));
+ if(facilities.length)out.push('','INCLUDED FACILITIES',...facilities.map(x=>'• '+x));
+ if(b.services?.length)out.push('','SELECTED EXTRA SERVICES',...b.services.map(x=>'• '+x.name));
  if(utensils.length)out.push('','KITCHEN UTENSILS',...utensils.map(x=>'• '+x));
  if(menu.length)out.push('','MENU',...menu.map(x=>'• '+x));
  out.push('','PAYMENT SUMMARY','Agreed Amount: '+money(b.amount));
@@ -125,7 +126,7 @@ export function agreement(b,id){
  return out.join('\n');
 }
 export function bookingMessage(b,id){
- const headings=new Set([BRAND.toUpperCase(),...Object.values(STATUS_LABEL),'BOOKING DETAILS','INCLUDED FACILITIES','KITCHEN UTENSILS','MENU','PAYMENT SUMMARY','TERMS & CONDITIONS','SPECIAL CONDITIONS']);
+ const headings=new Set([BRAND.toUpperCase(),...Object.values(STATUS_LABEL),'BOOKING DETAILS','INCLUDED FACILITIES','SELECTED EXTRA SERVICES','KITCHEN UTENSILS','MENU','PAYMENT SUMMARY','TERMS & CONDITIONS','SPECIAL CONDITIONS']);
  return agreement(b,id).split('\n').map(line=>{
   if(headings.has(line))return '*'+line+'*';
   const m=line.match(/^(Booking ID|Customer|Mobile|Venue|Event|Date|Timing|Guests|Package|Address|Agreed Amount|Additional Bill|Total Amount|Advance \/ Received|Balance Due|Payment Due|Contact): (.*)$/);
