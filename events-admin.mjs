@@ -1,6 +1,6 @@
 import{mountMenuPicker}from './events-menu.mjs';
 import{quote as cateringQuote}from './catering-model.mjs?v=5';
-import{BRAND,VENUES,EVENTS,SLOTS,money,today,escape as E,lines,totalFor,packageBreakdown,serviceEvents,serviceApplies,slotKeys,booked,validateBooking,agreement,wa,safeMedia}from './events-model.mjs?v=5';
+import{BRAND,VENUES,EVENTS,SLOTS,money,today,escape as E,lines,totalFor,packageBreakdown,serviceEvents,serviceApplies,slotKeys,booked,validateBooking,agreement,wa,safeMedia}from './events-model.mjs?v=6';
 import{db,auth}from './company-session.js';
 import{signInWithEmailAndPassword,signOut}from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
 import*as f from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';

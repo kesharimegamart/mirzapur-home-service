@@ -33,8 +33,10 @@ export function validateBooking(b){
  if(b.status==='confirmed' && b.advance===0)throw Error('कन्फर्म बुकिंग के लिए एडवांस दर्ज करें।');
  return b;
 }
+// Preserve internal pricing snapshots in the booking record but exclude them from customer agreements.
 export function agreement(b,id){
- return [BRAND,'BOOKING '+id,'स्थिति: '+b.status,'Venue: '+b.venueName,'Event: '+b.event,'Date: '+b.date+' | '+b.time+' ('+b.slot+')','Customer: '+b.name+' | '+b.mobile,'Address: '+(b.address||'—'),'Guests: '+b.guests,'Package: '+b.type,'','शामिल सुविधाएं:',...(b.facilities||[]),...(b.services||[]).map(s=>s.name+' — '+money(s.price)),'Menu: '+(b.menu||'—'),'','तय रकम: '+money(b.amount),'अतिरिक्त: '+money(b.extras)+(b.extraReason?' — '+b.extraReason:''),'प्राप्त: '+money(b.advance),'बकाया: '+money(b.amount+b.extras-b.advance),'बकाया की तारीख: '+(b.dueDate||'पुष्टि करें'),'','नियम और शर्तें:',...(b.terms||[]),'विशेष शर्तें: '+(b.notes||'—')].join('\n');
+ const menu=lines(b.menu).filter(line=>!/^Pricing: Catering INR \d+ \| Venue INR \d+ \| Add-ons INR \d+$/.test(line)).join('\n');
+ return [BRAND,'BOOKING '+id,'स्थिति: '+b.status,'Venue: '+b.venueName,'Event: '+b.event,'Date: '+b.date+' | '+b.time+' ('+b.slot+')','Customer: '+b.name+' | '+b.mobile,'Address: '+(b.address||'—'),'Guests: '+b.guests,'Package: '+b.type,'','शामिल सुविधाएं:',...(b.facilities||[]),...(b.services||[]).map(s=>s.name),'Menu: '+(menu||'—'),'','तय रकम: '+money(b.amount),'अतिरिक्त: '+money(b.extras)+(b.extraReason?' — '+b.extraReason:''),'प्राप्त: '+money(b.advance),'बकाया: '+money(b.amount+b.extras-b.advance),'बकाया की तारीख: '+(b.dueDate||'पुष्टि करें'),'','नियम और शर्तें:',...(b.terms||[]),'विशेष शर्तें: '+(b.notes||'—')].join('\n');
 }
 export function wa(number,message){return /^[1-9]\d{7,14}$/.test(number)?'https://wa.me/'+number+'?text='+encodeURIComponent(message):''}
 export function safeMedia(url){return /^(https:\/\/[^\s]+|data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+)$/.test(url)}
