@@ -1,6 +1,6 @@
 <!doctype html><html lang="hi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#a71935"><title>Book Your Menu • Mirzapur Catering & Events</title>
-<link rel="stylesheet" href="catering.css?v=12-master">
+<link rel="stylesheet" href="catering.css?v=12-master"><link rel="stylesheet" href="meal-schedule.css?v=1">
 <body class="party"><header><a href="./" class="catering-brand" aria-label="Back to Mirzapur Catering & Events"><span class="catering-back" aria-hidden="true">‹</span><img src="events-logo.svg?v=4" alt="" width="34" height="34"><span>Mirzapur<small>CATERING &amp; EVENTS</small></span></a><span class="veg">Pure Veg</span></header>
 <main>
 <section class="hero">
@@ -14,7 +14,7 @@
 <label>Guests <input required type="number" id="guests" value="100" min="1" max="100000"></label>
 <label>Budget (optional) <input type="number" id="budget" min="1" placeholder="₹"></label>
 <label>Event<select id="event"></select></label>
-<label>Meal<select id="meal"><option>Dinner</option><option>Lunch</option><option>Breakfast</option></select></label>
+<label>Meal<select id="meal"><option>Dinner</option><option>Lunch</option><option>Breakfast</option><option>Evening Snacks</option><option>Other</option></select></label>
 <label>Date<input type="date" required id="date"></label>
 <label>Start Time<input required type="time" id="time" value="19:00"></label></div>
 <label>Venue / Location<select id="venueSelect"><option value="">My Own Location</option></select></label>
@@ -23,7 +23,7 @@
 <label>Catering Service<select id="mode"><option value="full">Full Catering</option><option value="delivery">Food Delivery</option><option value="cook">On-site Cooking</option><option value="staff">Staff & Equipment Only</option></select></label>
 <p id="min"></p></form>
 <div id="builder" hidden>
-<section id="menu"><h2>Select Menu</h2><p id="range"></p>
+<section id="menu"><h2>Select Menu</h2><div id="mealSchedule" class="meal-schedule"></div><p id="range"></p>
 <div class="tools"><input type="search" placeholder="Search Menu" aria-label="Search Menu" id="find"><button id="picked" aria-pressed="false">Selected</button></div>
 <p id="empty" hidden role="status"></p>
 <div id="items"></div></section>
@@ -35,6 +35,6 @@
 <button id="copy">Copy Quote</button> <button id="print">Print / PDF</button><p id="feedback" role="status"></p></section></div>
 <p id="notice" role="status"></p>
 </main><footer><div><span id="amount"></span><button class="primary" id="next">Continue →</button></div></footer>
-<script type="module" src="catering.mjs?v=14-master"></script></body></html>
+<script type="module" src="catering.mjs?v=15-meals"></script></body></html>
 
 

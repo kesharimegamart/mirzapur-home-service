@@ -15,6 +15,7 @@ on:
       - 'events-model.mjs'
       - 'venue-packages*.mjs'
       - 'master-services*.mjs'
+      - 'meal-schedule*'
       - 'catering-pricing.mjs'
       - 'catering-sync.mjs'
       - 'catering.html'
@@ -36,7 +37,7 @@ jobs:
         with:
           node-version: '22'
       - name: Check customer service visibility and pricing
-        run: node catering-customer-services.test.mjs && node venue-packages.test.mjs && node agent-catering-quote.test.mjs && node master-services.test.mjs
+        run: node catering-customer-services.test.mjs && node venue-packages.test.mjs && node agent-catering-quote.test.mjs && node master-services.test.mjs && node meal-schedule.test.mjs
       - name: Install isolated browser test dependency
         run: |
           npm install --prefix "$RUNNER_TEMP/mobile-test" --no-save playwright

@@ -27,9 +27,10 @@ const sdk=(defaults)=>`
  export const runTransaction=async(db,fn)=>{const writes=[];await fn({get:async ref=>({data:()=>value(ref),exists:()=>value(ref)!==undefined}),set:(ref,data)=>writes.push({ref,data}),delete:()=>{}});if(writes.some(w=>w.ref.col==='cateringConfig')){window.__mockConfigWrites=writes;for(const {ref,data} of writes)configs[ref.id]={...data,updatedAt:{toMillis:()=>101}};}else window.__mockBookingWrites=writes;for(const {ref,data} of writes){if(ref.col==='eventBookings')records.push({...data,id:ref.id});if(ref.col==='eventStaffBookings')staffRecords.push({...data,id:ref.id})}};
  `;
 (async()=>{
- const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+ const browser=await chromium.launch({headless:true,args:['--no-sandbox'],...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
  const result=[];
  const {defaults,quote}=await import('../catering-model.mjs');const sdkMock=sdk(defaults);
+ const {scheduledQuote}=await import('../meal-schedule.mjs');
  const ids=['chaat','tandoor'].map(station=>defaults.items.findIndex(i=>i.enabled&&i.station===station));
  const expected=quote(defaults,{n:100,mode:'full',ids,team:'normal',plates:'china',buffet:true,level:0});
  const costWords=/transport|ट्रांसपोर्ट|हलवाई|गैस|internal cost|profit/i;
@@ -45,7 +46,7 @@ const sdk=(defaults)=>`
  if(u.hostname==='mhs.local'&&u.pathname.endsWith('/app-check.js'))return route.fulfill({contentType:'text/javascript',body:'export const enableAppCheck=()=>{};'});
  if(u.hostname==='www.gstatic.com'&&u.pathname.endsWith('firebase-firestore.js'))return route.fulfill({status:200,contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'},body:sdkMock});
  if(u.pathname.endsWith('/firebase-config.js')&&u.hostname==='mhs.local')return route.fulfill({contentType:'text/javascript',body:'export const db={};'});
- if(u.hostname==='fixture.local'&&u.pathname==='/photo.webp')return route.fulfill({contentType:'image/webp',path:path.join(root,'banquet.webp')});
+ if(u.hostname==='fixture.local'&&u.pathname==='/photo.webp')return route.fulfill({contentType:'image/webp',...(fs.existsSync(path.join(root,'banquet.webp'))?{path:path.join(root,'banquet.webp')}:{body:''})});
  if(u.hostname!=='mhs.local')return route.abort();
  const name=u.pathname==='/'?'index.html':u.pathname.slice(1);
  const file=path.join(root,name);
@@ -105,6 +106,25 @@ const sdk=(defaults)=>`
   assert.ok(!costWords.test(sharedQuote),sharedQuote);
   assert.ok(sharedQuote.includes('Crockery – 100 Guests'));
   assert.ok(sharedQuote.includes('Total Package Estimate: ₹'+expected.total.toLocaleString('en-IN')));
+  // Multi-meal customer: keep each menu independent, and charge shared setup once.
+  await page.getByRole('button',{name:'Edit Menu'}).click();
+  await page.locator('#mealSchedule [data-meal-add]').click();
+  assert.equal(await page.locator('#mealSchedule [data-meal-type]').inputValue(),'Breakfast');
+  await page.locator('#mealSchedule [data-meal-guests]').fill('50');
+  await page.locator('#next').click();assert.ok(await page.locator('#builder').isVisible());
+  await page.locator('#find').fill(defaults.items[ids[0]].name);await page.locator('#items input[value="'+ids[0]+'"]').check();
+  await page.locator('#mealSchedule [data-meal-switch]').selectOption('0');
+  assert.equal(await page.locator('#items input:checked').count(),2);
+  await page.locator('#mealSchedule [data-meal-switch]').selectOption('1');
+  assert.equal(await page.locator('#items input:checked').count(),1);
+  await check('compact multi-meal menu');
+  await page.locator('#next').click();
+  const multiExpected=scheduledQuote(defaults,{n:100,mode:'full',ids,team:'normal',plates:'china',buffet:true,level:0},[{type:'Dinner',time:'19:00',n:100,ids},{type:'Breakfast',time:'08:00',n:50,ids:[ids[0]]}]);
+  assert.match(await page.locator('#bill').innerText(),/Breakfast · 8:00 AM · 50 guests/);
+  assert.match(await page.locator('#bill').innerText(),/Dinner · 7:00 PM · 100 guests/);
+  assert.ok((await page.locator('#amount').innerText()).includes('₹'+multiExpected.total.toLocaleString('en-IN')));
+  await page.locator('#copy').click();assert.match(await page.evaluate(()=>window.__mockCopiedQuote),/Breakfast · 8:00 AM · 50 guests/);
+  await check('multi-meal customer quote');
   // Venue-only quote, event-specific included count and quantity handoff to menu.
   await page.goto('http://mhs.local/event-booking.html?venue=mango',{waitUntil:'domcontentloaded'});
   await page.locator('#services [data-extra-key="2"]').waitFor();
@@ -211,6 +231,14 @@ const sdk=(defaults)=>`
    await check('agent quote details');
    await page.locator('#aqNext').click();
    for(const i of ids){await page.locator('#aqSearch').fill(defaults.items[i].name);await page.locator('#aqItems [data-item="'+i+'"]').check()}
+   let baseQuote=expected;
+   if(!own){
+    await page.locator('#aqMealSchedule [data-meal-add]').click();
+    await page.locator('#aqMealSchedule [data-meal-guests]').fill('50');
+    await page.locator('#aqSearch').fill(defaults.items[ids[0]].name);await page.locator('#aqItems [data-item="'+ids[0]+'"]').check();
+    await page.locator('#aqMealSchedule [data-meal-switch]').selectOption('0');assert.equal(await page.locator('#aqItems input:checked').count(),2);
+    baseQuote=multiExpected;await check('agent multi-meal');
+   }
    await check('agent menu');
    await page.locator('#aqNext').click();await page.locator('#aqReview:not([hidden])').waitFor();
    if(!own){
@@ -222,7 +250,7 @@ const sdk=(defaults)=>`
    assert.ok(!(await page.locator('#aqExtras').innerText()).includes('₹'));
    await page.locator('#aqExtras [data-extra-key="master-coffee-machine"]').check();
    await page.locator('#aqExtras [data-extra-qty="master-coffee-machine"]').fill('2');
-   const original=expected.total+(own?0:34000)+5000;
+   const original=baseQuote.total+(own?0:34000)+5000;
    assert.match(await page.locator('#aqTotal').innerText(),new RegExp('₹'+original.toLocaleString('en-IN')));
    assert.ok(!costWords.test(await page.locator('#aqReview').innerText()));
    await page.locator('#aqCopy').click();await page.waitForFunction(()=>typeof window.__mockCopiedQuote==='string');
@@ -241,7 +269,7 @@ const sdk=(defaults)=>`
    assert.equal(qBooking.original,original);assert.equal(qBooking.amount,original-1000);assert.ok(qBooking.services.some(s=>s.name==='Coffee Machine × 2 sets'&&s.price===5000));
    assert.ok(qBooking.facilities.some(x=>x.includes('Waiters')));
    assert.equal(quoteWrites.filter(w=>w.ref.col==='eventSlots').length,own?0:2);
-   if(own)assert.equal(qBooking.address,'Test Customer Address');
+   if(own)assert.equal(qBooking.address,'Test Customer Address');else{assert.match(qBooking.menu,/Breakfast · 8:00 AM · 50 guests/);assert.match(qBooking.menu,/Dinner · 7:00 PM · 100 guests/);assert.match(qBooking.notes,/Multi-Meal Catering/)}
   }
   assert.equal(errors.length,0,errors.join(';'));
 

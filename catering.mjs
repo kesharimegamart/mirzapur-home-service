@@ -1,4 +1,5 @@
 import {defaults,quote} from './catering-model.mjs?v=5'
+import {mountMealSchedule,scheduledQuote,validMeals,menuLines,mealHeading} from './meal-schedule.mjs?v=1'
 import {customerServices} from './catering-customer-services.mjs?v=1'
 import {VENUES,EVENTS,serviceApplies,rateReady,booked,packageBreakdown,bookingTerms,escape as safe} from './events-model.mjs?v=8'
 import {includedItems,combinedExtraChoices,renderExtraChoices,updateExtraInput,readSelections,selectedServices,parseSelections} from './venue-packages.mjs?v=2-master'
@@ -49,7 +50,7 @@ function slotMatches(){if(!selectedVenue())return true;const h=Number(val('time'
 function validateDetails(){
  $('date').min=today();
  $('date').setCustomValidity(c.closedDates.split(',').map(x=>x.trim()).includes(val('date'))&&val('date')?'Date unavailable.':venueBusy()?'Venue slot booked.':'');
- $('time').setCustomValidity(slotMatches()?'':'Start time must match the selected slot.');
+ $('time').setCustomValidity(selectedVenue()&&mealSchedule.count>1&&state.mode!=='staff'&&val('venueSlot')!=='full'?'Choose Full day for multiple meals.':slotMatches()?'':'Start time must match the selected slot.');
  return $('details').checkValidity()&&Number.isSafeInteger(+val('guests'))
 }
 
@@ -62,6 +63,16 @@ venueOptions();updateVenueUI();
 const row=(title,value)=>'<div class="row"><span>'+esc(title)+'</span><b>'+esc(value)+'</b></div>'
 const button=(label,action,active=false)=>'<button data-do="'+action+'" class="'+(active?'active':'')+'">'+label+'</button>'
 const toggle=(arr,x)=>arr.includes(x)?arr.filter(v=>v!==x):[...arr,x]
+const mealSchedule=mountMealSchedule($('mealSchedule'),{
+ changed:switchMeal=>{state.ids=mealSchedule.ids;if(switchMeal){$('items').replaceChildren();$('find').value='';onlyPicked=false;$('picked').setAttribute('aria-pressed','false')}render()},
+ added:()=>{if(selectedVenue()){$('venueSlot').value='full';$('time').value='06:00'}}
+})
+const mealRows=()=>mealSchedule.snapshot(state.n)
+const safeMeals=()=>mealRows().map(m=>({...m,n:Number.isSafeInteger(m.n)&&m.n>0&&m.n<=state.n?m.n:state.n}))
+const mealsValid=()=>validMeals(mealRows(),state.n,state.mode)
+const currentMenuLines=()=>state.mode==='staff'?[]:menuLines(c,mealRows())
+const mealLabel=()=>mealSchedule.count>1?'Multi-Meal Catering':mealRows()[0].type
+
 function menu(){
  $('menu').hidden=state.mode==='staff'
  $('range').textContent=c.items.filter(x=>x.enabled).length+' options'
@@ -106,16 +117,11 @@ $('picked').onclick=()=>{
  filterItems()
 }
 $('items').onchange=e=>{
- state.ids=toggle(state.ids,Number(e.target.value))
+ state.ids=toggle(state.ids,Number(e.target.value));mealSchedule.ids=state.ids
  $('notice').textContent=''
  render()
 }
-function chosen(){
- return groups.flatMap((name,g)=>{
- const items=q.food.filter(x=>x.group===g).map(x=>x.name)
- return items.length?[name+' — '+items.join(', ')]:[]
- })
-}
+function chosen(){return currentMenuLines()}
 const arrangements=()=>customerServices(q,state)
 const venueFacilities=()=>includedItems(selectedVenue(),val('event'))
 function services(){
@@ -128,7 +134,7 @@ function services(){
 }
 function summary(){
  const v=selectedVenue(),p=combined(),known=!v||rateReady(v,'complete');
- return ['MIRZAPUR CATERING & EVENTS • Estimated Quote',val('event')+' • '+val('date')+' '+val('time')+(v?' | '+val('venueSlot'):'')+' • '+val('meal'),locationLabel(),state.n+' guests • '+$('mode').selectedOptions[0].text,
+ return ['MIRZAPUR CATERING & EVENTS • Estimated Quote',val('event')+' • '+val('date')+' '+val('time')+(v?' | '+val('venueSlot'):'')+' • '+mealLabel(),locationLabel(),state.n+' guests • '+$('mode').selectedOptions[0].text,
  '', 'Selected Menu',...chosen(),
  ...(arrangements().length?['','Included Services',...arrangements()]:[]),
  'Service Package: '+names[q.level],...(q.level?[upgrades[q.level]]:[]),
@@ -138,9 +144,9 @@ function summary(){
 }
 function review(){
  const p=combined(),v=selectedVenue(),known=!v||rateReady(v,'complete'),budget=+val('budget'),over=budget&&known?p.total-budget:0
- const validExtras=readSelections($('venueExtras'),choices)!==null;
+ const validExtras=readSelections($('venueExtras'),choices)!==null&&mealsValid();
  const list=values=>values.map(t=>'<div class="line">'+esc(t)+'</div>').join('')
- $('bill').innerHTML='<h2>Your Menu & Quote</h2><p>'+esc([val('event'),val('date'),val('time'),val('meal'),locationLabel(),$('mode').selectedOptions[0].text].join(' • '))+'</p>'+
+ $('bill').innerHTML='<h2>Your Menu & Quote</h2><p>'+esc([val('event'),val('date'),val('time'),mealLabel(),locationLabel(),$('mode').selectedOptions[0].text].join(' • '))+'</p>'+
  row('guests',state.n)+row('Menu Items',q.food.length)+list(chosen())+
  (arrangements().length?'<h3>Included Services</h3>'+list(arrangements()):'')+'<p>Service Package: '+names[q.level]+(q.level?' • '+upgrades[q.level]:'')+'</p>'+
  (venueFacilities().length?'<h3>Venue Facilities</h3>'+list(venueFacilities()):'')+
@@ -154,14 +160,15 @@ function render(){
  const entered=Number(val('guests'));state.n=Number.isSafeInteger(entered)&&entered>0&&entered<=100000?entered:c.minimum;state.mode=val('mode')
  updateVenueUI();const v=selectedVenue(),validExtras=readSelections($('venueExtras'),choices)!==null,minimum=Math.max(c.minimum,v?.minGuests||1);
  $('guests').min=minimum;$('guests').max=v?.capacity||100000;
- q=quote(c,state);state.level=q.level;combinedPrice=combined();
+ mealSchedule.sync(state.n,val('meal'));state.ids=mealSchedule.ids;
+ q=scheduledQuote(c,state,safeMeals());state.level=q.level;combinedPrice=combined();
  $('min').textContent='Minimum '+minimum+' guests'
  $('steps').innerHTML=['Event','Menu','Quote'].map((t,i)=>button(t,'step '+i,step===i)).join('')
  ;['details','builder','review'].forEach((id,i)=>$(id).hidden=i!==step)
  if(step===1){
  menu();services()
  groups.forEach((_,g)=>{
- const el=$('count'+g),n=q.food.filter(x=>x.group===g).length
+ const el=$('count'+g),n=state.ids.filter(i=>c.items[i]?.group===g&&c.items[i]?.enabled).length
  if(el)el.textContent=n?'✓ '+n+' selected':c.items.filter(x=>x.enabled&&x.group===g).length+' options'
  })
  }else {
@@ -170,21 +177,21 @@ function render(){
  }
  if(step!==2){$('bill').replaceChildren();$('upgrade').replaceChildren();$('feedback').textContent=''}
  if(step===2)review()
- $('amount').innerHTML=step===2?'<b>'+(!validExtras?'Check quantity':!v||rateReady(v,'complete')?money(combinedPrice.total):'On request')+'</b>Total Package Estimate':step===1?'<b>'+state.n+' guests</b>'+q.food.length+' items selected':'<b>Book Your Menu</b>'
+ $('amount').innerHTML=step===2?'<b>'+(!validExtras?'Check quantity':!v||rateReady(v,'complete')?money(combinedPrice.total):'On request')+'</b>Total Package Estimate':step===1?'<b>'+state.n+' guests</b>'+state.ids.length+' items selected':'<b>Book Your Menu</b>'
  $('next').textContent=['Continue →','View Quote →',phone?'Send on WhatsApp':'Copy Quote'][step]
- $('next').disabled=step===2&&(!c.open||venueBusy()||!validExtras);$('copy').disabled=$('print').disabled=!validExtras
+ $('next').disabled=step===2&&(!c.open||venueBusy()||!validExtras||!mealsValid());$('copy').disabled=$('print').disabled=!validExtras||!mealsValid()
  $('notice').textContent=!c.open?'अभी बुकिंग बंद है।':step===2&&!catalogueLive?'Menu rates: confirmation pending.':''
 }
 function go(i){
  if(i>0){
  if(!validateDetails()){step=0;render();$('details').reportValidity();return}
  }
- if(i===2&&(!q.food.length&&state.mode!=='staff'||state.mode==='staff'&&q.lines.length<2)){
- step=1;render();$('notice').textContent='कम से कम एक आइटम या सर्विस चुनें।';$('notice').scrollIntoView();return}
+ if(i===2&&(!mealsValid()||!q.food.length&&state.mode!=='staff'||state.mode==='staff'&&q.lines.length<2)){
+ step=1;render();$('notice').textContent='हर Meal का समय, मेहमान और कम से कम एक Menu Item चुनें।';$('notice').scrollIntoView();return}
  step=i;render();if(i===0)scrollTo(0,0);else $('steps').scrollIntoView()
 }
 $('details').oninput=e=>{if(e.target.closest('#venueExtras')||['venueSelect','event','venueSlot'].includes(e.target.id))return;$('date').setCustomValidity('');$('time').setCustomValidity('');render()}
-$('venueSelect').onchange=()=>{prefill=false;eventOptions(val('event'));$('date').setCustomValidity('');render()};
+$('venueSelect').onchange=()=>{prefill=false;if(selectedVenue()&&mealSchedule.count>1&&state.mode!=='staff'){$('venueSlot').value='full';$('time').value='06:00'}eventOptions(val('event'));$('date').setCustomValidity('');render()};
 $('event').onchange=()=>{prefill=false;render()};
 $('venueSlot').onchange=()=>{$('time').value=val('venueSlot')==='morning'?'11:00':val('venueSlot')==='full'?'06:00':'19:00';$('date').setCustomValidity('');$('time').setCustomValidity('');render()};
 $('venueExtras').onchange=e=>{updateExtraInput($('venueExtras'),e.target);render()};$('venueExtras').oninput=e=>{if(e.target.hasAttribute('data-extra-qty'))render()};
@@ -192,7 +199,7 @@ $('venueExtras').onchange=e=>{updateExtraInput($('venueExtras'),e.target);render
 $('details').onsubmit=e=>{e.preventDefault();go(1)}
 $('mode').onchange=()=>{
  state.plates=['full','staff'].includes(val('mode'))?'china':'own'
- if(val('mode')==='staff')state.ids=[]
+ if(val('mode')==='staff'){mealSchedule.clear();state.ids=[];$('items').replaceChildren()}
  state.level=0;render()
 }
 $('services').onchange=({target:t})=>{
@@ -214,11 +221,11 @@ async function copy(text){
  try{await navigator.clipboard.writeText(text);$('feedback').textContent='कॉपी हो गया।'}
  catch{$('feedback').textContent=text}
 }
-$('copy').onclick=()=>{if(readSelections($('venueExtras'),choices)!==null)copy(summary())}
+$('copy').onclick=()=>{if(readSelections($('venueExtras'),choices)!==null&&mealsValid())copy(summary())}
 $('contact').onsubmit=e=>e.preventDefault()
 $('next').onclick=async()=>{
  if(step<2)return go(step+1)
- if(readSelections($('venueExtras'),choices)===null)return;
+ if(readSelections($('venueExtras'),choices)===null||!mealsValid())return;
  if(!c.open||!validateDetails()||venueBusy()){go(0);return}if(!$('contact').reportValidity())return
  const message=summary()+'\n'+val('customer')+' • '+val('phone')
  if(phone)location.href='https://wa.me/'+phone+'?text='+encodeURIComponent(message)
@@ -244,9 +251,7 @@ async function connect(){
  if(snap.exists()){
  if(!snap.data().config.json)return
  const fresh=JSON.parse(snap.data().config.json);catalogueLive=true;groups=fresh.groups
- const picked=state.ids.map(i=>c.items[i].name)
- c=fresh;$('items').replaceChildren()
- state.ids=c.items.flatMap((x,i)=>x.enabled&&picked.includes(x.name)?[i]:[])
+ mealSchedule.remap(c,fresh);c=fresh;$('items').replaceChildren();state.ids=mealSchedule.ids
  if(step)go(step);else render()
  }
  }catch{render()}

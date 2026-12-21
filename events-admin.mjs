@@ -4,7 +4,7 @@ import{initializeApp,deleteApp}from 'https://www.gstatic.com/firebasejs/12.6.0/f
 import{enableAppCheck}from './app-check.js';
 import{mountEventNavigation}from './event-navigation.mjs?v=3-master';
 import{mountMasterServices}from './master-services-admin.mjs?v=1';
-import{mountAgentCateringQuote}from './agent-catering-quote.mjs?v=2-master';
+import{mountAgentCateringQuote}from './agent-catering-quote.mjs?v=3-meals';
 import{db,auth}from './event-login-session.mjs?v=1';
 import{phoneEmail,loginIdentity,loginRole}from './event-login.mjs?v=1';
 // Old agent bookmarks use the same login and role routing.
