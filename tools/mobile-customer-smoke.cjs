@@ -147,7 +147,7 @@ const sdk=(defaults)=>`
   assert.equal(await page.locator('#bOriginal').inputValue(),'64000');
   assert.equal(await page.locator('#bAmount').inputValue(),'64000');
   await page.locator('#bType').selectOption('complete');
-  await page.locator('#menuTerms summary').click();
+  await page.locator('#menuTerms > summary').click();
   await page.locator('#bMenu').fill(ids.map(i=>defaults.items[i].name).join('\n'));
   await page.locator('#calculateMenuQuote').click();
   await page.waitForFunction(n=>Number(document.querySelector('#bOriginal').value)===n,expected.total+34000);
