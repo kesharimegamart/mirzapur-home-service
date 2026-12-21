@@ -26,6 +26,21 @@ export function slotKeys(venue,day,slot){
  if(!/^[a-zA-Z0-9_-]{1,80}$/.test(venue)||!/^\d{4}-\d{2}-\d{2}$/.test(day)||!SLOTS.some(x=>x[0]===slot))throw Error('Invalid slot');
  return (slot==='full'?['morning','evening']:[slot]).map(s=>venue+'_'+day+'_'+s);
 }
+// Custom bookings use the existing 06:00–06:00 service day and reserve every overlapping half-day slot.
+const clockMinutes=t=>{if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(t))throw Error('Start Time और End Time भरें।');const [h,m]=t.split(':').map(Number);return h*60+m};
+const dayOffset=n=>(n-360+1440)%1440;
+const clockLabel=t=>{const [h,m]=t.split(':').map(Number);return (h%12||12)+':'+String(m).padStart(2,'0')+' '+(h<12?'AM':'PM')+(h<6?' (next day)':'')};
+export function customSlot(start,end){
+ const startMin=clockMinutes(start),endMin=clockMinutes(end),a=dayOffset(startMin),b=endMin===360?1440:dayOffset(endMin);
+ if(b<=a)throw Error('Custom Time उसी booking day (6 AM से अगले दिन 6 AM) के अंदर रखें।');
+ const slot=a<720?(b<=720?'morning':'full'):'evening';
+ return {slot,time:'Custom: '+start+' – '+end,label:clockLabel(start)+' – '+(endMin===360?'6:00 AM (next day)':clockLabel(end))};
+}
+export function readCustomTime(value){
+ const m=String(value||'').match(/^Custom: (\d{2}:\d{2}) – (\d{2}:\d{2})$/);
+ if(!m)return null;try{return {...customSlot(m[1],m[2]),start:m[1],end:m[2]}}catch{return null}
+}
+export function displayBookingTime(value){return readCustomTime(value)?.label||String(value||'')}
 export function booked(slots,id,day,slot){return slotKeys(id,day,slot).some(k=>slots[k]?.booked)}
 // New booking defaults are snapshots; old bookings retain their saved rules and dates.
 export const BOOKING_TERMS=[
@@ -63,6 +78,11 @@ export function facilityText(row){
  if(row.original&&name===row.originalName&&qty===row.originalQty)return row.original;
  return name+(qty?' — '+Number(qty):'');
 }
+// Kitchen tools share the existing facilities array; only checked quantities enter the agreement.
+const UTENSIL_PREFIX='Kitchen Utensil: ';
+export const KITCHEN_UTENSILS=['भगोना','कड़ाही','परात','पतीला','ढक्कन','कलछुल','झारा','बाल्टी','टब','गैस भट्ठी','गैस सिलेंडर','चकला-बेलन','सर्विंग डोंगा','ट्रे','छलनी','चाकू','चॉपिंग बोर्ड','चिमटा','चम्मच','पानी का ड्रम','मसाला डिब्बा','जग'];
+export function readUtensil(text){const value=String(text);if(!value.startsWith(UTENSIL_PREFIX))return null;return readFacility(value.slice(UTENSIL_PREFIX.length))}
+export function utensilText(row){if(String(row.qty??'').trim()==='')throw Error('चुने हुए हर बर्तन की संख्या भरें।');return UTENSIL_PREFIX+facilityText(row)}
 export function generatorText(mode,hours,rate){
  if(!mode)return '';
  if(!['included','excluded'].includes(mode))throw Error('Generator option जाँचें।');
@@ -82,9 +102,33 @@ export function validateBooking(b){
  return b;
 }
 // Preserve internal pricing snapshots in the booking record but exclude them from customer agreements.
+function prettyDate(value){if(!/^\d{4}-\d{2}-\d{2}$/.test(value||''))return value||'पुष्टि करें';const d=new Date(value+'T12:00:00Z');return Number.isNaN(+d)?value:d.toLocaleDateString('en-IN',{day:'2-digit',month:'long',year:'numeric',timeZone:'UTC'})}
+const STATUS_LABEL={pending:'BOOKING ENQUIRY',confirmed:'BOOKING CONFIRMED',completed:'BOOKING COMPLETED',cancelled:'BOOKING CANCELLED'};
+const PACKAGE_LABEL={venue:'Venue Only',complete:'Venue + Catering',custom:'Custom Package'};
 export function agreement(b,id){
- const menu=lines(b.menu).filter(line=>!/^Pricing: Catering INR \d+ \| Venue INR \d+ \| Add-ons INR \d+$/.test(line)).join('\n');
- return [BRAND,'BOOKING '+id,'स्थिति: '+b.status,'Venue: '+b.venueName,'Event: '+b.event,'Date: '+b.date+' | '+b.time+' ('+b.slot+')','Customer: '+b.name+' | '+b.mobile,'Address: '+(b.address||'—'),'Guests: '+b.guests,'Package: '+b.type,'','शामिल सुविधाएं:',...(b.facilities||[]),...(b.services||[]).map(s=>s.name),'Menu: '+(menu||'—'),'','तय रकम: '+money(b.amount),'अतिरिक्त: '+money(b.extras)+(b.extraReason?' — '+b.extraReason:''),'प्राप्त: '+money(b.advance),'बकाया: '+money(b.amount+b.extras-b.advance),'बकाया की तारीख: '+(b.dueDate||'पुष्टि करें'),'','नियम और शर्तें:',...(b.terms||[]),'विशेष शर्तें: '+(b.notes||'—')].join('\n');
+ const menu=lines(b.menu).filter(line=>!/^Pricing: Catering INR \d+ \| Venue INR \d+ \| Add-ons INR \d+$/.test(line));
+ const facilities=(b.facilities||[]).filter(x=>!readUtensil(x)),utensils=(b.facilities||[]).map(readUtensil).filter(Boolean).map(x=>facilityText(x));
+ const additional=b.extras||0,total=b.amount+additional,due=total-b.advance;
+ const out=[BRAND.toUpperCase(),STATUS_LABEL[b.status]||'BOOKING DETAILS','Booking ID: '+id,'','Customer: '+b.name,'Mobile: '+b.mobile,'Venue: '+b.venueName,'Event: '+b.event,'Date: '+prettyDate(b.date),'Timing: '+displayBookingTime(b.time),'Guests: '+b.guests,'Package: '+(PACKAGE_LABEL[b.type]||b.type)];
+ if(b.address)out.push('Address: '+b.address);
+ const selected=[...facilities,...(b.services||[]).map(s=>s.name)];if(selected.length)out.push('','INCLUDED FACILITIES',...selected.map(x=>'• '+x));
+ if(utensils.length)out.push('','KITCHEN UTENSILS',...utensils.map(x=>'• '+x));
+ if(menu.length)out.push('','MENU',...menu.map(x=>'• '+x));
+ out.push('','PAYMENT SUMMARY','Agreed Amount: '+money(b.amount));
+ if(additional)out.push('Additional Bill: '+money(additional)+(b.extraReason?' — '+b.extraReason:''),'Total Amount: '+money(total));
+ out.push('Advance / Received: '+money(b.advance),'Balance Due: '+money(due),'Payment Due: '+prettyDate(b.dueDate));
+ if(b.terms?.length)out.push('','TERMS & CONDITIONS',...b.terms.map((x,i)=>(i+1)+'. '+x));
+ if(b.notes)out.push('','SPECIAL CONDITIONS',b.notes);
+ out.push('','Contact: 8810916070','Thank you for choosing us!');
+ return out.join('\n');
+}
+export function bookingMessage(b,id){
+ const headings=new Set([BRAND.toUpperCase(),...Object.values(STATUS_LABEL),'BOOKING DETAILS','INCLUDED FACILITIES','KITCHEN UTENSILS','MENU','PAYMENT SUMMARY','TERMS & CONDITIONS','SPECIAL CONDITIONS']);
+ return agreement(b,id).split('\n').map(line=>{
+  if(headings.has(line))return '*'+line+'*';
+  const m=line.match(/^(Booking ID|Customer|Mobile|Venue|Event|Date|Timing|Guests|Package|Address|Agreed Amount|Additional Bill|Total Amount|Advance \/ Received|Balance Due|Payment Due|Contact): (.*)$/);
+  return m?'*'+m[1]+':* '+m[2]:line;
+ }).join('\n');
 }
 export function wa(number,message){return /^[1-9]\d{7,14}$/.test(number)?'https://wa.me/'+number+'?text='+encodeURIComponent(message):''}
 export function safeMedia(url){return /^(https:\/\/[^\s]+|data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+)$/.test(url)}
