@@ -1,4 +1,4 @@
-import{VENUES,EVENTS,money,today,escape as E,totalFor,booked,wa,safeMedia,rateReady,serviceApplies,bookingTerms}from './events-model.mjs?v=7';
+import{VENUES,EVENTS,money,today,escape as E,totalFor,booked,wa,safeMedia,rateReady,serviceApplies,bookingTerms}from './events-model.mjs?v=8';
 const $=id=>document.getElementById(id),V=id=>$(id).value,params=new URLSearchParams(location.search);
 let venues=VENUES,slots={},phone='',connected=false;
 const opts=(xs,selected)=>xs.map(([v,n])=>'<option value="'+E(v)+'" '+(selected===v?'selected':'')+'>'+E(n)+'</option>').join('');

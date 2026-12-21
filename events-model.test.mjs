@@ -49,6 +49,7 @@ assert.throws(()=>generatorText('included','','1200'));
 assert.equal(generatorText('','',''),'');
 assert.ok(bookingTerms(['Custom terms']).includes('Custom terms'));
 assert.ok(bookingTerms([]).some(x=>x.includes('7 दिन')));
+assert.ok(!bookingTerms(['बकाया भुगतान बुकिंग में दर्ज निर्धारित तारीख तक करना होगा।']).includes('बकाया भुगतान बुकिंग में दर्ज निर्धारित तारीख तक करना होगा।'));
 const manualAgreement=agreement({...b,amount:25000,advance:5000,facilities:['Helpers — 5','Dinner Plates — 100',gen],dueDate:'2027-01-18',terms:bookingTerms([])},'quick-test');
 assert.match(manualAgreement,/Helpers — 5/);
 assert.match(manualAgreement,/Dinner Plates — 100/);

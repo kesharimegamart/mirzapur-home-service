@@ -1,5 +1,5 @@
 import {defaults,labels,quote} from './catering-model.mjs?v=5'
-import {VENUES,EVENTS,serviceApplies,rateReady,booked,packageBreakdown,bookingTerms,escape as safe} from './events-model.mjs?v=7'
+import {VENUES,EVENTS,serviceApplies,rateReady,booked,packageBreakdown,bookingTerms,escape as safe} from './events-model.mjs?v=8'
 const $=id=>document.getElementById(id),val=id=>$(id).value
 const money=n=>'₹'+n.toLocaleString('en-IN',{maximumFractionDigits:2})
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')

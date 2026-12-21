@@ -37,7 +37,13 @@ export const BOOKING_TERMS=[
  'Generator और DJ की सुविधा बुकिंग में लिखी शर्तों के अनुसार होगी।',
  'कैंसिलेशन और रिफंड की शर्तें बुकिंग में स्पष्ट दर्ज होंगी।'
 ];
-export function bookingTerms(existing=[]){return [...new Set([...existing,...BOOKING_TERMS])]}
+const supersededTerms=new Set([
+ 'सामान या संपत्ति को नुकसान होने पर उसकी भरपाई ग्राहक करेगा।',
+ 'बकाया भुगतान बुकिंग में दर्ज निर्धारित तारीख तक करना होगा।',
+ 'अतिरिक्त मेहमान, समय तथा सुविधाओं का शुल्क अलग होगा।',
+ 'कैंसिलेशन व रिफंड की शर्तें बुकिंग में स्पष्ट दर्ज होंगी।'
+]);
+export function bookingTerms(existing=[]){return [...new Set([...existing.filter(x=>!supersededTerms.has(x)),...BOOKING_TERMS])]}
 export function paymentDueDate(eventDate,now=today()){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(eventDate))return '';
  const epoch=Date.parse(eventDate+'T00:00:00Z');if(!Number.isFinite(epoch))return '';
