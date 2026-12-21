@@ -68,3 +68,6 @@ body{overflow-wrap:break-word}button,.button{min-height:44px}a:focus-visible,but
 
 .agreement-top{display:grid;gap:3px;margin-bottom:12px;color:var(--ink)}.agreement-top b{font-size:18px}.agreement-top span,.agreement-top small{font-size:13px;color:var(--muted)}#agreementModal .actions{gap:6px}#agreementModal .actions>*{flex:1;min-width:94px;font-size:13px;padding:10px 7px}#agreementModal #agreementText{font-size:13px;line-height:1.45;white-space:pre-wrap}#agreementDetails{margin:10px 0}
 @media print{#agreementSummary,#agreementDetails>summary{display:none!important}#agreementDetails #agreementText{display:block!important}}
+
+/* Single mobile-friendly team login. */
+.admin-shell #gate{max-width:440px;margin:clamp(24px,7vh,70px) auto;padding:24px}.admin-shell #gate h2{font-size:26px;margin-bottom:6px}.admin-shell #gateText{font-size:14px;color:var(--muted);margin:0 0 20px;min-height:22px}.admin-shell #eventLogin button{width:100%;margin-top:8px;min-height:48px}.admin-shell #eventLogin input{font-size:16px}.admin-shell #loadingData{max-width:600px;margin:24px auto}.admin-shell #loadingData h2{margin-bottom:8px}

@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {phoneEmail,loginIdentity,loginRole} from './event-login.mjs';
+const email='example@example.com',member={active:true,role:'manager',email};
+assert.equal(loginIdentity('  EXAMPLE@EXAMPLE.COM  '),email);
+assert.equal(loginIdentity('9876543210'),phoneEmail('9876543210'));
+assert.equal(loginIdentity('+91 98765 43210'),phoneEmail('9876543210'));
+assert.deepEqual(loginRole({active:true},member,email),{owner:true,member:null});
+assert.deepEqual(loginRole({active:false},member,email),{owner:false,member});
+assert.equal(loginRole(null,{...member,active:false},email),null);
+assert.equal(loginRole(null,{...member,role:'admin'},email),null);
+assert.equal(loginRole(null,member,'different@example.com'),null);
+assert.equal(loginRole(null,null,email),null);
+assert.equal(loginRole(null,{active:true,role:'staff',email:phoneEmail('9876543210')},phoneEmail('9876543210')).owner,false);
+console.log('Unified login roles and identities passed.');
