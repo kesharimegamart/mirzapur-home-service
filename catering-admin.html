@@ -3,10 +3,11 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#a71935"><meta name="robots" content="noindex">
 <title>Catering Manager • Mirzapur Catering & Events</title>
-<link rel="stylesheet" href="catering-manager.css?v=10-panel">
+<link rel="stylesheet" href="catering-manager.css?v=11-nav">
+<link rel="stylesheet" href="event-navigation.css?v=1">
 <body><script>if(new URLSearchParams(location.search).get('embed')==='1'){document.body.classList.add('embedded')}else if(location.hash!=='#demo'){document.body.classList.add('admin-panel')}</script>
 <header><a href="event-admin.html" class="brand"><img src="events-logo.svg?v=4" width="44" height="44" alt=""><span>Mirzapur<small>CATERING & EVENTS</small></span></a><a href="catering.html?v=6" class="website-link">Website ↗</a></header>
-<main><div class="global-admin-links" id="globalAdminLinks" hidden><div class="global-admin-desktop"><a href="event-admin.html?tab=home">Dashboard</a><a href="event-admin.html?tab=booking">+ Booking</a><a href="event-admin.html?tab=calendar">Calendar</a><a href="event-admin.html?tab=venues">Venues</a><a href="event-admin.html?tab=records">Bookings</a><a href="catering-admin.html?panel=1" class="selected" aria-current="page">Catering</a><a href="event-admin.html?tab=team">Team</a><a href="event-admin.html?tab=settings">Settings</a></div><div class="global-admin-mobile"><select id="mainAdminPage" aria-label="Admin section"><option value="home">Dashboard</option><option value="booking">New Booking</option><option value="calendar">Calendar</option><option value="venues">Venues</option><option value="records">Bookings</option><option value="catering" selected>Catering</option><option value="team">Team &amp; Access</option><option value="settings">Settings</option></select><a class="primary" href="event-admin.html?tab=booking">+ Booking</a></div></div>
+<main><div class="global-admin-links" id="globalAdminLinks" hidden><div class="global-admin-desktop"><a href="event-admin.html?tab=home">Dashboard</a><a href="event-admin.html?tab=booking">+ Booking</a><a href="event-admin.html?tab=calendar">Calendar</a><a href="event-admin.html?tab=venues">Venues</a><a href="event-admin.html?tab=records">Bookings</a><a href="catering-admin.html?panel=1" class="selected" aria-current="page">Catering</a><a href="event-admin.html?tab=team">Team</a><a href="event-admin.html?tab=settings">Settings</a></div><div id="mobileNavigation" class="app-mobile-navigation" hidden></div></div>
 <div class="hero"><small>PARTY &amp; CATERING</small><h1>Catering Manager</h1><span id="identity">Mirzapur Catering & Events</span></div>
 <section id="gate" class="card"><h2 id="gateTitle">Loading Catering Manager…</h2><p id="status" role="status">Checking admin session…</p><div id="gateActions" hidden><a class="primary" href="event-admin.html?tab=catering" target="_top">Open Admin</a> <button id="demo">Demo</button></div></section>
 <div hidden id="workspace"><h1 class="catering-panel-title">Catering</h1>
@@ -18,7 +19,7 @@
 <dialog id="modal"><form id="edit"><div class="bar"><h2 id="title"></h2><button type="button" id="cancel" aria-label="बंद करें">×</button></div><div id="fields"></div><p id="invalid" role="alert"></p><button class="primary">Apply Changes</button></form></dialog>
 <div id="savebar" hidden><span id="dirty">बदलाव बाकी हैं</span><button id="undo">Undo</button><button id="save" class="primary">Save & Publish</button></div>
 <p id="toast" role="status" hidden></p>
-<script type="module" src="catering-manager.mjs?v=9"></script>
+<script type="module" src="catering-manager.mjs?v=10"></script>
 </body></html>
 
 

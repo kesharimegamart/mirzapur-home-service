@@ -1,3 +1,4 @@
+import {mountEventNavigation} from './event-navigation.mjs?v=1'
 import {publishConfig,initialDraft} from './catering-sync.mjs'
 import {defaults,labels} from './catering-model.mjs?v=5'
 const $=id=>document.getElementById(id),esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
@@ -30,7 +31,7 @@ function dashboard(){
 }
 function render(next=page){
  page=next
- $('nav').innerHTML=Object.keys(links).slice(0,5).map(k=>action('go:'+k,icon(k)+links[k],k===page?'on':'')).join('')
+ $('nav').innerHTML=Object.keys(links).slice(0,5).map(k=>action('go:'+k,icon(k)+(k==='book'?'Bookings':links[k]),k===page?'on':'')).join('')
  const view={
  home:dashboard,menu:()=>card('Catering Menu','<div class="filters"><input id="search" type="search" placeholder="Search items" aria-label="आइटम खोजें"><select id="filter" aria-label="श्रेणी"><option value="-1">All Categories</option>'+opts(c.groups,-2)+'</select></div><div id="list"></div>',action('edit:-1','+ Add Item','primary')),
  category:()=>card('Category',c.groups.map((g,i)=>'<div class="entry"><div>'+esc(g)+'<small>'+c.items.filter(x=>x.group===i).length+' आइटम</small></div>'+action('category:'+i,'बदलें')+'</div>').join(''),action('category:-1','+ जोड़ें','primary')),
@@ -195,7 +196,7 @@ $('save').onclick=async()=>{
  finally{$('save').disabled=false;$('workspace').inert=false;$('undo').disabled=false}
 }
 function show(){
- if(document.body.classList.contains('admin-panel')&&!demo)$('globalAdminLinks').hidden=false;reset();$('gate').hidden=true;$('workspace').hidden=false
+ if(document.body.classList.contains('admin-panel')&&!demo){$('globalAdminLinks').hidden=false;mountEventNavigation($('mobileNavigation'),{owner:true,current:'catering',onNavigate:p=>{if(p!=='catering')location.assign('event-admin.html?tab='+encodeURIComponent(p))}})}reset();$('gate').hidden=true;$('workspace').hidden=false
  $('identity').textContent=demo?'डेमो • अभ्यास के लिए':auth.currentUser.email||'Admin'
  $('info').textContent=demo?'नमूना डेटा • यहाँ बदलाव सिर्फ इस पेज पर रहेंगे।':offline?'Firebase उपलब्ध नहीं है। अनुमानित रेट का ड्राफ्ट देख सकते हैं। लाइव सेव बंद है।':version?'लाइव • मेन्यू जुड़ा है':'लाइव कनेक्शन • पहली बार सेव करने से पहले अनुमानित लागत जाँचें।'
  render('home')
@@ -237,7 +238,6 @@ async function start(){
  }
  }catch{gateError('Admin session unavailable. Refresh the main dashboard.');}
 }
-$('mainAdminPage').onchange=()=>{const p=$('mainAdminPage').value;if(p!=='catering')location.assign('event-admin.html?tab='+encodeURIComponent(p))};
 window.addEventListener('beforeunload',e=>{if(dirty&&!demo){e.preventDefault();e.returnValue=''}});
 start()
 

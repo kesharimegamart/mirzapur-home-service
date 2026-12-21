@@ -3,14 +3,17 @@ import{quote as cateringQuote}from './catering-model.mjs?v=5';
 import{BRAND,VENUES,EVENTS,SLOTS,money,today,escape as E,lines,totalFor,packageBreakdown,serviceEvents,serviceApplies,slotKeys,booked,validateBooking,agreement,wa,safeMedia,BOOKING_TERMS,bookingTerms,paymentDueDate,readFacility,facilityText,generatorText,readGenerator,customSlot,readCustomTime,displayBookingTime,KITCHEN_UTENSILS,readUtensil,utensilText,bookingMessage,EXPENSE_CATEGORIES,expenseReport,expenseTotals,expenseUpdate}from './events-model.mjs?v=10';
 import{initializeApp,deleteApp}from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js';
 import{enableAppCheck}from './app-check.js';
-import{db,auth}from './company-session.js';
+import{mountEventNavigation}from './event-navigation.mjs?v=1';
+const agentMode=new URLSearchParams(location.search).get('mode')==='agent';
+const {db,auth}=await import(agentMode?'./event-agent-session.mjs?v=1':'./company-session.js');
 import{signInWithEmailAndPassword,signOut,getAuth,setPersistence,inMemoryPersistence,createUserWithEmailAndPassword,deleteUser}from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
 import*as f from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
 const $=id=>document.getElementById(id),V=id=>$(id).value,N=id=>Number(V(id)),set=(id,x)=>$(id).value=x??'';
 let venues=VENUES,rows=[],slots={},user,settings,venueId='',media=[],editId='',activeAgreement=null,originalStatus='';
 const pages=['home','booking','calendar','venues','records','catering','team','settings'];
 const staffPages=['home','booking','calendar','records'];
-const pageLabels={home:'Dashboard',booking:'New Booking',calendar:'Calendar',venues:'Venues',records:'Bookings',catering:'Catering',team:'Team & Access',settings:'Settings'};
+let mobileNav;
+if(agentMode){document.title='Agent Login • Mirzapur Catering & Events';$('loginTitle').textContent='Agent Login';}
 let owner=false,teamRole=null,teamRows=[],activeTeamId='',teamSaving=false,unsubSlots=null,unsubTeam=null;
 const isStaffBooking=b=>['manager','staff'].includes(b?.createdByRole);
 function staffProjection(b){const {cost,history,original,...projection}=b;return projection}
@@ -21,18 +24,17 @@ function allowedPage(p){return owner?pages.includes(p):staffPages.includes(p)}
 function configureRole(){
  document.querySelectorAll('[data-owner]').forEach(x=>x.hidden=!owner);
  $('roleIdentity').textContent=owner?'Owner Admin':teamRole.name+' · '+(teamRole.role==='manager'?'Manager':'Booking Staff');
- $('mobilePage').innerHTML=opts((owner?pages:staffPages).map(p=>[p,pageLabels[p]]),currentPage);
+ mobileNav=mountEventNavigation($('mobileNavigation'),{owner,current:currentPage,onNavigate:p=>{if(p==='booking'&&(currentPage!=='booking'||editId))reset();page(p)}});
  for(const option of $('bStatus').options){const allowed=owner||option.value==='pending'||(option.value==='confirmed'&&teamRole.canConfirm);option.disabled=!allowed;option.hidden=!allowed}
  $('bookingTitle').textContent='Quick Booking';
 }
-$('mobilePage').onchange=()=>{const p=V('mobilePage');if(p==='booking'&&currentPage!=='booking')reset();page(p)};
 
 const opts=(xs,chosen)=>xs.map(([v,n])=>'<option value="'+E(v)+'" '+(v===chosen?'selected':'')+'>'+E(n)+'</option>').join('');
 const status=(t,bad=false)=>{$('status').textContent=t;$('status').classList.toggle('error',bad)};
 const venue=()=>venues.find(v=>v.id===V('bVenue'));
 let currentPage='home',catalogue=null,facilityRows=[],utensilRows=[],amountManual=false,originalManual=false,dueManual=false,saving=false;
 async function loadMenu(){try{const s=await f.getDocFromServer(f.doc(db,'cateringConfig','public'));if(s.data()?.config?.json){catalogue=JSON.parse(s.data().config.json);mountMenuPicker($('bMenuPicker'),$('bMenu'),catalogue)}}catch{}}
-function page(p){if(!allowedPage(p))return;if(p==='catering'){location.assign('catering-admin.html?panel=1');return}currentPage=p;set('mobilePage',p);for(const k of pages)$(k).hidden=k!==p;for(const b of $('nav').querySelectorAll('button'))b.classList.toggle('active',b.dataset.page===p);if(p==='booking')loadMenu();if(p==='records')renderRecords();if(p==='calendar')renderCalendar();if(p==='venues')renderVenues();if(p==='home')renderHome();if(p==='team')loadTeam();window.scrollTo({top:0,behavior:'smooth'})}
+function page(p){if(!allowedPage(p))return;if(p==='catering'){location.assign('catering-admin.html?panel=1');return}currentPage=p;mobileNav?.setCurrent(p);for(const k of pages)$(k).hidden=k!==p;for(const b of $('nav').querySelectorAll('button'))b.classList.toggle('active',b.dataset.page===p);if(p==='booking')loadMenu();if(p==='records')renderRecords();if(p==='calendar')renderCalendar();if(p==='venues')renderVenues();if(p==='home')renderHome();if(p==='team')loadTeam();window.scrollTo({top:0,behavior:'smooth'})}
 document.addEventListener('click',e=>{const p=e.target.closest('[data-page]');if(p){if(p.dataset.page==='booking'&&(currentPage!=='booking'||editId))reset();page(p.dataset.page)}const b=e.target.closest('[data-booking]');if(b){const r=rows.find(x=>x.id===b.dataset.booking);if(r){if(b.dataset.action==='edit'&&owner){fillBooking(r);page('booking')}else if(b.dataset.action==='expenses'&&owner)openExpenses(r);else if(!b.dataset.action)showAgreement(r)}}const v=e.target.closest('[data-venue]');if(v&&owner)openVenue(venues.find(x=>x.id===v.dataset.venue))});
 function setSelectors(){const list=venues.map(v=>[v.id,v.name]);for(const id of ['bVenue','cVenue']){let old=V(id);$(id).innerHTML=opts(list,old)}}
 const presets=['AC Guest Rooms','AC Hall','Chairs','Tables','VIP Chairs','Helpers','Waiters','Lady Waiters','Halwai','Dinner Plates','Quarter Plates','Bowls','Water Glasses','Spoons','Serving Bowls','Buffet Counters','Stage','Lighting','Crockery'];
@@ -186,9 +188,9 @@ $('eventLogin').onsubmit=async e=>{e.preventDefault();$('loginSubmit').disabled=
 $('logout').onclick=$('quickLogout').onclick=async()=>{await signOut(auth);location.reload()};
 auth.onAuthStateChanged(async u=>{
  unsubSlots?.();unsubTeam?.();unsubSlots=unsubTeam=null;owner=false;teamRole=null;user=null;rows=[];$('admin').hidden=true;
- if(!u){$('gateText').textContent='Owner / Manager / Staff खाते से लॉगिन करें।';$('gate').hidden=false;return}
+ if(!u){$('gateText').textContent=agentMode?'Manager / Booking Staff की Email और Password से लॉगिन करें।':'Owner / Manager / Staff खाते से लॉगिन करें।';$('gate').hidden=false;return}
  try{
-  const role=await f.getDocFromServer(f.doc(db,'admins',u.uid));owner=role.data()?.active===true;
+  const role=await f.getDocFromServer(f.doc(db,'admins',u.uid));if(agentMode&&role.data()?.active===true)throw Error('Owner accounts use the main Admin link.');owner=!agentMode&&role.data()?.active===true;
   if(!owner){const member=(await f.getDocFromServer(f.doc(db,'eventTeam',u.uid))).data();if(!member?.active||member.email!==u.email)throw Error('Team access is inactive. Contact Owner.');teamRole=member}
   user=u;configureRole();await reload();reset();loadMenu();$('gate').hidden=true;$('admin').hidden=false;
   const tab=new URLSearchParams(location.search).get('tab');page(allowedPage(tab)?tab:'home');
@@ -213,6 +215,7 @@ const teamFeedback=(message='',bad=false)=>{$('teamFeedback').textContent=messag
 function openTeam(member){
  if(!owner)return;activeTeamId=member?.id||'';$('teamTitle').textContent=member?'Manage Team Member':'Add Team Member';set('teamName',member?.name||'');set('teamEmail',member?.email||'');set('teamPassword','');set('teamRole',member?.role||'manager');$('teamConfirm').checked=member?.canConfirm??true;$('teamActive').checked=member?.active??true;$('teamEmail').readOnly=!!member;$('teamPasswordWrap').hidden=!!member;$('teamPassword').required=!member;teamFeedback();$('teamModal').showModal()
 }
+$('copyAgentLink').onclick=async()=>{try{await navigator.clipboard.writeText(new URL('agent.html',location.href).href);status('Agent Login Link copied.')}catch{status('Long press the Agent Login Link to copy it.')}};
 $('newTeam').onclick=()=>openTeam();$('teamList').onclick=e=>{const x=e.target.closest('[data-team-id]');if(x)openTeam(teamRows.find(r=>r.id===x.dataset.teamId))};
 $('teamRole').onchange=()=>{$('teamConfirm').checked=V('teamRole')==='manager'};
 $('closeTeam').onclick=()=>{if(!teamSaving)$('teamModal').close()};
