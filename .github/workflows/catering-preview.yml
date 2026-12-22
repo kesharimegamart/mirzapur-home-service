@@ -18,7 +18,7 @@ jobs:
   preview:
     if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[mobile-only]')
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,3 +29,26 @@ jobs:
           name: Mirzapur-Catering
           path: android/out/Mirzapur-Catering.apk
           if-no-files-found: error
+      - name: Android device smoke test
+        timeout-minutes: 7
+        run: |
+          set -eu
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          sdkmanager "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64" >/dev/null
+          echo no | avdmanager create avd -n catering -k "system-images;android-35;google_apis;x86_64" --force
+          emulator -avd catering -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect -accel auto > /tmp/emulator.log 2>&1 &
+          sleep 4
+          tail -10 /tmp/emulator.log
+          adb wait-for-device
+          until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done
+          adb shell input keyevent 82
+          adb shell wm size 1080x2240
+          adb shell wm density 420
+          adb install android/out/Mirzapur-Catering.apk
+          adb shell am start -W -n com.mirzapur.catering.nativeapp/com.mirzapur.catering.Main
+          sleep 16
+          adb logcat -d -b crash | tail -40
+          adb logcat -d -s chromium | tail -10 | cut -c1-250
+          adb shell uiautomator dump /sdcard/home.xml
+          adb pull /sdcard/home.xml /tmp/home.xml
+          python3 android/smoke.py
