@@ -375,6 +375,30 @@ async function loadWorkspace(session=epoch){
  }finally{if(session===epoch)loadingCore=false}
 }
 $('retryData').onclick=()=>loadWorkspace();
+import {watchDevice} from './event-device.mjs?v=1';
+let freshSignIn=false,stopDevice;
+async function monitorDevice(account,fresh,session){
+ const expire=async()=>{
+  if(session!==epoch||auth.currentUser!==account)return;
+  $('admin').hidden=true;
+  for(const d of document.querySelectorAll('dialog[open]'))d.close();
+  sessionStorage.setItem('eventExpired','1');
+  try{await signOut(auth)}finally{location.reload()}
+ };
+ const stop=await watchDevice(f,db,account,fresh,expire);
+ if(session!==epoch||auth.currentUser!==account){stop();return false}
+ stopDevice=stop;
+ return true;
+}
+async function confirmPassword(account,credential){
+ const session=epoch;
+ await reauthenticateWithCredential(account,credential);
+ if(session!==epoch||auth.currentUser!==account)throw Error('Session ended');
+ stopDevice?.();
+ try{
+  if(!await monitorDevice(account,true,session))throw Error('Session ended');
+ }catch(error){if(session===epoch)await signOut(auth);throw error}
+}
 function loginBusy(busy,message){
  $('loginSubmit').disabled=busy;$('loginSubmit').textContent=busy?'Signing in…':'Login';
  $('gateText').textContent=message;
@@ -382,11 +406,18 @@ function loginBusy(busy,message){
 $('eventLogin').onsubmit=async e=>{
  e.preventDefault();if($('loginSubmit').disabled)return;
  loginBusy(true,'Signing in securely…');
- try{await signInWithEmailAndPassword(auth,loginIdentity(V('loginEmail')),V('loginPassword'));set('loginPassword','')}
- catch{loginBusy(false,'Mobile / Email और Password जाँचें।')}
+ try{freshSignIn=true;await signInWithEmailAndPassword(auth,loginIdentity(V('loginEmail')),V('loginPassword'));set('loginPassword','')}
+ catch{freshSignIn=false;loginBusy(false,'Mobile / Email और Password जाँचें।')}
 };
 $('logout').onclick=$('quickLogout').onclick=async()=>{await signOut(auth);location.reload()};
 auth.onAuthStateChanged(async u=>{
+ stopDevice?.();stopDevice=null;
+ const fresh=!!u&&freshSignIn;
+ freshSignIn=false;
+ if(!u&&sessionStorage.getItem('eventExpired')){
+  sessionStorage.removeItem('eventExpired');
+  loginFailure='सेशन समाप्त हो गया। दूसरे डिवाइस पर लॉगिन हुआ हो सकता है।';
+ }
  // A different account on this device must never inherit another role's form or dialog.
  if(user&&user.uid!==u?.uid){$('admin').hidden=true;location.reload();return}
  const session=++epoch;
@@ -399,6 +430,7 @@ auth.onAuthStateChanged(async u=>{
  if(!u){loginBusy(false,loginFailure||'Mobile / Email और Password से लॉगिन करें।');loginFailure='';return}
  loginBusy(true,'Checking account access…');
  try{
+  if(!await monitorDevice(u,fresh,session))return;
   // Both documents are only readable by the signed-in user; no role guessed from the login ID.
   const [role,memberSnap]=await Promise.all([f.getDocFromServer(f.doc(db,'admins',u.uid)),f.getDocFromServer(f.doc(db,'eventTeam',u.uid))]);
   if(session!==epoch||auth.currentUser?.uid!==u.uid)return;
@@ -554,7 +586,7 @@ $('passwordForm').onsubmit=async e=>{
  e.preventDefault();if(!auth.currentUser?.email||$('savePassword').disabled)return;
  const next=V('newPassword');if(next.length<8||next!==V('confirmPassword')){$('passwordFeedback').textContent='New passwords must match (8+ characters).';return}
  $('savePassword').disabled=true;$('passwordFeedback').textContent='Updating…';
- try{const account=auth.currentUser;await reauthenticateWithCredential(account,EmailAuthProvider.credential(account.email,V('currentPassword')));await updatePassword(account,next);$('passwordForm').reset();$('passwordModal').close();status('Password updated.')}
+ try{const account=auth.currentUser;await confirmPassword(account,EmailAuthProvider.credential(account.email,V('currentPassword')));await updatePassword(account,next);$('passwordForm').reset();$('passwordModal').close();status('Password updated.')}
  catch{$('passwordFeedback').textContent='Password not changed. Check current password and retry.'}
  finally{$('savePassword').disabled=false}
 };
@@ -572,7 +604,7 @@ $('resetPasswordForm').onsubmit=async e=>{
  $('submitResetPassword').disabled=true;$('resetPasswordFeedback').textContent='Updating…';
  try{
   const account=auth.currentUser;
-  await reauthenticateWithCredential(account,EmailAuthProvider.credential(account.email,V('ownerPassword')));
+  await confirmPassword(account,EmailAuthProvider.credential(account.email,V('ownerPassword')));
   const {getFunctions,httpsCallable}=await import('https://www.gstatic.com/firebasejs/12.6.0/firebase-functions.js');
   await httpsCallable(getFunctions(auth.app,'asia-south1'),'resetEventAgentPassword')({uid:resetTarget,password:V('resetNewPassword')});
   $('resetPasswordForm').reset();$('resetPasswordModal').close();teamFeedback('Password reset. Share the new password with the agent privately.');
