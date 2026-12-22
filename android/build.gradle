@@ -7,8 +7,8 @@ android {
   applicationId 'com.mirzapur.catering.nativeapp'
   minSdk 24
   targetSdk 35
-  versionCode 4
-  versionName '4.0-preview'
+  versionCode 5
+  versionName '5.0-preview'
   resValue 'string','google_app_id','1:1016787889015:android:83a61c529f528bb797cf72'
   resValue 'string','project_id','mirzapur-home-service'
   resValue 'string','google_api_key',projectKey

@@ -84,6 +84,7 @@ public class Main extends Activity {
   });
  }
  void load(){
+  waiting=true;tabIndex=0;cat=null;
   page(0,"Mirzapur Catering");txt(body,"आपके लिए वेन्यू और मेन्यू ला रहे हैं…",17,RED,30);put(body,new ProgressBar(this),dp(48),24);
   if(engine!=null)engine.destroy();engine=new WebView(this);engine.getSettings().setJavaScriptEnabled(true);engine.getSettings().setDomStorageEnabled(true);engine.getSettings().setAllowFileAccess(false);
   engine.setWebViewClient(new WebViewClient(){
@@ -97,44 +98,140 @@ public class Main extends Activity {
   engine.loadUrl(LOCAL+"start.html");poll(0);
  }
  void poll(int i){
-  int token=epoch;root.postDelayed(()->{if(epoch!=token)return;
+  int token=epoch;root.postDelayed(()->{if(screen!=0)return;
    query("({ok:!!window.loaded,has:!!window.catalog})",o->{
-    if(o.optBoolean("ok")||i>=118&&o.optBoolean("has")){query("catalog()",a->{cat=a;home();});}
+    if(o.optBoolean("ok")||i>=118&&o.optBoolean("has")){query("catalog()",a->{waiting=false;cat=a;home();});}
+    else if(o.optBoolean("has")&&cat==null){query("catalog(false)",a->{cat=a;home();poll(i+1);});}
     else if(i>=123){page(0,"Mirzapur Catering");action(body,"दोबारा लोड करें",true,this::load);}
     else poll(i+1);
    });},250);
  }
- void hero(String file,String title,String sub){
-  FrameLayout frame=new FrameLayout(this);put(body,frame,dp(216),5);frame.setBackground(fill(INK,22));frame.setClipToOutline(true);
-  ImageView im=new ImageView(this);im.setScaleType(ImageView.ScaleType.CENTER_CROP);frame.addView(im,-1,-1);
-  try(InputStream in=getAssets().open(file)){im.setImageBitmap(BitmapFactory.decodeStream(in));}catch(Exception ignored){}
-  LinearLayout over=new LinearLayout(this);over.setOrientation(1);over.setGravity(80);over.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x05000000,0xe52d0710}));over.setPadding(dp(17),0,dp(15),dp(18));frame.addView(over,-1,-1);
-  txt(over,sub,13,GOLD,0).setLetterSpacing(.09f);txt(over,title,25,WHITE,4).setTypeface(Typeface.SERIF,1);
+
+ int tabIndex=0;String chosenDay="";boolean waiting=false;
+ final int SLATE=0xff221e20, GREY=0xff736e70, PAPER=0xfffaf9f7;
+ LinearLayout row(LinearLayout parent,int top){
+  LinearLayout l=new LinearLayout(this);l.setGravity(Gravity.CENTER_VERTICAL);put(parent,l,-2,top);return l;
+ }
+ LinearLayout col(LinearLayout parent,int left){
+  LinearLayout c=new LinearLayout(this);c.setOrientation(1);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.leftMargin=dp(left);parent.addView(c,p);return c;
+ }
+ TextView label(LinearLayout parent,String s,int sz,int color,boolean bold){
+  TextView t=txt(parent,s,sz,color,0);t.setTypeface(Typeface.create("sans-serif-medium",0),bold?1:0);t.setIncludeFontPadding(false);return t;
+ }
+ View glyph(String kind,int color,int size){
+  View i=new View(this){
+   protected void onDraw(Canvas g){
+    super.onDraw(g);float scale=getWidth()/24f;g.scale(scale,scale);Paint p=new Paint(1);p.setColor(color);p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);p.setStrokeWidth(1.75f);
+    Path a=new Path();
+    switch(kind){
+     case "home": a.moveTo(3,10);a.lineTo(12,2.8f);a.lineTo(21,10);a.lineTo(21,21);a.lineTo(14.5f,21);a.lineTo(14.5f,14);a.lineTo(9.5f,14);a.lineTo(9.5f,21);a.lineTo(3,21);a.close();break;
+     case "food": g.drawArc(3,6,21,24,180,180,false,p);g.drawLine(2,16,22,16,p);g.drawLine(5,20,19,20,p);g.drawLine(12,3,12,6,p);g.drawLine(10,3,14,3,p);break;
+     case "date":g.drawRoundRect(3,5,21,21,3,3,p);g.drawLine(3,10,21,10,p);g.drawLine(8,3,8,7,p);g.drawLine(16,3,16,7,p);g.drawLine(8,15,11,18,p);g.drawLine(11,18,16,13,p);break;
+     case "phone":a.moveTo(4,3);a.lineTo(8,3);a.lineTo(10,8);a.lineTo(7.5f,10);a.quadTo(9.5f,14.5f,14,16.5f);a.lineTo(16,14);a.lineTo(21,16);a.lineTo(21,20);a.quadTo(21,22,16,21);a.quadTo(5,18,3,7);a.quadTo(2.6f,3,4,3);break;
+     case "heart":case "liked":if(kind.equals("liked"))p.setStyle(Paint.Style.FILL);a.moveTo(12,21);a.cubicTo(9,18,2,13,2,8);a.cubicTo(2,2,9,1,12,6);a.cubicTo(15,1,22,2,22,8);a.cubicTo(22,13,15,18,12,21);a.close();break;
+     case "back":a.moveTo(15,5);a.lineTo(8,12);a.lineTo(15,19);break;
+     case "arrow":g.drawLine(4,12,20,12,p);a.moveTo(14,6);a.lineTo(20,12);a.lineTo(14,18);break;
+     case "mango":p.setStrokeWidth(1.1f);g.drawLine(12,21,12,9,p);g.drawLine(8,21,16,21,p);for(int k=0;k<5;k++){g.save();g.rotate((k-2)*49,12,10);Path leaf=new Path();leaf.moveTo(12,10);leaf.quadTo(7,6,12,1.5f);leaf.quadTo(17,6,12,10);g.drawPath(leaf,p);g.restore();}break;
+     case "vrindavan":p.setStrokeWidth(1.1f);for(int k=-1;k<=1;k++){g.save();g.rotate(43*k,12,19);Path petal=new Path();petal.moveTo(12,19);petal.quadTo(4,12,12,3);petal.quadTo(20,12,12,19);g.drawPath(petal,p);g.restore();}g.drawLine(5,21,19,21,p);break;
+     default:p.setStrokeWidth(1.25f);g.drawLine(2,21,22,21,p);g.drawLine(3,18,3,9,p);g.drawLine(21,18,21,9,p);g.drawLine(1,9,5,9,p);g.drawLine(19,9,23,9,p);g.drawLine(3,5,3,7,p);g.drawLine(21,5,21,7,p);a.moveTo(6,21);a.lineTo(6,10);a.quadTo(6,6,12,3);a.quadTo(18,6,18,10);a.lineTo(18,21);a.moveTo(9,21);a.lineTo(9,15);a.quadTo(9,12,12,11);a.quadTo(15,12,15,15);a.lineTo(15,21);g.drawLine(12,1,12,3,p);
+    }g.drawPath(a,p);
+   }
+  };i.setLayoutParams(new LinearLayout.LayoutParams(dp(size),dp(size)));return i;
+ }
+ FrameLayout icon(String kind,int color,int bg,int size,int diameter){
+  FrameLayout f=new FrameLayout(this);f.setBackground(fill(bg,diameter));f.addView(glyph(kind,color,size),new FrameLayout.LayoutParams(dp(size),dp(size),17));f.setLayoutParams(new LinearLayout.LayoutParams(dp(diameter),dp(diameter)));return f;
+ }
+ void tap(View item,String hint,Runnable task){
+  item.setContentDescription(hint);item.setFocusable(true);item.setOnClickListener(x->task.run());item.setForeground(new RippleDrawable(ColorStateList.valueOf(0x20902133),null,fill(WHITE,16)));
+ }
+ void tile(LinearLayout parent,String file,String heading,String sub,int left,Runnable task){
+  FrameLayout f=new FrameLayout(this);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(158),1);p.leftMargin=dp(left);parent.addView(f,p);f.setBackground(fill(INK,21));f.setClipToOutline(true);
+  ImageView im=new ImageView(this);im.setScaleType(ImageView.ScaleType.CENTER_CROP);f.addView(im,-1,-1);try(InputStream in=getAssets().open(file)){im.setImageBitmap(BitmapFactory.decodeStream(in));}catch(Exception ignored){}
+  LinearLayout overlay=new LinearLayout(this);overlay.setOrientation(1);overlay.setGravity(Gravity.BOTTOM);overlay.setPadding(dp(13),0,dp(8),dp(14));overlay.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x00000000,0x28200000,0xf42e080e}));f.addView(overlay,-1,-1);
+  label(overlay,heading,19,WHITE,true);txt(overlay,sub,12,0xffffe5cb,0);
+  FrameLayout arrow=icon("arrow",WHITE,0x77000000,17,32);FrameLayout.LayoutParams pos=new FrameLayout.LayoutParams(dp(32),dp(32),Gravity.RIGHT|Gravity.TOP);pos.setMargins(0,dp(10),dp(10),0);f.addView(arrow,pos);tap(f,heading,task);
+ }
+ void top(){
+  LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(17),dp(5),dp(15),dp(5));shell.addView(bar,0,new LinearLayout.LayoutParams(-1,dp(70)));
+  ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.logo);bar.addView(logo,dp(42),dp(42));
+  LinearLayout brand=col(bar,10);TextView title=label(brand,"Mirzapur",23,SLATE,true);title.setTypeface(Typeface.SERIF,1);
+  label(brand,"CATERING & EVENTS",10,RED,false).setLetterSpacing(.14f);
+  FrameLayout call=icon("phone",RED,0xfff8e6e6,20,43);bar.addView(call);tap(call,"कॉल करें",()->open(new Intent(Intent.ACTION_DIAL,Uri.parse("tel:+918810916070"))));
+ }
+ void bottom(){
+  LinearLayout nav=row(shell,0);nav.setBackgroundColor(WHITE);nav.setElevation(dp(9));nav.setPadding(dp(4),dp(7),dp(4),dp(7));
+  String[] labels={"होम","मेन्यू","तारीख","पसंद"},icons={"home","food","date","heart"};
+  for(int i=0;i<4;i++){int at=i;boolean active=i==tabIndex;int color=active?RED:GREY;LinearLayout item=col(nav,0);item.setGravity(17);item.setPadding(0,dp(6),0,dp(4));if(active)item.setBackground(fill(0xffffeeee,16));
+   item.addView(glyph(icons[i],color,22));TextView text=txt(item,labels[i],13,color,2);text.setGravity(17);text.setTypeface(Typeface.DEFAULT_BOLD);tap(item,labels[i],()->{if(at==2){pickDay();return;}tabIndex=at;home();});}
+ }
+ void pickDay(){
+  day=chosenDay.isEmpty()?today():chosenDay;Calendar c=date();DatePickerDialog dlg=new DatePickerDialog(this,(x,y,m,d)->{
+   day=chosenDay=String.format(Locale.US,"%04d-%02d-%02d",y,m+1,d);tabIndex=2;home();
+  },c.get(1),c.get(2),c.get(5));dlg.getDatePicker().setMinDate(System.currentTimeMillis()-60000);dlg.show();
+ }
+ String titleOf(JSONObject u){String name=u.optString("name");return name.equals("RIDHBHAV PALACE")?"Ridhbhav Palace":name;}
+ void sheet(JSONObject u){
+  Dialog dialog=new Dialog(this,android.R.style.Theme_Material_Light_Dialog_NoActionBar);LinearLayout list=new LinearLayout(this);list.setOrientation(1);list.setBackground(fill(WHITE,24));list.setPadding(dp(21),dp(16),dp(21),dp(22));
+  TextView h=label(list,titleOf(u),22,SLATE,true);txt(list,u.optString("address"),14,GREY,5);
+  if(u.optLong("rent")>0)txt(list,"सिर्फ वेन्यू  ·  "+money(u.optLong("rent")),16,RED,8);
+  if(!cat.optBoolean("live"))txt(list,"लाइव किराया और उपलब्धता अभी नहीं मिले।",14,RED,8);
+  action(list,"वेन्यू और कैटरिंग",true,()->{dialog.dismiss();begin(u,true);});action(list,"सिर्फ वेन्यू",false,()->{dialog.dismiss();begin(u,false);});
+  action(list,"बंद करें",false,dialog::dismiss);dialog.setContentView(list);dialog.show();Window w=dialog.getWindow();w.setBackgroundDrawable(new ColorDrawable(0));w.setGravity(80);w.setLayout(-1,-2);
+ }
+ void venueRow(JSONObject u){
+  String key=u.optString("id"),title=titleOf(u);boolean garden=key.equals("vrindavan"),mango=key.equals("mango");
+  LinearLayout strip=row(body,10);strip.setBackground(fill(WHITE,18));strip.setPadding(dp(10),dp(10),dp(4),dp(10));strip.setElevation(dp(1));
+  FrameLayout mark=new FrameLayout(this);mark.setBackground(fill(mango?0xff294b42:garden?0xff784257:0xff693125,14));mark.setClipToOutline(true);strip.addView(mark,dp(60),dp(60));
+  mark.addView(glyph(key,0xffffdfad,34),new FrameLayout.LayoutParams(dp(34),dp(34),17));
+  ImageView im=new ImageView(this);im.setScaleType(ImageView.ScaleType.CENTER_CROP);mark.addView(im,-1,-1);
+  if(cat.optBoolean("live"))query("({url:photo("+JSONObject.quote(key)+")})",o->image(im,o.optString("url")));
+  LinearLayout copy=col(strip,12);TextView name=label(copy,title,17,SLATE,true);name.setMaxLines(2);
+  String loc=mango?"धरुपुर":garden?"भरुहना":"ridhbhav".equals(key)?"वेल्सलीगंज":u.optString("address");
+  int cap=u.optInt("capacity");if(cap==0&&!cat.optBoolean("live"))cap=mango?300:garden?800:key.equals("ridhbhav")?250:0;
+  TextView detail=txt(copy,loc+(cap>0?"  ·  "+cap+" मेहमान":""),13,GREY,4);detail.setMaxLines(2);
+  if(tabIndex==2){TextView av=txt(copy,"पुष्टि बाकी",13,GREY,2);if(cat.optBoolean("ready")&&cat.optBoolean("live"))query("info("+JSONObject.quote(key)+",'',"+JSONObject.quote(chosenDay)+")",o->{if(o.optBoolean("busy")){av.setText("बुक है");av.setTextColor(RED);}else if(o.optBoolean("known")){av.setText("खाली है");av.setTextColor(GREEN);}});}
+  else if(u.optLong("rent")>0)label(copy,money(u.optLong("rent")),14,RED,true);
+  tap(strip,title,()->{if(tabIndex==4)begin(u,true);else sheet(u);});SharedPreferences prefs=getSharedPreferences("favourites",0);boolean selected=prefs.getBoolean(key,false);
+  FrameLayout heart=icon(selected?"liked":"heart",selected?RED:0xff968c89,0,21,45);strip.addView(heart);
+  tap(heart,selected?"पसंद से हटाएँ":"पसंद में जोड़ें",()->{boolean added=!prefs.getBoolean(key,false);prefs.edit().putBoolean(key,added).apply();if(tabIndex==3){home();return;}heart.removeAllViews();heart.addView(glyph(added?"liked":"heart",added?RED:0xff968c89,21),new FrameLayout.LayoutParams(dp(21),dp(21),17));heart.setContentDescription(added?"पसंद से हटाएँ":"पसंद में जोड़ें");});
+ }
+ void offline(){
+  String code=cat.optString("status","");
+  if(code.isEmpty())return;
+  LinearLayout line=row(body,15);line.setGravity(17);TextView d=txt(col(line,0),waiting?"लाइव जानकारी आ रही है…":"लाइव जानकारी नहीं मिली  ·  "+code,12,GREY,0);
+  if(!waiting){TextView retry=new TextView(this);retry.setText("फिर देखें");retry.setTextColor(RED);retry.setTextSize(14);retry.setGravity(17);line.addView(retry,dp(77),dp(44));tap(retry,"फिर देखें",this::load);
+   action(body,"वेबसाइट पर रेट और तारीख देखें  ↗",false,()->open(new Intent(Intent.ACTION_VIEW,Uri.parse(BASE))));}
+ }
+ void menuList(){
+  label(body,"कैटरिंग मेन्यू",25,SLATE,true);if(!cat.optBoolean("menu"))txt(body,"नमूना मेन्यू",14,RED,4);
+  JSONArray groups=arr(cat,"groups"),items=arr(cat,"items");
+  action(body,"मेरी जगह पर कैटरिंग",true,()->begin(null,true));
+  for(int g=0;g<groups.length();g++){ArrayList<String> names=new ArrayList<>();for(int k=0;k<items.length();k++){JSONObject x=items.optJSONObject(k);if(x.optInt("group")==g)names.add(x.optString("name"));}if(names.isEmpty())continue;
+   LinearLayout card=box(body,WHITE,15,10);String group=groups.optString(g);
+   TextView head=label(card,group+"   ·   "+names.size()+"   ＋",16,SLATE,true);
+   TextView desc=txt(card,TextUtils.join("   •   ",names),15,GREY,10);desc.setVisibility(8);
+   head.setMinHeight(dp(33));head.setGravity(16);head.setOnClickListener(x->{boolean show=desc.getVisibility()!=0;desc.setVisibility(show?0:8);head.setText(group+"   ·   "+names.size()+(show?"   −":"   ＋"));});
+  }
  }
  void home(){
-  page(0,"Mirzapur Catering");hero("feast-mobile.webp","आपकी दावत, आपकी पसंद","MIRZAPUR   /   CATERING & EVENTS");
-  String code=cat.optString("status","");
-  if(!code.isEmpty()){
-   boolean net=code.contains("NETWORK")||code.contains("TIMEOUT")||code.contains("UNAVAILABLE");
-   String reason=net?"कनेक्शन नहीं मिला। इंटरनेट जाँचें।":code.startsWith("MENU")?"लाइव मेन्यू नहीं मिला।":code.startsWith("VENUE")?"वेन्यू लोड नहीं हुए।":code.startsWith("DATES")?"तारीख की पुष्टि नहीं हुई।":code.startsWith("CONTACT")?"संपर्क नंबर लोड नहीं हुआ।":code.equals("RETRY_LATER")?"कुछ देर बाद फिर कोशिश करें।":"ऐप का सत्यापन नहीं हुआ।";
-   txt(body,reason+"  ·  "+code,14,RED,8);
-   action(body,"वेबसाइट पर लाइव बुकिंग देखें  ↗",false,()->open(new Intent(Intent.ACTION_VIEW,Uri.parse(BASE))));
+  page(0,"Mirzapur");shell.removeViewAt(0);shell.setBackgroundColor(PAPER);top();bottom();scroll.setVerticalScrollBarEnabled(false);
+  if(tabIndex==1){menuList();offline();return;}
+  if(tabIndex==0){
+   label(body,"क्या प्लान कर रहे हैं?",23,SLATE,true).setPadding(0,dp(8),0,0);
+   LinearLayout tiles=row(body,13);
+   tile(tiles,"feast-mobile.webp","कैटरिंग","अपनी जगह पर",0,()->begin(null,true));
+   tile(tiles,"banquet.webp","पूरा आयोजन","वेन्यू और खाना",12,()->{tabIndex=4;home();});
   }
-  action(body,cat.optBoolean("menu")?"मेरी जगह पर कैटरिंग   →":"मेरी जगह पर कैटरिंग · नमूना",true,()->begin(null,true));
-  txt(body,cat.optBoolean("live")?"गार्डन और हॉल":"गार्डन और हॉल · नमूना",22,INK,24);JSONArray a=arr(cat,"venues");
-  for(int i=0;i<a.length();i++){
-   JSONObject u=a.optJSONObject(i);LinearLayout card=box(body,WHITE,14,14);
-   ImageView photo=new ImageView(this);photo.setScaleType(ImageView.ScaleType.CENTER_CROP);photo.setBackground(fill(CREAM,14));photo.setClipToOutline(true);photo.setVisibility(8);put(card,photo,dp(175),0);
-   query("({url:photo("+JSONObject.quote(u.optString("id"))+")})",o->image(photo,o.optString("url")));
-   txt(card,u.optString("name"),21,INK,7);txt(card,u.optString("address"),14,MUTE,3);
-   if(u.optInt("capacity")>0)txt(card,"अधिकतम "+u.optInt("capacity")+" मेहमान",14,MUTE,4);
-   if(u.optLong("rent")>0)txt(card,money(u.optLong("rent"))+"  ·  सिर्फ वेन्यू",17,RED,9);
-   action(card,"वेन्यू और कैटरिंग",true,()->begin(u,true));action(card,"सिर्फ वेन्यू",false,()->begin(u,false));
+  LinearLayout heading=row(body,tabIndex==0?21:9);
+  label(col(heading,0),tabIndex==3?"मेरी पसंद":tabIndex==4?"वेन्यू चुनें":tabIndex==2?"उपलब्धता":"गार्डन और हॉल",21,SLATE,true);
+  if(tabIndex!=3){
+   TextView select=new TextView(this);select.setText(chosenDay.isEmpty()?"तारीख चुनें":chosenDay.substring(8)+"/"+chosenDay.substring(5,7)+"/"+chosenDay.substring(0,4));select.setTextSize(14);select.setTypeface(Typeface.DEFAULT_BOLD);select.setTextColor(RED);select.setGravity(17);select.setPadding(dp(11),dp(8),dp(11),dp(8));select.setBackground(fill(0xfff9e8e6,14));heading.addView(select,-2,-2);tap(select,"तारीख चुनें",this::pickDay);
   }
-  action(body,"कॉल करें   ·   8810916070",false,()->open(new Intent(Intent.ACTION_DIAL,Uri.parse("tel:+918810916070"))));
-  action(body,"टीम लॉगिन",false,this::staff);
- }
- void image(ImageView im,String url){
+  JSONArray a=arr(cat,"venues");int shown=0;
+  for(int i=0;i<a.length();i++){JSONObject u=a.optJSONObject(i);if(tabIndex==3&&!getSharedPreferences("favourites",0).getBoolean(u.optString("id"),false))continue;venueRow(u);shown++;}
+  if(shown==0)txt(body,tabIndex==3?"वेन्यू पर दिल दबाएँ। आपकी पसंद यहाँ दिखेगी।":"अभी कोई वेन्यू नहीं मिला।",16,GREY,20);
+  offline();action(body,"टीम लॉगिन",false,this::staff);
+ } void image(ImageView im,String url){
   if(url.isEmpty())return;int token=epoch;
   pool.execute(()->{try{
    byte[] bytes;
@@ -147,7 +244,8 @@ public class Main extends Activity {
  }
 
  void begin(JSONObject venue,boolean catering){
-  v=venue;food=catering;extra.clear();meals.clear();meals.add(new Meal());level=meal=0;day=today();guests=100;event=arr(v==null?cat:v,"events").optString(0,"Other");details();
+  if(waiting){toast("जानकारी आ रही है। कुछ सेकंड में फिर चुनें।");return;}
+  v=venue;food=catering;extra.clear();meals.clear();meals.add(new Meal());level=meal=0;day=chosenDay.isEmpty()?today():chosenDay;guests=100;event=arr(v==null?cat:v,"events").optString(0,"Other");details();
  }
  void choose(String title,String[] options,java.util.function.IntConsumer f){new AlertDialog.Builder(this).setTitle(title).setItems(options,(d,i)->f.accept(i)).show();}
  void details(){
@@ -270,9 +368,10 @@ public class Main extends Activity {
  }
  void leave(){
   if(web!=null){shell.removeView(web);web.stopLoading();web.destroy();web=null;}
-  name=mobile=address="";meals.clear();extra.clear();if(cat==null)load();else home();
+  name=mobile=address="";meals.clear();extra.clear();if(cat==null||waiting)load();else home();
  }
  @Override public void onBackPressed(){
+  if(screen==0&&tabIndex!=0){tabIndex=0;home();return;}
   if(screen==4&&web!=null&&web.canGoBack()){web.goBack();return;}
   if(screen==3&&food)menu();else if(screen==3||screen==2||screen==5)details();else if(screen!=0)leave();else super.onBackPressed();
  }
