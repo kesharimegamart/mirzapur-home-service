@@ -84,7 +84,7 @@ public class Main extends Activity {
   });
  }
  void load(){
-  waiting=true;tabIndex=0;cat=null;
+  generation++;waiting=true;tabIndex=0;cat=null;
   page(0,"Mirzapur Catering");txt(body,"आपके लिए वेन्यू और मेन्यू ला रहे हैं…",17,RED,30);put(body,new ProgressBar(this),dp(48),24);
   if(engine!=null)engine.destroy();engine=new WebView(this);engine.getSettings().setJavaScriptEnabled(true);engine.getSettings().setDomStorageEnabled(true);engine.getSettings().setAllowFileAccess(false);
   engine.setWebViewClient(new WebViewClient(){
@@ -98,16 +98,18 @@ public class Main extends Activity {
   engine.loadUrl(LOCAL+"start.html");poll(0);
  }
  void poll(int i){
-  int token=epoch;root.postDelayed(()->{if(screen!=0)return;
-   query("({ok:!!window.loaded,has:!!window.catalog})",o->{
-    if(o.optBoolean("ok")||i>=118&&o.optBoolean("has")){query("catalog()",a->{waiting=false;cat=a;home();});}
+  int token=generation;root.postDelayed(()->{if(token!=generation||screen!=0||isDestroyed())return;
+   engine.evaluateJavascript("({ok:!!window.loaded,has:!!window.catalog})",response->{
+    if(token!=generation||screen!=0||isDestroyed())return;
+    JSONObject o;try{o=new JSONObject(response);}catch(Exception e){o=new JSONObject();}
+    if(o.optBoolean("ok")||i>=118&&o.optBoolean("has")){engine.evaluateJavascript("catalog()",str->{if(token!=generation||screen!=0||isDestroyed())return;try{cat=new JSONObject(str);waiting=false;home();}catch(Exception e){toast("फिर लोड करें");}});}
     else if(o.optBoolean("has")&&cat==null){query("catalog(false)",a->{cat=a;home();poll(i+1);});}
     else if(i>=123){page(0,"Mirzapur Catering");action(body,"दोबारा लोड करें",true,this::load);}
     else poll(i+1);
    });},250);
  }
 
- int tabIndex=0;String chosenDay="";boolean waiting=false;
+ int generation=0;int tabIndex=0;String chosenDay="";boolean waiting=false;
  final int SLATE=0xff221e20, GREY=0xff736e70, PAPER=0xfffaf9f7;
  LinearLayout row(LinearLayout parent,int top){
   LinearLayout l=new LinearLayout(this);l.setGravity(Gravity.CENTER_VERTICAL);put(parent,l,-2,top);return l;
@@ -217,7 +219,11 @@ public class Main extends Activity {
   page(0,"Mirzapur");shell.removeViewAt(0);shell.setBackgroundColor(PAPER);top();bottom();scroll.setVerticalScrollBarEnabled(false);
   if(tabIndex==1){menuList();offline();return;}
   if(tabIndex==0){
-   label(body,"क्या प्लान कर रहे हैं?",23,SLATE,true).setPadding(0,dp(8),0,0);
+   LinearLayout headingRow=row(body,8);label(col(headingRow,0),"क्या प्लान कर रहे हैं?",21,SLATE,true);
+   if(!cat.optString("status").isEmpty()){
+    TextView status=new TextView(this);status.setText(waiting?"लोडिंग…":"ऑफलाइन");status.setTextColor(RED);status.setTextSize(12);status.setBackground(fill(0xfff9e8e6,11));status.setPadding(dp(8),dp(5),dp(8),dp(5));headingRow.addView(status,-2,-2);
+    tap(status,"कनेक्शन की जानकारी",()->new AlertDialog.Builder(this).setTitle("लाइव जानकारी").setMessage(waiting?"डेटा लोड हो रहा है।":"रेट और तारीख की पुष्टि वेबसाइट पर करें।\n"+cat.optString("status")).setPositiveButton("फिर देखें",(d,i)->load()).setNegativeButton("बंद करें",null).show());
+   }
    LinearLayout tiles=row(body,13);
    tile(tiles,"feast-mobile.webp","कैटरिंग","अपनी जगह पर",0,()->begin(null,true));
    tile(tiles,"banquet.webp","पूरा आयोजन","वेन्यू और खाना",12,()->{tabIndex=4;home();});

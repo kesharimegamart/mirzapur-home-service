@@ -73,4 +73,4 @@ jobs:
           name: Android-screen
           path: home.png
           retention-days: 1
-      - run: python3 android/smoke.py
+      - run: PATH="$ANDROID_HOME/platform-tools:$PATH" python3 android/smoke.py
