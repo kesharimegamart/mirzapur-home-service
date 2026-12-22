@@ -24,7 +24,7 @@ for n,t in zip(fields,['TestHall','','Demo','9876543210']):
     time.sleep(.7)
     adb('shell','input','text',t)
     time.sleep(.4)
-    adb('shell','input','keyevent',4)
+    if b'mInputShown=true' in sp.check_output(['adb','shell','dumpsys','input_method']): adb('shell','input','keyevent',4)
     time.sleep(.5)
 nodes=screen('form')
 read(nodes)
