@@ -22,7 +22,38 @@ final class Catalogue {
   r.setResponseHeaders(Collections.singletonMap("Cache-Control","no-store"));
   return r;
  }
+ private static com.google.android.gms.tasks.Task<com.google.firebase.appcheck.AppCheckToken> pending;
+ private static synchronized com.google.android.gms.tasks.Task<com.google.firebase.appcheck.AppCheckToken> token(){
+  if(pending==null||pending.isComplete())pending=FirebaseAppCheck.getInstance().getAppCheckToken(false);
+  return pending;
+ }
+ static WebResourceResponse failure(String code){
+  android.util.Log.w("Catalogue","Read status: "+code);
+  return reply("{\"unavailable\":true,\"code\":"+JSONObject.quote(code)+"}");
+ }
  static WebResourceResponse read(String path){
+  if("verify".equals(path)){
+   try{
+    Tasks.await(token(),13,TimeUnit.SECONDS);
+    return reply("{\"ok\":true}");
+   }catch(Exception ex){
+    String code="APP_CHECK";
+    for(Throwable e=ex;e!=null;e=e.getCause()){
+     String msg=String.valueOf(e.getMessage()).toLowerCase(Locale.ROOT);
+     if(e instanceof java.util.concurrent.TimeoutException)code="TIMEOUT";
+     if(e instanceof java.io.IOException)code="NETWORK";
+     if(msg.contains("403"))code="APP_403";
+     if(msg.contains("400"))code="APP_400";
+     if(msg.contains("too many")||msg.contains("throttl"))code="RETRY_LATER";
+     if(msg.contains("api_key")||msg.contains("api key"))code="API_KEY";
+     if(msg.contains("play store")||msg.contains("play services"))code="PLAY_SERVICES";
+     if(msg.contains("cloud project")||msg.contains("cloud_project"))code="CLOUD_PROJECT";
+     java.util.regex.Matcher match=java.util.regex.Pattern.compile("integrity api error \\((-?[0-9]+)\\)").matcher(msg);
+     if(match.find())code="PLAY_"+match.group(1);
+    }
+    return failure(code);
+   }
+  }
   try{
    if("cateringConfig".equals(path)||"businessSettings".equals(path)){
     DocumentSnapshot d=Tasks.await(db.collection(path).document("public").get(Source.SERVER),14,TimeUnit.SECONDS);
@@ -49,8 +80,7 @@ final class Catalogue {
   }catch(Exception ex){
    Throwable e=ex.getCause()==null?ex:ex.getCause();
    String code=e instanceof FirebaseFirestoreException?((FirebaseFirestoreException)e).getCode().name():e.getClass().getSimpleName();
-   android.util.Log.w("Catalogue","Server read failed: "+code);
-   return reply("{\"unavailable\":true}");
+   return failure(code);
   }
  }
 }

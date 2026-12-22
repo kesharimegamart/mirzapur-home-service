@@ -3,12 +3,12 @@ import {VENUES,EVENTS,booked,bookingTerms,rateReady,packageBreakdown,safeMedia} 
 import {scheduledQuote,menuLines,validMeals} from './meal-schedule.mjs';
 import {combinedExtraChoices,selectedServices,includedItems,unitOf} from './venue-packages.mjs';
 import {customerServices} from './catering-customer-services.mjs';
-let venues=VENUES,c=defaults,slots={},ready=false,live=false,phone='',menuRaw;
+let status='TIMEOUT',venues=VENUES,c=defaults,slots={},ready=false,live=false,phone='',menuRaw;
 const venue=id=>venues.find(v=>v.id===id);
 async function native(path){
  const r=await fetch('./data/'+path,{cache:'no-store'});
  const data=await r.json();
- if(data.unavailable)throw Object.assign(Error('Firebase unavailable'),{code:'unavailable'});
+ if(data.unavailable)throw Object.assign(Error('Firebase unavailable'),{code:data.code||'unavailable'});
  return data
 }
 const get=async path=>{const d=await native(path);return {data:()=>d}};
@@ -17,20 +17,23 @@ const allSlots=async()=>Object.fromEntries((await native('eventSlots')).map(d=>[
 const number=d=>d?.whatsappEnabled&&/^[1-9]\d{7,14}$/.test(d.serviceWhatsApp)?d.serviceWhatsApp:'';
 async function connect(){
  try{
+ await native("verify");
  const read=()=>Promise.allSettled([active(),get('cateringConfig','public'),allSlots(),get('businessSettings','public')]);
  let results=await read();
  console.info('Catering public data',results.map(x=>x.reason?.message||'ok').join(','));
  const [a,m,s,w]=results;
+ status=results.map((r,i)=>r.reason?['VENUE','MENU','DATES','CONTACT'][i]+' '+(r.reason.code||'ERROR'):'').filter(Boolean).join(', ');
  if(window.freeze)return;
  if(a.value){venues=a.value.docs.map(d=>({...d.data(),id:d.id}));live=true}
  if(s.value){slots=s.value;ready=true}
  phone=number(w.value?.data());
  const str=m.value?.data()?.config?.json;
  if(str){const data=JSON.parse(str);if(data.items&&data.groups){c=data;menuRaw=str}}
- }catch(err){console.info('Catering error',err.name)}
- window.loaded=true;
+ }catch(err){status=err.code||'DATA_FORMAT'}
+ if(!status&&!menuRaw)status='MENU_EMPTY';
+ console.info('Catering server status',status||'LIVE');window.loaded=true;
 }
-window.catalog=()=>{window.freeze=true;return ({live,menu:!!menuRaw,minimum:c.minimum||50,groups:c.groups,items:c.items.map((x,i)=>({i,name:x.name,group:x.group,enabled:x.enabled&&x.rate>0})).filter(x=>x.enabled),
+window.catalog=()=>{window.freeze=true;return ({live,ready,status,menu:!!menuRaw,minimum:c.minimum||50,groups:c.groups,items:c.items.map((x,i)=>({i,name:x.name,group:x.group,enabled:x.enabled&&x.rate>0})).filter(x=>x.enabled),
  premium:!!c.premium,royal:!!c.royal,events:EVENTS.concat('Bhandara'),
  venues:venues.map(v=>({id:v.id,name:v.name,address:v.address,capacity:v.capacity||0,min:v.minGuests||1,events:v.events?.length?v.events:EVENTS,rent:rateReady(v,'venue')?v.venuePrice:0}))})};
 window.photo=id=>venue(id)?.media?.find(m=>m.kind==='image'&&safeMedia(m.url))?.url||'';

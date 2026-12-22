@@ -99,8 +99,8 @@ public class Main extends Activity {
  void poll(int i){
   int token=epoch;root.postDelayed(()->{if(epoch!=token)return;
    query("({ok:!!window.loaded,has:!!window.catalog})",o->{
-    if(o.optBoolean("ok")||i>=64&&o.optBoolean("has")){query("catalog()",a->{cat=a;home();});}
-    else if(i>=70){page(0,"Mirzapur Catering");action(body,"दोबारा लोड करें",true,this::load);}
+    if(o.optBoolean("ok")||i>=118&&o.optBoolean("has")){query("catalog()",a->{cat=a;home();});}
+    else if(i>=123){page(0,"Mirzapur Catering");action(body,"दोबारा लोड करें",true,this::load);}
     else poll(i+1);
    });},250);
  }
@@ -113,9 +113,15 @@ public class Main extends Activity {
  }
  void home(){
   page(0,"Mirzapur Catering");hero("feast-mobile.webp","आपकी दावत, आपकी पसंद","MIRZAPUR   /   CATERING & EVENTS");
-  if(!cat.optBoolean("live")||!cat.optBoolean("menu"))txt(body,"कुछ जानकारी ऑफलाइन है। ताज़ा रेट और तारीख के लिए ↻ दबाएँ।",14,RED,10);
-  action(body,"मेरी जगह पर कैटरिंग   →",true,()->begin(null,true));
-  txt(body,"गार्डन और हॉल",22,INK,24);JSONArray a=arr(cat,"venues");
+  String code=cat.optString("status","");
+  if(!code.isEmpty()){
+   boolean net=code.contains("NETWORK")||code.contains("TIMEOUT")||code.contains("UNAVAILABLE");
+   String reason=net?"कनेक्शन नहीं मिला। इंटरनेट जाँचें।":code.startsWith("MENU")?"लाइव मेन्यू नहीं मिला।":code.startsWith("VENUE")?"वेन्यू लोड नहीं हुए।":code.startsWith("DATES")?"तारीख की पुष्टि नहीं हुई।":code.startsWith("CONTACT")?"संपर्क नंबर लोड नहीं हुआ।":code.equals("RETRY_LATER")?"कुछ देर बाद फिर कोशिश करें।":"ऐप का सत्यापन नहीं हुआ।";
+   txt(body,reason+"  ·  "+code,14,RED,8);
+   action(body,"वेबसाइट पर लाइव बुकिंग देखें  ↗",false,()->open(new Intent(Intent.ACTION_VIEW,Uri.parse(BASE))));
+  }
+  action(body,cat.optBoolean("menu")?"मेरी जगह पर कैटरिंग   →":"मेरी जगह पर कैटरिंग · नमूना",true,()->begin(null,true));
+  txt(body,cat.optBoolean("live")?"गार्डन और हॉल":"गार्डन और हॉल · नमूना",22,INK,24);JSONArray a=arr(cat,"venues");
   for(int i=0;i<a.length();i++){
    JSONObject u=a.optJSONObject(i);LinearLayout card=box(body,WHITE,14,14);
    ImageView photo=new ImageView(this);photo.setScaleType(ImageView.ScaleType.CENTER_CROP);photo.setBackground(fill(CREAM,14));photo.setClipToOutline(true);photo.setVisibility(8);put(card,photo,dp(175),0);
@@ -229,7 +235,7 @@ public class Main extends Activity {
    String note="यह केवल अनुरोध है। बुकिंग की पुष्टि टीम करेगी।"+(v!=null?"\nजनरेटर ₹1,000 प्रति घंटा, उपयोग के अनुसार अलग।":"");
    txt(body,note,14,MUTE,14);
    String msg="Mirzapur Catering & Events\nबुकिंग अनुरोध\n"+desc+"\n"+lines+"\nअनुमान: "+value+"\n"+note;
-   action(body,"अनुमान शेयर करें",false,()->open(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,msg),"शेयर करें")));
+   if(a.optLong("total")>0)action(body,"अनुमान शेयर करें",false,()->open(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,msg),"शेयर करें")));
    action(body,"कैलेंडर में याद दिलाएँ",false,()->{Calendar d=date();d.add(5,-1);if(d.getTimeInMillis()<System.currentTimeMillis())d=date();open(new Intent(Intent.ACTION_INSERT,CalendarContract.Events.CONTENT_URI).putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME,d.getTimeInMillis()).putExtra(CalendarContract.Events.TITLE,event+" · "+pretty()+" की बुकिंग जाँचें"));});
    if(a.optBoolean("canSend"))foot("WhatsApp पर अनुरोध भेजें",()->{if(day.compareTo(today())<0){toast("नई तारीख चुनें");return;}engine.evaluateJavascript("void verify("+p+")",null);check(0,a.optString("phone"),msg);});
    else action(body,"उपलब्धता के लिए कॉल करें",true,()->open(new Intent(Intent.ACTION_DIAL,Uri.parse("tel:+918810916070"))));

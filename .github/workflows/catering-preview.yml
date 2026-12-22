@@ -62,9 +62,9 @@ jobs:
           adb shell wm density 420
           adb install android/out/Mirzapur-Catering.apk
           adb shell am start -W -n com.mirzapur.catering.nativeapp/com.mirzapur.catering.Main
-          sleep 25
+          sleep 37
           adb logcat -d -b crash | tail -40
-          adb logcat -d -s chromium | grep -E "Catering|CONSOLE" | tail -10 | cut -c1-250
+          adb logcat -d -s Catalogue chromium | grep -E "Catering|CONSOLE|Read status" | tail -10 | cut -c1-250
           adb shell uiautomator dump /sdcard/home.xml
           adb pull /sdcard/home.xml /tmp/home.xml
           python3 android/smoke.py
