@@ -8,7 +8,7 @@ const mock=[
 ];
 const adminAppMock='export const initializeApp=()=>({});export const deleteApp=async()=>{};';
 const adminAuthMock='export const signInWithEmailAndPassword=async()=>{};export const signOut=async()=>{};export const getAuth=()=>({});export const setPersistence=async()=>{};export const inMemoryPersistence={};export const createUserWithEmailAndPassword=async()=>{};export const deleteUser=async()=>{};export const EmailAuthProvider={};export const reauthenticateWithCredential=async()=>{};export const updatePassword=async()=>{};';
-const sessionMock='const u={uid:"fixture-user",email:"fixture@example.invalid"};export const db={};export const auth={currentUser:u,onAuthStateChanged:cb=>queueMicrotask(()=>cb(u))};';
+const sessionMock='const u={getIdTokenResult:async()=>({claims:{auth_time:123}}),uid:"fixture-user",email:"fixture@example.invalid"};export const db={};export const auth={currentUser:u,onAuthStateChanged:cb=>queueMicrotask(()=>cb(u))};';
 const sdk=(defaults)=>`
  const venues=${JSON.stringify(mock)},records=[],staffRecords=[],admin=location.pathname.endsWith('event-admin.html'),agent=new URLSearchParams(location.search).get('role')==='agent';
  const team={active:true,role:'manager',name:'Test Agent',email:'fixture@example.invalid',canConfirm:true};
@@ -19,9 +19,9 @@ const sdk=(defaults)=>`
  export const collection=(db,id)=>({col:id,id});export const query=q=>q;export const where=()=>{};
  export const doc=(db,col,id)=>db.col?{col:db.col,id:col||'test-booking'}:{col,id};
  export const getDocsFromServer=async q=>({metadata:{fromCache:false},docs:(q.col==='eventVenues'?venues:q.col==='eventBookings'?records:q.col==='eventStaffBookings'?staffRecords:[]).map(v=>({id:v.id,data:()=>v}))});
- const value=q=>q.col==='businessSettings'?{whatsappEnabled:true,serviceWhatsApp:'918810916070'}:q.col==='admins'&&!agent?{active:true}:q.col==='eventTeam'&&agent?team:q.col==='cateringConfig'&&(q.id==='public'||admin&&!agent)?configs[q.id]:undefined;
+ const value=q=>q.col==="eventSessions"&&q.id==="fixture-user"?{login:123}:q.col==='businessSettings'?{whatsappEnabled:true,serviceWhatsApp:'918810916070'}:q.col==='admins'&&!agent?{active:true}:q.col==='eventTeam'&&agent?team:q.col==='cateringConfig'&&(q.id==='public'||admin&&!agent)?configs[q.id]:undefined;
  export const getDocFromServer=async q=>({exists:()=>value(q)!==undefined,data:()=>value(q),metadata:{fromCache:false}});
- export const onSnapshot=(q,...args)=>{const cb=args.find(x=>typeof x==='function');(q.col==='eventTeam'&&q.id==='fixture-user'?getDocFromServer(q):getDocsFromServer(q)).then(cb);return ()=>{}};
+ export const onSnapshot=(q,...args)=>{const cb=args.find(x=>typeof x==='function');((q.col==="eventSessions"||q.col==="eventTeam")&&q.id==='fixture-user'?getDocFromServer(q):getDocsFromServer(q)).then(cb);return ()=>{}};
  export const serverTimestamp=()=>null;
  export const setDoc=async(ref,data)=>{window.__mockVenueSaved=data;const v={...data,id:ref.id},i=venues.findIndex(x=>x.id===ref.id);if(i>=0)venues[i]=v;else venues.push(v)};
  export const runTransaction=async(db,fn)=>{const writes=[];await fn({get:async ref=>({data:()=>value(ref),exists:()=>value(ref)!==undefined}),set:(ref,data)=>writes.push({ref,data}),delete:()=>{}});if(writes.some(w=>w.ref.col==='cateringConfig')){window.__mockConfigWrites=writes;for(const {ref,data} of writes)configs[ref.id]={...data,updatedAt:{toMillis:()=>101}};}else window.__mockBookingWrites=writes;for(const {ref,data} of writes){if(ref.col==='eventBookings')records.push({...data,id:ref.id});if(ref.col==='eventStaffBookings')staffRecords.push({...data,id:ref.id})}};
