@@ -1,7 +1,8 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.mirzapur.catering" android:versionCode="1" android:versionName="1.0-preview">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.mirzapur.catering.nativeapp" android:versionCode="2" android:versionName="2.0-preview">
 <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35"/>
+<uses-permission android:name="android.permission.INTERNET"/>
 <application android:label="Mirzapur Catering &amp; Events" android:icon="@drawable/logo" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
-<activity android:name=".Main" android:exported="true">
+<activity android:name="com.mirzapur.catering.Main" android:configChanges="orientation|screenSize|keyboardHidden" android:exported="true">
 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
 <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/>
 </activity></application></manifest>

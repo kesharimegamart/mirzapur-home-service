@@ -1,4 +1,4 @@
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
 <shortcut android:shortcutId="team" android:shortcutShortLabel="@string/team" android:icon="@drawable/logo">
-<intent android:action="android.intent.action.VIEW" android:data="https://gomirzapurhomeservice.com/event-admin.html"/>
+<intent android:action="team" android:targetPackage="com.mirzapur.catering.nativeapp" android:targetClass="com.mirzapur.catering.Main"/>
 </shortcut></shortcuts>
