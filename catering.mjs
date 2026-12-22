@@ -19,7 +19,7 @@ const venueBusy=()=>{const v=selectedVenue();return !!(v&&val('date')&&booked(ve
 function eventOptions(event){const v=selectedVenue(),choices=v?.events?.length?v.events:ownEvents;$('event').innerHTML=choices.map(x=>'<option value="'+safe(x)+'">'+safe(x)+'</option>').join('');if(choices.includes(event))$('event').value=event}
 function venueOptions(){
  const previous=val('venueSelect')||(!venueLoaded&&prefill?params.get('venue'):'');
- $('venueSelect').innerHTML='<option value="">My Own Location</option>'+venues.filter(v=>v.active).map(v=>'<option value="'+safe(v.id)+'">'+safe(v.name)+'</option>').join('');
+ $('venueSelect').innerHTML='<option value="">मेरा घर / दूसरी जगह</option>'+venues.filter(v=>v.active).map(v=>'<option value="'+safe(v.id)+'">'+safe(v.name)+'</option>').join('');
  if(previous&&venues.some(v=>v.id===previous&&v.active))$('venueSelect').value=previous;
  eventOptions(val('event')||params.get('event'));
 }
@@ -33,14 +33,14 @@ function updateVenueUI(){
   if(willPrefill&&(catalogueLive||!String(params.get('extras')).includes('master-')))prefill=false;
  }
  $('venueExtrasBox').hidden=!choices.length;
- if(step!==2||!choices.length)$('venueExtrasBox').open=false;
+ if(step!==3||!choices.length)$('venueExtrasBox').open=false;
  const extraCount=$('venueExtras').querySelectorAll('[data-extra-key]:checked').length;
  $('venueExtrasCount').textContent=readSelections($('venueExtras'),choices)===null?'Check quantity':extraCount?extraCount+' selected':'Optional';
  $('venueDetails').hidden=!v;$('ownAddress').hidden=!!v;$('place').disabled=!!v;
  if(v){
   $('venueAddress').textContent=v.address;
   
-  $('venueAvailability').textContent=venueBusy()?'Slot booked — choose another.':slotsKnown&&v.ready&&val('date')?'Available · final confirmation pending':'Availability: confirmation pending';
+  $('venueAvailability').textContent=venueBusy()?'यह समय बुक है। दूसरा समय चुनें।':slotsKnown&&v.ready&&val('date')?'खाली है · अंतिम पुष्टि बाकी है':'उपलब्धता की पुष्टि बाकी है।';
   $('venueAvailability').classList.toggle('warn',venueBusy());
   $('venueIncluded').innerHTML=[...includedItems(v,val('event')),...bookingTerms(v.terms||[])].map(t=>'<p>'+safe(t)+'</p>').join('');
   $('venueFacilities').hidden=!$('venueIncluded').innerHTML;
@@ -143,7 +143,7 @@ function summary(){
  ...(arrangements().length?['','Included Services',...arrangements()]:[]),
  'Service Package: '+names[q.level],...(q.level?[upgrades[q.level]]:[]),
  ...(venueFacilities().length?['','Venue Facilities',...venueFacilities()]:[]),
- ...(getVenueExtras().length?['','Selected Extra Services',...getVenueExtras().map(x=>x.name)]:[]),'',totalLabel()+': '+(known?money(p.total):'On request'),
+ ...(getVenueExtras().length?['','Selected Extra Services',...getVenueExtras().map(x=>x.name)]:[]),'',totalLabel()+': '+(known?money(p.total):'रेट पूछें'),
  GENERATOR_NOTICE+' · '+GENERATOR_USAGE,
  (catalogueLive?'Availability and final rate subject to confirmation.':'Catalogue not verified — draft estimate, confirm menu rates.')].join('\n')
 }
@@ -156,8 +156,8 @@ function review(){
  (arrangements().length?'<h3>Included Services</h3>'+list(arrangements()):'')+'<p>Service Package: '+names[q.level]+(q.level?' • '+upgrades[q.level]:'')+'</p>'+
  (venueFacilities().length?'<h3>Venue Facilities</h3>'+list(venueFacilities()):'')+
  (getVenueExtras().length?'<h3>Selected Extra Services</h3>'+list(getVenueExtras().map(s=>s.name)):'')+
- row(totalLabel(),!validExtras?'Check quantity':known?money(p.total):'On request')+generatorNoteHTML()+(!known?'<p class="warn">Final package rate confirmation pending.</p>':'')+
- (over>0?'<p class="warn">बजट से अधिक। मेन्यू या सर्विस बदल सकते हैं।</p>':'')+button('Edit Menu','step 1')
+ row(totalLabel(),!validExtras?'Check quantity':known?money(p.total):'रेट पूछें')+generatorNoteHTML()+(!known?'<p class="warn">Final package rate confirmation pending.</p>':'')+
+ (over>0?'<p class="warn">बजट से अधिक। मेन्यू या सर्विस बदल सकते हैं।</p>':'')+button('Edit Menu','step 2')
  $('upgrade').innerHTML=!q.eligible||!(c.premium||c.royal)?(state.mode==='full'?'<p>अपग्रेड के लिए हमारी क्रॉकरी, वेटर व बुफे चुनें।</p>':''):
  '<section class="panel"><h2>Service Upgrade</h2><p>खाने का मेन्यू वही रहेगा। अपनी पसंद की Service चुनें।</p>'+names.map((name,i)=>i===1&&!c.premium||i===2&&!c.royal?'':button((q.level===i?'✓ ':'')+name+'<span>'+upgrades[i]+'</span>','level '+i,i===q.level)).join('')+'</section>'
 }
@@ -167,10 +167,12 @@ function render(){
  $('guests').min=minimum;$('guests').max=v?.capacity||100000;
  mealSchedule.sync(state.n,val('meal'));state.ids=mealSchedule.ids;
  q=scheduledQuote(c,state,safeMeals());state.level=q.level;combinedPrice=combined();
- $('min').textContent='Minimum '+minimum+' guests'
- $('steps').innerHTML=['Event','Menu','Quote'].map((t,i)=>button(t,'step '+i,step===i)).join('')
- ;['details','builder','review'].forEach((id,i)=>$(id).hidden=i!==step)
- if(step===1){
+ $('min').textContent='कम से कम '+minimum+' मेहमान'
+ $('steps').innerHTML=['आयोजन','जगह','मेन्यू','खर्च'].map((t,i)=>button((i+1)+' '+t,'step '+i,step===i)).join('')
+ $('steps').children[step].setAttribute('aria-current','step')
+ $('details').hidden=step>1
+ ;['occasion','locationPanel','builder','review'].forEach((id,i)=>$(id).hidden=i!==step)
+ if(step===2){
  menu();services()
  groups.forEach((_,g)=>{
  const el=$('count'+g),n=state.ids.filter(i=>c.items[i]?.group===g&&c.items[i]?.enabled).length
@@ -180,19 +182,28 @@ function render(){
  $('items').replaceChildren();onlyPicked=false;$('find').value='';$('empty').hidden=true
  $('picked').setAttribute('aria-pressed','false')
  }
- if(step!==2){$('bill').replaceChildren();$('upgrade').replaceChildren();$('feedback').textContent=''}
- if(step===2)review()
- $('amount').innerHTML=step===2?'<b>'+(!validExtras?'Check quantity':!v||rateReady(v,'complete')?money(combinedPrice.total):'On request')+'</b>Total Package Estimate':step===1?'<b>'+state.n+' guests</b>'+state.ids.length+' items selected':'<b>Book Your Menu</b>'
- $('next').textContent=['Continue →','View Quote →',phone?'Send on WhatsApp':'Copy Quote'][step]
- $('next').disabled=step===2&&(!c.open||venueBusy()||!validExtras||!mealsValid());$('copy').disabled=$('print').disabled=!validExtras||!mealsValid()
- $('notice').textContent=!c.open?'अभी बुकिंग बंद है।':step===2&&!catalogueLive?'Menu rates: confirmation pending.':''
+ if(step!==3){$('bill').replaceChildren();$('upgrade').replaceChildren();$('feedback').textContent=''}
+ if(step===3)review()
+ $('amount').innerHTML=step===3?'<b>'+(!validExtras?'Check quantity':!v||rateReady(v,'complete')?money(combinedPrice.total):'रेट पूछें')+'</b>अनुमानित खर्च':step===2?'<b>'+state.n+' guests</b>'+state.ids.length+' items selected':'<b>चरण '+(step+1)+' / 4</b>'
+ $('next').textContent=['आगे बढ़ें →','मेन्यू चुनें →','खर्च देखें →',phone?'WhatsApp पर भेजें':'Copy Quote'][step]
+ $('next').disabled=step===3&&(!c.open||venueBusy()||!validExtras||!mealsValid());$('copy').disabled=$('print').disabled=!validExtras||!mealsValid()
+ $('notice').textContent=!c.open?'अभी बुकिंग बंद है।':step===3&&!catalogueLive?'Menu rates: confirmation pending.':''
 }
 function go(i){
- if(i>0){
- if(!validateDetails()){step=0;render();$('details').reportValidity();return}
+ if(i===1){
+  // Location and time slot can still be changed on this screen.
+  $('date').setCustomValidity('');$('time').setCustomValidity('')
+  const invalid=$('occasion').querySelector(':invalid')
+  if(invalid){step=0;render();invalid.reportValidity();return}
  }
- if(i===2&&(!mealsValid()||!q.food.length&&state.mode!=='staff'||state.mode==='staff'&&q.lines.length<2)){
- step=1;render();$('notice').textContent='हर Meal का सही From–To Time, मेहमान और कम से कम एक Menu Item चुनें।';$('notice').scrollIntoView();return}
+ if(i>1 && !validateDetails()){
+ const invalid=$('occasion').querySelector(':invalid')
+ step=invalid?0:1;render()
+  ;(invalid||$('locationPanel').querySelector(':invalid'))?.reportValidity()
+  return
+ }
+ if(i===3&&(!mealsValid()||!q.food.length&&state.mode!=='staff'||state.mode==='staff'&&q.lines.length<2)){
+ step=2;render();$('notice').textContent='हर Meal का सही From–To Time, मेहमान और कम से कम एक Menu Item चुनें।';$('notice').scrollIntoView();return}
  step=i;render();if(i===0)scrollTo(0,0);else $('steps').scrollIntoView()
 }
 $('details').oninput=e=>{if(e.target.closest('#venueExtras')||['venueSelect','event','venueSlot'].includes(e.target.id))return;$('date').setCustomValidity('');$('time').setCustomValidity('');render()}
@@ -201,7 +212,7 @@ $('event').onchange=()=>{prefill=false;render()};
 $('venueSlot').onchange=()=>{$('time').value=val('venueSlot')==='morning'?'11:00':val('venueSlot')==='full'?'06:00':'19:00';$('date').setCustomValidity('');$('time').setCustomValidity('');render()};
 $('venueExtras').onchange=e=>{updateExtraInput($('venueExtras'),e.target);render()};$('venueExtras').oninput=e=>{if(e.target.hasAttribute('data-extra-qty'))render()};
 
-$('details').onsubmit=e=>{e.preventDefault();go(1)}
+$('details').onsubmit=e=>{e.preventDefault();go(step+1)}
 $('mode').onchange=()=>{
  state.plates=['full','staff'].includes(val('mode'))?'china':'own'
  if(val('mode')==='staff'){mealSchedule.clear();state.ids=[];$('items').replaceChildren()}
@@ -229,7 +240,7 @@ async function copy(text){
 $('copy').onclick=()=>{if(readSelections($('venueExtras'),choices)!==null&&mealsValid())copy(summary())}
 $('contact').onsubmit=e=>e.preventDefault()
 $('next').onclick=async()=>{
- if(step<2)return go(step+1)
+ if(step<3)return go(step+1)
  if(readSelections($('venueExtras'),choices)===null||!mealsValid())return;
  if(!c.open||!validateDetails()||venueBusy()){go(0);return}if(!$('contact').reportValidity())return
  const message=summary()+'\n'+val('customer')+' • '+val('phone')
@@ -247,17 +258,17 @@ async function connect(){
  if(d?.whatsappEnabled===true)phone=/^[1-9]\d{7,14}$/.test(d.serviceWhatsApp)?d.serviceWhatsApp:''
  render()
  }).catch(()=>{})
- const [vs,ss]=await Promise.allSettled([fs.getDocsFromServer(fs.query(fs.collection(db,'eventVenues'),fs.where('active','==',true))),fs.getDocsFromServer(fs.collection(db,'eventSlots'))]);
+ const [vs,ss,menuResult]=await Promise.allSettled([fs.getDocsFromServer(fs.query(fs.collection(db,'eventVenues'),fs.where('active','==',true))),fs.getDocsFromServer(fs.collection(db,'eventSlots')),get('cateringConfig','public')]);
  if(vs.status==='fulfilled'){venues=vs.value.docs.map(d=>({...d.data(),id:d.id}));venueOptions();venueLoaded=true}
  if(ss.status==='fulfilled'){venueSlots=Object.fromEntries(ss.value.docs.map(d=>[d.id,d.data()]));slotsKnown=vs.status==='fulfilled'}
  render();
  if(slotsKnown)fs.onSnapshot(fs.collection(db,'eventSlots'),s=>{venueSlots=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));render()},()=>{slotsKnown=false;render()});
- const snap=await get('cateringConfig','public')
- if(snap.exists()){
+ const snap=menuResult.value
+ if(snap?.exists()){
  if(!snap.data().config.json)return
  const fresh=JSON.parse(snap.data().config.json);catalogueLive=true;groups=fresh.groups
  mealSchedule.remap(c,fresh);c=fresh;$('items').replaceChildren();state.ids=mealSchedule.ids
- if(step)go(step);else render()
+ if(step>1)go(step);else render()
  }
  }catch{render()}
 }

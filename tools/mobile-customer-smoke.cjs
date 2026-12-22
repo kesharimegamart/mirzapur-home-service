@@ -80,12 +80,14 @@ const sdk=(defaults)=>`
  assert.equal(await page.locator('#venueCards .venue-card').count(),3);assert.equal(await page.locator('.hero .actions a').count(),2);
  if(width<=600){assert.ok(layout.header<=60);assert.ok(layout.hero<=240);assert.ok(layout.venuesTop<430);await page.locator('.mobile-nav summary').click();assert.ok(await page.locator('.mobile-nav[open]').count());await page.locator('.mobile-nav summary').click();}
  
- await page.locator('.venue-card').first().getByRole('link',{name:'View Venue'}).click();await page.locator('#venue option').first().waitFor({state:'attached'});await page.waitForFunction(()=>document.querySelector('#venue').value==='mango');await page.getByText('Capacity: 300 guests',{exact:true}).waitFor();await check('booking');
+ await page.locator('.venue-card').first().getByRole('link',{name:'हॉल / लॉन देखें'}).click();await page.locator('#venue option').first().waitFor({state:'attached'});await page.waitForFunction(()=>document.querySelector('#venue').value==='mango');await page.getByText('Capacity: 300 guests',{exact:true}).waitFor();await check('booking');
  assert.equal(await page.locator('.customer-calendar').getAttribute('open'),null);await page.locator('.customer-calendar summary').click();assert.ok(await page.locator('.customer-calendar[open]').count());assert.ok(await page.locator('#calendar .day').count()>20);await check('calendar');
  await page.locator('.customer-calendar summary').click();
  
- await page.goto('http://mhs.local/catering.html',{waitUntil:'domcontentloaded'});await page.getByRole('button',{name:'Continue →'}).waitFor();await check('catering');
- await page.locator('#date').fill(new Date(Date.now()+86400000*30).toISOString().slice(0,10));await page.locator('#place').fill('Test event location');await page.locator('#next').click();await page.getByRole('heading',{name:'Select Menu',exact:true}).waitFor();await check('menu builder');
+ await page.goto('http://mhs.local/catering.html',{waitUntil:'domcontentloaded'});await page.getByRole('button',{name:'आगे बढ़ें →'}).waitFor();await check('catering');
+ await page.locator('#date').fill(new Date(Date.now()+86400000*30).toISOString().slice(0,10));await page.locator('#next').click();await page.locator('#place').fill('Test event location');
+ await page.locator('#steps button').first().click();await page.locator('#next').click();
+ assert.equal(await page.locator('#place').inputValue(),'Test event location');await page.locator('#next').click();await page.getByRole('heading',{name:'Select Menu',exact:true}).waitFor();await check('menu builder');
  for(const i of ids){
   await page.locator('#find').fill(defaults.items[i].name);
   await page.locator('#items input[value="'+i+'"]').check();
@@ -192,7 +194,7 @@ const sdk=(defaults)=>`
   await page.locator('#services [data-extra-key="2"]').check();await page.locator('#services [data-extra-qty="2"]').fill('50');
   await page.locator('#services [data-extra-key="0"]').check();
   await page.locator('#type').selectOption('complete');
-  await page.locator('#enquire').click();
+  await page.locator('#enquire').click();await page.locator('#next').click();
   await page.locator('#next').click();
   await page.getByRole('heading',{name:'Select Menu',exact:true}).waitFor();
   for(const i of ids){await page.locator('#find').fill(defaults.items[i].name);await page.locator('#items input[value="'+i+'"]').check()}
@@ -241,6 +243,12 @@ const sdk=(defaults)=>`
   assert.ok(!published.masterServices.some(x=>['heater','fan'].includes(x.id)));
   await check('master owner editor');
   // Agent can quote, negotiate, save and retain original/actual amounts without owner access.
+  await page.goto('http://mhs.local/event-admin.html?role=agent');
+  await page.locator('#metrics .metric').first().waitFor();
+  assert.equal(await page.locator('[data-owner]:visible').count(),0);
+  assert.equal(await page.locator('#home h1').innerText(),'मेरी बुकिंग');
+  assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').some(e=>/agent-catering-quote|master-services-admin/.test(e.name))),false);
+  await check('agent dashboard');
   await page.goto('http://mhs.local/event-admin.html?tab=booking&role=agent',{waitUntil:'domcontentloaded'});
   await page.locator('#booking:not([hidden])').waitFor();
   await page.locator('#bVenue').selectOption('mango');

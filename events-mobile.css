@@ -1,0 +1,57 @@
+/* Touch layouts for public booking and the team workspace. */
+@media screen {
+ :is(.customer-home,.customer-booking,.party,.admin-shell,.admin-panel) :is(button,a,input,select,textarea,summary):focus-visible{outline:3px solid #b97912;outline-offset:3px}
+ .customer-home #venues,.customer-home #events{scroll-margin-top:76px}
+ .customer-home .venue-card .body{display:flex;flex-direction:column;flex:1}
+ .customer-home .venue-card{display:flex;flex-direction:column}
+ .customer-home .venue-actions{margin-top:auto;padding-top:10px}
+ .customer-home #venueCards .venue-card.no-photo .body{padding:20px}
+ .customer-home .venue-actions .button,.customer-home .hero .actions .button{min-height:46px;line-height:1.35}
+ .customer-booking #plan,.party #details,.admin-shell .panel{accent-color:#a71935}
+ .customer-booking #plan h2,.party #details h2,.admin-shell #home h2{color:#78152b;line-height:1.4}
+ .customer-booking #plan summary{padding-block:12px;cursor:pointer}
+ .party #steps button{min-width:0;font-size:15px;min-height:46px;padding-inline:1px;line-height:1.35}
+ .party #steps{scroll-margin-top:65px}
+ .party #steps button:not(.active){color:#76142a}
+ .party #next,.customer-booking #enquire,.admin-shell #loginSubmit{min-height:48px;font-size:16px}
+ .admin-shell #gate{max-width:440px;margin:clamp(24px,7vh,74px) auto;border-top:4px solid #a71935;padding:24px}
+ .admin-shell #gate h2{font-size:26px;color:#80152a;margin:0}
+ .admin-shell #loginSubmit{width:100%;margin-top:18px}
+ .admin-shell #home .agent-quick-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:16px}
+ .admin-shell #home .agent-quick-actions button{min-height:50px;font-size:16px;white-space:normal;padding:9px}
+ .admin-shell #metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+ .admin-shell #metrics .metric{padding:14px;border-radius:14px;min-width:0;overflow-wrap:anywhere}
+ .admin-shell #metrics .metric strong{font-size:clamp(18px,2.3vw,25px);font-variant-numeric:tabular-nums}
+ .admin-shell #metrics .metric:nth-child(3){background:#eef8f1;color:#105538}
+ .admin-shell #metrics .metric:last-child{background:#fff3dc;color:#753b00}
+ .admin-shell #todayPanel{border-inline-start:4px solid #d6a041}
+ .admin-shell #bookingForm .booking-save-summary{font-variant-numeric:tabular-nums}
+}
+@media screen and (max-width:700px),screen and (pointer:coarse) and (orientation:portrait) and (max-width:1100px){
+ .customer-home #venueCards,.customer-home #events .event-tiles{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:16px}
+ .customer-home #venueCards .venue-card .photo,.customer-home #events .event-tile .photo{width:100%;height:clamp(165px,48vw,320px);object-fit:cover}
+ .customer-home #events .event-tile{display:block}
+ .customer-home #venueCards .venue-actions,.customer-home .hero .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .customer-home .hero .actions .button,.customer-home #venueCards .venue-actions .button{padding:9px 5px;font-size:15px;white-space:normal;text-align:center}
+ .customer-home .hero .actions{width:100%;max-width:410px}
+ .customer-home .hero .hero-copy{width:100%;max-width:100%}
+ .customer-home .customer-section-heading h2{font-size:22px}
+ .customer-home #venueCards .venue-address{font-size:14px;line-height:1.45}
+ .admin-shell #metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ :is(.party,.admin-shell,.admin-panel,.customer-booking) :is(select,textarea,input:not([type=checkbox],[type=radio],[type=hidden],[type=file],[type=range])){min-height:46px;font-size:16px;min-width:0;max-width:100%;box-sizing:border-box}
+ .party #steps button{font-size:14px}
+ .party #details .grid,.customer-booking #plan .grid{grid-template-columns:1fr}
+ .party #next{white-space:normal;max-width:60%;line-height:1.3}
+ .admin-shell #gate{padding:19px}
+ .admin-shell #agentQuoteRoot .aq-steps button{min-height:44px;font-size:14px}
+ .admin-shell #bookingForm .booking-save-actions button{white-space:normal;font-size:14px;min-height:44px}
+}
+@media screen and (max-width:700px),screen and (pointer:coarse) and (orientation:portrait) and (max-width:1100px){
+ .customer-home #venueCards .venue-card:not(.no-photo){display:flex;flex-direction:column}
+ .customer-home #venueCards .venue-card .body{padding:16px}
+ .customer-home #venueCards .venue-card h3{font-size:19px}
+ .admin-shell #bookingForm label:has(#bSlot),.admin-shell #bookingForm label:has(#bVenue),.admin-shell #bookingForm label:has(#bDate){grid-column:1/-1}
+ .admin-shell #agentQuoteRoot .aq-save button{white-space:normal}
+ .party #steps{position:sticky;top:0;z-index:5;background:#fae9ed}
+ .party main :is(input,select,textarea){scroll-margin-block:110px}
+}

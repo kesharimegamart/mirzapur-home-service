@@ -19,14 +19,14 @@ function render(){const v=venue();if(!v)return;const guests=Number(V('guests'))|
  $('packageOptions').hidden=$('facility').hidden&&$('services').hidden;let date=V('date');if(!date)return;
  const busy=booked(slots,v.id,date,'full'),known=connected&&v.ready;
  $('calendarLegend').hidden=!known&&!busy;
- $('availability').textContent=busy?'Date booked — choose another date.':!known?'Availability: confirmation pending':'Available · final confirmation pending';$('availability').classList.toggle('error',busy);
- $('enquire').textContent=combined?'Select Menu & Get Quote':'Get a Quote on WhatsApp';$('enquire').disabled=busy||(!combined&&!phone);$('confirmNote').hidden=combined;
+ $('availability').textContent=busy?'यह तारीख बुक है। दूसरी तारीख चुनें।':!known?'उपलब्धता की पुष्टि बाकी है।':'खाली है · अंतिम पुष्टि बाकी है';$('availability').classList.toggle('error',busy);
+ $('enquire').textContent=combined?'मेन्यू चुनें और खर्च देखें':'WhatsApp पर पूछें';$('enquire').disabled=busy||(!combined&&!phone);$('confirmNote').hidden=combined;
  const [y,m]=date.split('-').map(Number),count=new Date(y,m,0).getDate(),start=new Date(y,m-1,1).getDay();
  $('calendar').innerHTML=['S','M','T','W','T','F','S'].map(d=>'<small style="text-align:center">'+d+'</small>').join('')+Array.from({length:start},()=>'<span></span>').join('')+Array.from({length:count},(_,i)=>{const d=y+'-'+String(m).padStart(2,'0')+'-'+String(i+1).padStart(2,'0'),a=booked(slots,v.id,d,'morning'),b=booked(slots,v.id,d,'evening');return '<button type="button" class="day '+(a||b?'busy':known?'free':'')+(d<today()?' dim':'')+'" data-day="'+d+'" aria-pressed="'+(d===date)+'" '+(d<today()?'disabled':'')+'>'+ (i+1)+'</button>'}).join('');
  const extraCount=$('services').querySelectorAll('[data-extra-key]:checked').length;
  $('servicesCount').textContent=selection()===null?'Check quantity':extraCount?extraCount+' selected':'Optional';
  const list=extras(),validExtras=selection()!==null,set=rateReady(v,type),line=(a,b)=>'<div class="sum"><span>'+E(a)+'</span><b>'+E(b)+'</b></div>';
- $('prices').innerHTML=combined?'<p class="sub">Choose your menu to get the complete package quote.</p>':line('Venue Only',set?money(v.venuePrice):'On request')+(list.length&&set&&validExtras?line('Total Estimate',money(totalFor(v,type,guests,list))):'');
+ $('prices').innerHTML=combined?'<p class="sub">पूरा खर्च देखने के लिए मेन्यू चुनें।</p>':line('सिर्फ जगह',set?money(v.venuePrice):'रेट पूछें')+(list.length&&set&&validExtras?line('कुल अनुमानित खर्च',money(totalFor(v,type,guests,list))):'');
  $('prices').innerHTML+=generatorNoteHTML();
  if(!validExtras){$('prices').innerHTML='<p class="sub">Enter valid extra service quantity.</p>';$('enquire').disabled=true}
  $('feedback').textContent=!combined&&!phone?'WhatsApp number unavailable.':'';

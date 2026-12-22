@@ -1,40 +1,40 @@
 <!doctype html><html lang="hi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#a71935"><title>Book Your Menu • Mirzapur Catering & Events</title>
 <link rel="stylesheet" href="catering.css?v=12-master"><link rel="stylesheet" href="meal-schedule.css?v=2"><link rel="stylesheet" href="extra-disclosure.css?v=1"><link rel="stylesheet" href="generator-policy.css?v=1">
-<body class="party"><header><a href="./" class="catering-brand" aria-label="Back to Mirzapur Catering & Events"><span class="catering-back" aria-hidden="true">‹</span><img src="events-logo.svg?v=4" alt="" width="34" height="34"><span>Mirzapur<small>CATERING &amp; EVENTS</small></span></a><span class="veg">Pure Veg</span></header>
+<link rel="stylesheet" href="events-mobile.css?v=22a"><body class="party"><header><a href="./" class="catering-brand" aria-label="Back to Mirzapur Catering & Events"><span class="catering-back" aria-hidden="true">‹</span><img src="events-logo.svg?v=4" alt="" width="34" height="34"><span>Mirzapur<small>CATERING &amp; EVENTS</small></span></a><span class="veg">Pure Veg</span></header>
 <main>
 <section class="hero">
 <img src="party-evening.webp" alt="रोशनी से सजी शाम में मेहमान और बुफे" fetchpriority="high">
-<div><h1>Book Your <em>Menu</em></h1>
+<div><h1>अपना <em>मेन्यू बनाएं</em></h1>
 </div></section>
-<nav id="steps"></nav>
-<form id="details" class="panel">
-<h2>Event Details</h2>
+<nav id="steps" aria-label="बुकिंग के चरण"></nav>
+<form novalidate id="details" class="panel">
+<div id="occasion"><h2>कार्यक्रम की जानकारी</h2>
 <div class="grid">
-<label>Guests <input required type="number" id="guests" value="100" min="1" max="100000"></label>
-<label>Budget (optional) <input type="number" id="budget" min="1" placeholder="₹"></label>
-<label>Event<select id="event"></select></label>
-<label>Meal<select id="meal"><option>Dinner</option><option>Lunch</option><option>Breakfast</option><option>Evening Snacks</option><option>Other</option></select></label>
-<label>Date<input type="date" required id="date"></label>
-<label>Start Time<input required type="time" id="time" value="19:00"></label></div>
-<label>Venue / Location<select id="venueSelect"><option value="">My Own Location</option></select></label>
-<div id="venueDetails" hidden><p id="venueAddress"></p><div><label>Time Slot<select id="venueSlot"><option value="morning">Morning</option><option value="evening" selected>Evening</option><option value="full">Full day</option></select></label></div><p id="venueAvailability" role="status"></p><details id="venueFacilities" hidden><summary>Included Facilities & Terms</summary><div id="venueIncluded"></div></details></div>
-<label id="ownAddress">Event Address<input required maxlength="180" id="place" placeholder="मोहल्ला, लैंडमार्क, शहर" pattern=".*\S.*"></label>
-<label>Catering Service<select id="mode"><option value="full">Full Catering</option><option value="delivery">Food Delivery</option><option value="cook">On-site Cooking</option><option value="staff">Staff & Equipment Only</option></select></label>
-<p id="min"></p></form>
+<label>कितने मेहमान? <input inputmode="numeric" required type="number" id="guests" value="100" min="1" max="100000"></label>
+<label>बजट (वैकल्पिक) <input type="number" id="budget" min="1" placeholder="₹"></label>
+<label>कार्यक्रम<select id="event"></select></label>
+<label>भोजन<select id="meal"><option>Dinner</option><option>Lunch</option><option>Breakfast</option><option>Evening Snacks</option><option>Other</option></select></label>
+<label>तारीख<input type="date" required id="date"></label>
+<label>शुरू होने का समय<input required type="time" id="time" value="19:00"></label></div>
+<p id="min"></p></div><div id="locationPanel" hidden><h2>जगह और सेवा</h2><label>कार्यक्रम कहाँ है?<select id="venueSelect"><option value="">मेरा घर / दूसरी जगह</option></select></label>
+<div id="venueDetails" hidden><p id="venueAddress"></p><div><label>समय चुनें<select id="venueSlot"><option value="morning">Morning</option><option value="evening" selected>Evening</option><option value="full">Full day</option></select></label></div><p id="venueAvailability" role="status"></p><details id="venueFacilities" hidden><summary>Included Facilities & Terms</summary><div id="venueIncluded"></div></details></div>
+<label id="ownAddress">कार्यक्रम का पता<input required maxlength="180" id="place" placeholder="मोहल्ला, लैंडमार्क, शहर" pattern=".*\S.*"></label>
+<label>कैटरिंग की सेवा<select id="mode"><option value="full">Full Catering</option><option value="delivery">Food Delivery</option><option value="cook">On-site Cooking</option><option value="staff">Staff & Equipment Only</option></select></label>
+</div></form>
 <div id="builder" hidden>
 <section id="menu"><h2>Select Menu</h2><div id="mealSchedule" class="meal-schedule"></div><p id="range"></p>
 <div class="tools"><input type="search" placeholder="Search Menu" aria-label="Search Menu" id="find"><button id="picked" aria-pressed="false">Selected</button></div>
 <p id="empty" hidden role="status"></p>
 <div id="items"></div></section>
-<section class="panel"><h2>Service Arrangements</h2><div id="services"></div><div id="crew"></div></section>
+<section class="panel"><h2>स्टाफ और व्यवस्था</h2><div id="services"></div><div id="crew"></div></section>
 </div>
-<div id="review" hidden><section class="panel" id="bill"></section><section id="upgrade"></section><details class="extras-disclosure" id="venueExtrasBox" hidden><summary><span>Add Extra Services</span><small id="venueExtrasCount">Optional</small></summary><div class="extras-body"><div id="venueExtras"></div></div></details>
-<section class="panel"><h2>Get a Quote</h2><form id="contact"><label>Name<input id="customer" required maxlength="60" pattern=".*\S.*"></label><label>Mobile<input id="phone" required inputmode="tel" pattern="[6-9][0-9]{9}" maxlength="10" placeholder="10 अंक"></label></form>
+<div id="review" hidden><section class="panel" id="bill"></section><section id="upgrade"></section><details class="extras-disclosure" id="venueExtrasBox" hidden><summary><span>अतिरिक्त सुविधाएँ</span><small id="venueExtrasCount">Optional</small></summary><div class="extras-body"><div id="venueExtras"></div></div></details>
+<section class="panel"><h2>संपर्क विवरण</h2><form id="contact"><label>आपका नाम<input autocomplete="name" id="customer" required maxlength="60" pattern=".*\S.*"></label><label>मोबाइल नंबर<input type="tel" autocomplete="tel-national" id="phone" required inputmode="tel" pattern="[6-9][0-9]{9}" maxlength="10" placeholder="10 अंक"></label></form>
 <p>बुकिंग टीम की पुष्टि और एडवांस के बाद पक्की होगी।</p>
 <button id="copy">Copy Quote</button> <button id="print">Print / PDF</button><p id="feedback" role="status"></p></section></div>
 <p id="notice" role="status"></p>
 </main><footer><div><span id="amount"></span><button class="primary" id="next">Continue →</button></div></footer>
-<script type="module" src="catering.mjs?v=17-generator"></script></body></html>
+<script type="module" src="catering.mjs?v=22a"></script></body></html>
 
 
