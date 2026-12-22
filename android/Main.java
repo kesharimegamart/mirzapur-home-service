@@ -98,8 +98,8 @@ public class Main extends Activity {
  void poll(int i){
   int token=epoch;root.postDelayed(()->{if(epoch!=token)return;
    query("({ok:!!window.loaded,has:!!window.catalog})",o->{
-    if(o.optBoolean("ok")||i>=32&&o.optBoolean("has")){query("catalog()",a->{cat=a;home();});}
-    else if(i>=35){page(0,"Mirzapur Catering");action(body,"दोबारा लोड करें",true,this::load);}
+    if(o.optBoolean("ok")||i>=64&&o.optBoolean("has")){query("catalog()",a->{cat=a;home();});}
+    else if(i>=70){page(0,"Mirzapur Catering");action(body,"दोबारा लोड करें",true,this::load);}
     else poll(i+1);
    });},250);
  }
