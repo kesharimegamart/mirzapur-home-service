@@ -281,6 +281,29 @@ const sdk=(defaults)=>`
   const projection=writes.find(w=>w.ref.col==='eventStaffBookings').data;
   assert.ok(!Object.hasOwn(projection,'cost')&&!Object.hasOwn(projection,'original'));assert.equal(projection.amount,final);
 
+  for(const [role,count] of [['owner',2],['agent',5]]){
+   await page.goto('http://mhs.local/event-admin.html?tab=booking&role='+role);
+   await page.locator('#booking:not([hidden])').waitFor();
+   await page.locator('#bVenue').selectOption('mango');
+   await page.locator('#bDate').fill('2032-02-28');
+   await page.locator('#bDays').selectOption(String(count));
+   await page.locator('#spanPanel summary').click();
+   await page.locator('#menuDay0').fill('Day one tea');
+   await page.locator('#menuDay1').fill('Day two dinner');
+   await page.locator('#bName').fill('Span Test');await page.locator('#bMobile').fill('9876543210');
+   await page.locator('#bAmount').fill('150000');await page.locator('#bAdvance').fill('30000');
+   await page.locator('#bStatus').selectOption('confirmed');
+   await check('multi-day '+role);
+   await page.locator('#saveBooking').click();
+   await page.waitForFunction(()=>!!window.__mockBookingWrites);
+   const written=await page.evaluate(()=>window.__mockBookingWrites);
+   const main=written.filter(w=>w.ref.col==='eventBookings');
+   assert.equal(main.length,1);assert.equal(main[0].data.days.length,count);
+   assert.equal(main[0].data.amount-main[0].data.advance,120000);
+   assert.equal(written.filter(w=>w.ref.col==='eventSlots').length,count*2);
+   const message=await page.locator('#agreementText').textContent();
+   assert.match(message,/Day two dinner/);assert.match(message,/2032-02-29/);
+  }
   // Full native agent wizard: same catalogue/estimate as customer, with optional location.
   for(const own of [false,true]){
    await page.goto('http://mhs.local/event-admin.html?tab=quote&role=agent',{waitUntil:'domcontentloaded'});

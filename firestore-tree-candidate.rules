@@ -866,16 +866,45 @@ match /memberOffers/{id} {
        && d.updatedAt==request.time;
    }
  }
+ // Service days run from 06:00 to 06:00. All dates belong to a single invoice.
+ function dayStamp(day){
+   return timestamp.date(int(day[0:4]),int(day[5:7]),int(day[8:10]));
+ }
+ function followsDay(days,i){
+   return days.size()<=i || (days[i] is string && days[i].matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+     && dayStamp(days[i])==dayStamp(days[0])+duration.value(i,'d'));
+ }
+ function validSpan(b){
+   let days=b.get('days',[]);
+   return !('days' in b) || (days is list && days.size()>=2 && days.size()<=5 && days[0]==b.date
+     && b.slot=='full' && days.toSet().size()==days.size() && days.join(',').matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}(,[0-9]{4}-[0-9]{2}-[0-9]{2}){1,4}$'));
+ }
+ function extraDayLock(bid,b,days,i,suffix){
+   return days.size()<=i || getAfter(/databases/$(database)/documents/eventSlots/$(b.venueId+'_'+days[i]+suffix)).data.bookingId==bid;
+ }
+ function allDayLocks(bid,b,suffix){
+   let days=b.days;
+   return (suffix=='_evening' || (followsDay(days,1) && followsDay(days,2) && followsDay(days,3) && followsDay(days,4))) && extraDayLock(bid,b,days,1,suffix) && extraDayLock(bid,b,days,2,suffix)
+     && extraDayLock(bid,b,days,3,suffix) && extraDayLock(bid,b,days,4,suffix);
+ }
  match /eventSlots/{id} {
    allow get,list: if true;
-   allow create,update: if (isAdmin() || (isEventAgent() && !exists(/databases/$(database)/documents/eventSlots/$(id)) && !exists(/databases/$(database)/documents/eventBookings/$(request.resource.data.bookingId)) && getAfter(/databases/$(database)/documents/eventBookings/$(request.resource.data.bookingId)).data.createdByUid==request.auth.uid)) && request.resource.data.keys().hasOnly(['booked','bookingId','updatedAt'])
-     && request.resource.data.booked==true && request.resource.data.bookingId is string
-     && request.resource.data.updatedAt==request.time
-     && (!exists(/databases/$(database)/documents/eventSlots/$(id)) || resource.data.bookingId==request.resource.data.bookingId)
-     && validEventSlot(request.resource.data.bookingId);
+   allow create: if (isAdmin() || (isEventAgent() && !exists(/databases/$(database)/documents/eventBookings/$(request.resource.data.bookingId)) && getAfter(/databases/$(database)/documents/eventBookings/$(request.resource.data.bookingId)).data.createdByUid==request.auth.uid)) && validSlotWrite();
+   allow update: if isAdmin() && resource.data.bookingId==request.resource.data.bookingId && validSlotWrite();
+   function validSlotWrite(){
+     return request.resource.data.keys().hasOnly(['booked','bookingId','updatedAt'])
+       && request.resource.data.booked==true && request.resource.data.bookingId is string
+       && request.resource.data.updatedAt==request.time && validEventSlot(request.resource.data.bookingId);
+   }
    function validEventSlot(bid) {
      let b=getAfter(/databases/$(database)/documents/eventBookings/$(bid)).data;
-     return b.venueId!='customer-location' && b.status in ['confirmed','completed'] && (id==b.venueId+'_'+b.date+'_morning' && b.slot in ['morning','full'] || id==b.venueId+'_'+b.date+'_evening' && b.slot in ['evening','full']);
+     let first=b.venueId+'_'+b.date;
+     return b.venueId!='customer-location' && b.status in ['confirmed','completed'] && (
+       (id==first+'_morning' && b.slot in ['morning','full'] && (!('days' in b) || allDayLocks(bid,b,'_morning'))) ||
+       (id==first+'_evening' && b.slot in ['evening','full'] && (!('days' in b) || allDayLocks(bid,b,'_evening'))) ||
+       ('days' in b && b.venueId.matches('^[a-zA-Z0-9_-]+$') && id.matches('^'+b.venueId+'_[0-9]{4}-[0-9]{2}-[0-9]{2}_(morning|evening)$')
+         && id[b.venueId.size()+1:b.venueId.size()+11] in b.days && id[b.venueId.size()+1:b.venueId.size()+11]!=b.date)
+     );
    }
    allow delete: if isAdmin();
  }
@@ -884,6 +913,8 @@ match /memberOffers/{id} {
    allow create: if validEventBooking(request.resource.data) && request.resource.data.slot=='full' && request.resource.data.createdAt==request.time
      && ((isAdmin() && eventOwnerCreator(request.resource.data) && (!(request.resource.data.status in ['confirmed','completed']) || agentSlotsReady(id,request.resource.data))) || (isEventAgent() && validAgentBooking(request.resource.data)));
    allow update: if validEventBooking(request.resource.data) && request.resource.data.createdAt==resource.data.createdAt
+     && (!('days' in resource.data) || 'days' in request.resource.data || request.resource.data.get('singleDayEdit',false)==true)
+     && (!('days' in request.resource.data) || request.resource.data.days==resource.data.get('days',[]) && request.resource.data.venueId==resource.data.venueId && resource.data.status in ['confirmed','completed'] || !(request.resource.data.status in ['confirmed','completed']) || validOffsiteBooking(request.resource.data) || getAfter(/databases/$(database)/documents/eventSlots/$(request.resource.data.venueId+'_'+request.resource.data.date+'_morning')).data.updatedAt==request.time && getAfter(/databases/$(database)/documents/eventSlots/$(request.resource.data.venueId+'_'+request.resource.data.date+'_evening')).data.updatedAt==request.time && agentSlotsReady(id,request.resource.data))
      && sameEventCreator(request.resource.data,resource.data) && eventProjectionSynced(id,request.resource.data)
      && ((request.resource.data.venueId==resource.data.venueId && request.resource.data.date==resource.data.date) || request.resource.data.slot=='full')
      && (isAdmin() || (isEventAgent() && resource.data.createdByUid==request.auth.uid && validAgentPayment(request.resource.data,resource.data)));
@@ -910,7 +941,7 @@ match /memberOffers/{id} {
        && eventProjectionSynced(id,d) && agentSlotsReady(id,d);
    }
    function validEventBooking(d) {
-     return d.keys().hasOnly(['venueId','venueName','event','type','guests','date','slot','time','name','mobile','address','facilities','terms','services','menu','notes','original','amount','advance','extras','cost','dueDate','status','createdAt','updatedAt','updatedBy','history','extraReason','createdByUid','createdByName','createdByRole'])
+     return (!('singleDayEdit' in d) || (d.singleDayEdit==true && !('days' in d))) && validSpan(d) && d.keys().hasOnly(['singleDayEdit','days','venueId','venueName','event','type','guests','date','slot','time','name','mobile','address','facilities','terms','services','menu','notes','original','amount','advance','extras','cost','dueDate','status','createdAt','updatedAt','updatedBy','history','extraReason','createdByUid','createdByName','createdByRole'])
        && d.venueId is string && d.venueId.size()<=80 && d.venueName is string && d.venueName.size()<=100
        && d.event is string && d.event.size()<=100 && d.type in ['venue','complete','custom']
        && d.name is string && d.name.size()>0 && d.name.size()<=80

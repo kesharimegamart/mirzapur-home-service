@@ -114,12 +114,12 @@ export function agreement(b,id){
  const menu=lines(b.menu).filter(line=>!/^Pricing: Catering INR \d+ \| Venue INR \d+ \| Add-ons INR \d+$/.test(line));
  const generators=(b.facilities||[]).filter(x=>readGenerator(x)),facilities=(b.facilities||[]).filter(x=>!readUtensil(x)&&!readGenerator(x)),utensils=(b.facilities||[]).map(readUtensil).filter(Boolean).map(x=>facilityText(x));
  const additional=b.extras||0,total=b.amount+additional,due=total-b.advance;
- const out=[BRAND.toUpperCase(),STATUS_LABEL[b.status]||'BOOKING DETAILS','Booking ID: '+id,'','Customer: '+b.name,'Mobile: '+b.mobile,'Venue: '+b.venueName,'Event: '+b.event,'Date: '+prettyDate(b.date),'Timing: '+displayBookingTime(b.time),'Guests: '+b.guests,'Package: '+(isOffsite(b)?'Catering at Customer Location':PACKAGE_LABEL[b.type]||b.type)];
+ const out=[BRAND.toUpperCase(),STATUS_LABEL[b.status]||'BOOKING DETAILS','Booking ID: '+id,'','Customer: '+b.name,'Mobile: '+b.mobile,'Venue: '+b.venueName,'Event: '+b.event,'Date: '+(b.days?prettyDate(b.date)+' – '+prettyDate(b.days.at(-1))+' ('+b.days.length+' days)':prettyDate(b.date)),'Timing: '+displayBookingTime(b.time),'Guests: '+b.guests,'Package: '+(isOffsite(b)?'Catering at Customer Location':PACKAGE_LABEL[b.type]||b.type)];
  if(b.address)out.push('Address: '+b.address);
  if(facilities.length)out.push('','INCLUDED FACILITIES',...facilities.map(x=>'• '+x));
  if(b.services?.length)out.push('','SELECTED EXTRA SERVICES',...b.services.map(x=>'• '+x.name));
  if(utensils.length)out.push('','KITCHEN UTENSILS',...utensils.map(x=>'• '+x));
- if(menu.length)out.push('','MENU',...menu.map(x=>'• '+x));
+ if(menu.length)out.push('','MENU',...(b.days?['Day 1 · '+b.date]:[]),...menu.map(x=>'• '+x));
  out.push('','PAYMENT SUMMARY','Agreed Amount: '+money(b.amount));
  for(const text of generators){const g=readGenerator(text);out.push(g.mode==='excluded'&&g.rate!==''?'Generator Charges: '+money(Number(g.rate))+'/hour (actual usage billed separately)':text);}
  if(additional)out.push('Additional Bill: '+money(additional)+(b.extraReason?' — '+b.extraReason:''),'Total Amount: '+money(total));
@@ -183,5 +183,5 @@ export function reservedSlot(previous,venueId,date,time=previous?.time){
 
 export function smsMessage(b,id){
  const due=b.amount+(b.extras||0)-b.advance;
- return [BRAND, (STATUS_LABEL[b.status]||'BOOKING DETAILS')+' · '+id.slice(0,10).toUpperCase(), b.venueName+' | '+prettyDate(b.date), 'Timing: '+displayBookingTime(b.time), 'Total: '+money(b.amount+(b.extras||0))+' | Received: '+money(b.advance)+' | Due: '+money(due),'Contact: 8810916070'].join('\n');
+ return [BRAND, (STATUS_LABEL[b.status]||'BOOKING DETAILS')+' · '+id.slice(0,10).toUpperCase(), b.venueName+' | '+(b.days?prettyDate(b.date)+' – '+prettyDate(b.days.at(-1))+' ('+b.days.length+' days)':prettyDate(b.date)), 'Timing: '+displayBookingTime(b.time), 'Total: '+money(b.amount+(b.extras||0))+' | Received: '+money(b.advance)+' | Due: '+money(due),'Contact: 8810916070'].join('\n');
 }
