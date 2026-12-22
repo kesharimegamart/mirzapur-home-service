@@ -14,6 +14,7 @@ async function connect(){
  try{
  [{db},f]=await Promise.all([import(root+'firebase-config.js'),import('https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js')]);
  const [a,m,s,w]=await Promise.allSettled([active(),get('cateringConfig','public'),allSlots(),get('businessSettings','public')]);
+ if(window.freeze)return;
  if(a.value){venues=a.value.docs.map(d=>({...d.data(),id:d.id}));live=true}
  if(s.value){slots=s.value;ready=true}
  phone=number(w.value?.data());
@@ -22,9 +23,9 @@ async function connect(){
  }catch{}
  window.loaded=true;
 }
-window.catalog=()=>({live,menu:!!menuRaw,minimum:c.minimum||50,groups:c.groups,items:c.items.map((x,i)=>({i,name:x.name,group:x.group,enabled:x.enabled&&x.rate>0})).filter(x=>x.enabled),
+window.catalog=()=>{window.freeze=true;return ({live,menu:!!menuRaw,minimum:c.minimum||50,groups:c.groups,items:c.items.map((x,i)=>({i,name:x.name,group:x.group,enabled:x.enabled&&x.rate>0})).filter(x=>x.enabled),
  premium:!!c.premium,royal:!!c.royal,events:EVENTS.concat('Bhandara'),
- venues:venues.map(v=>({id:v.id,name:v.name,address:v.address,capacity:v.capacity||0,min:v.minGuests||1,events:v.events?.length?v.events:EVENTS,rent:rateReady(v,'venue')?v.venuePrice:0}))});
+ venues:venues.map(v=>({id:v.id,name:v.name,address:v.address,capacity:v.capacity||0,min:v.minGuests||1,events:v.events?.length?v.events:EVENTS,rent:rateReady(v,'venue')?v.venuePrice:0}))})};
 window.photo=id=>venue(id)?.media?.find(m=>m.kind==='image'&&safeMedia(m.url))?.url||'';
 const extras=(v,e)=>combinedExtraChoices(v,e,menuRaw?c.masterServices:[]);
 window.info=(id,e,date)=>{const v=venue(id);return {busy:!!v&&booked(slots,id,date,'full'),known:ready&&live&&!!v?.ready,

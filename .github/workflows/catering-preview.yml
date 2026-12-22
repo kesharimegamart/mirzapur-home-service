@@ -7,6 +7,7 @@ permissions:
   contents: read
 jobs:
   mobile:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -33,13 +34,14 @@ jobs:
         timeout-minutes: 7
         run: |
           set -eu
-          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          export PATH="$(dirname "$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager | head -1)"):$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           sdkmanager "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64" >/dev/null
           echo no | avdmanager create avd -n catering -k "system-images;android-35;google_apis;x86_64" --force
+          if test -e /dev/kvm && ! test -w /dev/kvm; then sudo setfacl -m u:"$USER":rw /dev/kvm; fi
           emulator -avd catering -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect -accel auto > /tmp/emulator.log 2>&1 &
           sleep 4
           tail -10 /tmp/emulator.log
-          adb wait-for-device
+          timeout 100 adb wait-for-device || { tail -25 /tmp/emulator.log; exit 1; }
           until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done
           adb shell input keyevent 82
           adb shell wm size 1080x2240
