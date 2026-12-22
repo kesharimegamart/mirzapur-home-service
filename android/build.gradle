@@ -1,0 +1,29 @@
+plugins { id 'com.android.application' version '8.9.2' }
+def projectKey=System.getenv('MCE_ANDROID_PUBLIC_KEY') ?: (file('../firebase-config.js').text =~ /apiKey:\s*"([^"]+)"/)[0][1]
+android {
+ namespace 'com.mirzapur.catering.nativeapp'
+ compileSdk 35
+ defaultConfig {
+  applicationId 'com.mirzapur.catering.nativeapp'
+  minSdk 24
+  targetSdk 35
+  versionCode 3
+  versionName '3.0-preview'
+  resValue 'string','google_app_id','1:1016787889015:android:83a61c529f528bb797cf72'
+  resValue 'string','project_id','mirzapur-home-service'
+  resValue 'string','google_api_key',projectKey
+  resValue 'string','gcm_defaultSenderId','1016787889015'
+ }
+ sourceSets.main {
+  manifest.srcFile 'AndroidManifest.xml'
+  java.srcDirs=['out/src']
+  res.srcDirs=['res']
+  assets.srcDirs=['out/assets']
+ }
+ compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies {
+ implementation platform('com.google.firebase:firebase-bom:34.4.0')
+ implementation 'com.google.firebase:firebase-firestore'
+ implementation 'com.google.firebase:firebase-appcheck-playintegrity'
+}

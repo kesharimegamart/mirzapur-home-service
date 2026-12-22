@@ -72,7 +72,7 @@ public class Main extends Activity {
  }
  void foot(String s,Runnable r){LinearLayout l=box(shell,WHITE,10,0);action(l,s,true,r);}
  @Override public void onCreate(Bundle b){
-  super.onCreate(b);root=new FrameLayout(this);root.setBackgroundColor(CREAM);
+  super.onCreate(b);Catalogue.init();root=new FrameLayout(this);root.setBackgroundColor(CREAM);
   root.setOnApplyWindowInsetsListener((view,w)->{view.setPadding(w.getSystemWindowInsetLeft(),w.getSystemWindowInsetTop(),w.getSystemWindowInsetRight(),w.getSystemWindowInsetBottom());return w;});
   getWindow().getDecorView().setSystemUiVisibility(8192);getWindow().setStatusBarColor(CREAM);getWindow().setSoftInputMode(16);setContentView(root);
   load();if("team".equals(getIntent().getAction()))staff();
@@ -88,9 +88,10 @@ public class Main extends Activity {
   if(engine!=null)engine.destroy();engine=new WebView(this);engine.getSettings().setJavaScriptEnabled(true);engine.getSettings().setDomStorageEnabled(true);engine.getSettings().setAllowFileAccess(false);
   engine.setWebViewClient(new WebViewClient(){
    public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest req){
-    Uri u=req.getUrl();if(!u.toString().startsWith(LOCAL))return null;
-    String file=u.getLastPathSegment();if(file==null||!file.matches("[a-z-]+\\.mjs|start.html"))return null;
-    try{return new WebResourceResponse(file.endsWith("html")?"text/html":"text/javascript","UTF-8",getAssets().open(file));}catch(Exception e){return null;}
+    Uri u=req.getUrl();if(!u.toString().startsWith(LOCAL))return Catalogue.reply("{}");
+    if(u.toString().startsWith(LOCAL+"data/"))return Catalogue.read(u.getLastPathSegment());
+    String file=u.getLastPathSegment();if(file==null||!file.matches("[a-z-]+\\.mjs|start.html"))return Catalogue.reply("{}");
+    try{return new WebResourceResponse(file.endsWith("html")?"text/html":"text/javascript","UTF-8",getAssets().open(file));}catch(Exception e){return Catalogue.reply("{}");}
    }
   });
   engine.loadUrl(LOCAL+"start.html");poll(0);
@@ -234,7 +235,7 @@ public class Main extends Activity {
    else action(body,"उपलब्धता के लिए कॉल करें",true,()->open(new Intent(Intent.ACTION_DIAL,Uri.parse("tel:+918810916070"))));
   });
  }
- void check(int n,String phone,String msg){int token=epoch;root.postDelayed(()->{if(epoch!=token)return;query("window.checked||{}",a->{if(a.optBoolean("ok"))open(new Intent(Intent.ACTION_VIEW,Uri.parse("https://wa.me/"+phone+"?text="+Uri.encode(msg))));else if(a.has("error")||n>40)toast(a.optString("error","इंटरनेट जाँचें"));else check(n+1,phone,msg);});},250);}
+ void check(int n,String phone,String msg){int token=epoch;root.postDelayed(()->{if(epoch!=token)return;query("window.checked||{}",a->{if(a.optBoolean("ok"))open(new Intent(Intent.ACTION_VIEW,Uri.parse("https://wa.me/"+phone+"?text="+Uri.encode(msg))));else if(a.has("error")||n>65)toast(a.optString("error","इंटरनेट जाँचें"));else check(n+1,phone,msg);});},250);}
  void open(Intent i){try{startActivity(i);}catch(Exception e){toast("इस काम के लिए ऐप नहीं मिला");}}
 
 
