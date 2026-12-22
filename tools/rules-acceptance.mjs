@@ -5,7 +5,10 @@ import {doc,getDoc,getDocs,collection,query,where,setDoc,updateDoc,deleteDoc,wri
 if(process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8080'&&process.env.FIRESTORE_EMULATOR_HOST!=='localhost:8080')throw Error('Only local Firestore emulator allowed');
 const env=await initializeTestEnvironment({projectId:'demo-mhs-acceptance',firestore:{host:'127.0.0.1',port:8080,rules:await readFile('firestore-tree-candidate.rules','utf8')}});
 const d=(db,path)=>doc(db,path);
-const admin=env.authenticatedContext('company').firestore(),a=env.authenticatedContext('buyer-a').firestore(),b=env.authenticatedContext('buyer-b').firestore(),guest=env.unauthenticatedContext().firestore();
+const loginTime=Math.floor(Date.now()/1000)-30;
+const login=(uid,email,auth_time=loginTime)=>env.authenticatedContext(uid,{email,auth_time,firebase:{sign_in_provider:'password'}});
+const claim=(db,uid,time=loginTime)=>setDoc(doc(db,'eventSessions',uid),{login:time});
+const admin=login('company','owner@example.test').firestore(),a=env.authenticatedContext('buyer-a').firestore(),b=env.authenticatedContext('buyer-b').firestore(),guest=env.unauthenticatedContext().firestore();
 const order=(uid)=>({customerUid:uid,lines:[{productId:'sku',quantity:2,unitPaise:8500,linePaise:17000}],totalPaise:17000,packageTargetPaise:0,method:'upi',status:'requested',createdAt:serverTimestamp()});
 const audit=()=>({reviewedBy:'company',reviewedAt:serverTimestamp()});
 const quote=()=>({status:'quoted',stockReserved:true,itemNames:['Test product'],deliveryPaise:500,payablePaise:17500,quoteExpiresAt:Timestamp.fromMillis(Date.now()+3600000),...audit()});
@@ -139,6 +142,8 @@ try{
  await assertSucceeds(setDoc(d(admin,'treeSettings/public'),{enabled:false,updatedAt:serverTimestamp()}));
  await signup('disabled-buyer','L','sponsor',false);
  console.log('Event catalogue, private bookings');
+ await assertFails(getDoc(d(admin,'eventBookings/missing')));
+ await assertSucceeds(claim(admin,'company'));
  const vEvent={name:'Test Venue',address:'Test address',venuePrice:10000,platePrice:300,capacity:500,minGuests:50,facilities:['AC'],events:['Wedding'],services:[],terms:['Payment due'],media:[],active:true,ready:true,updatedAt:serverTimestamp()};
  await assertSucceeds(setDoc(d(admin,'eventVenues/test'),vEvent));
  await assertFails(setDoc(d(a,'eventVenues/unauthorized'),vEvent));
@@ -155,8 +160,8 @@ try{
  await assertFails(setDoc(d(a,'eventSlots/test_2027-01-25_evening'),{...slot,bookingId:'forged'}));
  await assertFails(setDoc(d(admin,'eventSlots/test_2027-01-25_evening'),{...slot,bookingId:'another'}));
  console.log('Event team roles, own-booking projection and slot integrity');
- const manager=env.authenticatedContext('event-manager',{email:'manager@example.test'}).firestore();
- const staff=env.authenticatedContext('event-staff',{email:'staff@example.test'}).firestore();
+ const manager=login('event-manager','manager@example.test').firestore();
+ const staff=login('event-staff','staff@example.test').firestore();
  const wrongEmail=env.authenticatedContext('event-manager',{email:'wrong@example.test'}).firestore();
  const member=(name,email,role,canConfirm)=>({name,email,role,canConfirm,active:true,createdAt:serverTimestamp(),updatedAt:serverTimestamp(),updatedBy:'company'});
  const mgr=member('Test Manager','manager@example.test','manager',true),junior=member('Test Staff','staff@example.test','staff',false);
@@ -168,6 +173,8 @@ try{
  await assertFails(getDoc(d(guest,'eventTeam/event-manager')));
  await assertFails(getDocs(collection(manager,'eventTeam')));
  await assertFails(getDoc(d(manager,'eventBookings/test-booking')));
+ await assertSucceeds(claim(manager,'event-manager'));
+ await assertSucceeds(claim(staff,'event-staff'));
  await assertFails(getDoc(d(manager,'cateringConfig/private')));
  await assertFails(getDoc(d(manager,'cateringCosts/no-cost')));
  const mk=(uid,name,role,date,status='confirmed')=>({...eventBooking,createdAt:serverTimestamp(),updatedAt:serverTimestamp(),updatedBy:uid,createdByUid:uid,createdByName:name,createdByRole:role,history:[],cost:0,date,status});
@@ -275,9 +282,24 @@ try{
  assert.equal((await getDoc(d(manager,'eventStaffBookings/staff-booking'))).data().advance,paid.advance);
 
  await assertFails(updateDoc(d(admin,'eventBookings/staff-booking'),{createdByName:'Forged',updatedAt:serverTimestamp(),updatedBy:'company'}));
+ const phone2=login('event-manager','manager@example.test',loginTime+1).firestore();
+ await assertFails(claim(manager,'event-manager',loginTime+1));
+ await assertFails(claim(phone2,'company',loginTime+1));
+ await assertFails(getDoc(d(phone2,'eventSessions/company')));
+ await assertSucceeds(claim(phone2,'event-manager',loginTime+1));
+ await assertFails(claim(manager,'event-manager'));
+ await assertFails(getDoc(d(manager,'eventStaffBookings/staff-booking')));
+ await assertSucceeds(getDoc(d(phone2,'eventStaffBookings/staff-booking')));
+ await assertSucceeds(getDoc(d(admin,'eventBookings/staff-booking')));
  await assertSucceeds(updateDoc(d(admin,'eventTeam/event-manager'),{active:false,updatedAt:serverTimestamp(),updatedBy:'company'}));
  await assertFails(getDoc(d(manager,'eventStaffBookings/staff-booking')));
  await assertFails(staffBook(manager,'blocked',{...mb,date:'2027-02-03'}));
+ await assertFails(getDoc(d(phone2,'eventStaffBookings/staff-booking')));
+ const owner2=login('company','owner@example.test',loginTime+2).firestore();
+ await assertSucceeds(claim(owner2,'company',loginTime+2));
+ await assertFails(getDoc(d(admin,'eventBookings/staff-booking')));
+ await assertFails(updateDoc(d(admin,'eventTeam/event-manager'),{active:true,updatedAt:serverTimestamp(),updatedBy:'company'}));
+ await assertSucceeds(getDoc(d(owner2,'eventBookings/staff-booking')));
  console.log('Local candidate rules acceptance smoke tests passed');
 }finally{await env.cleanup()}
 

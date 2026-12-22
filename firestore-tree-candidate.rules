@@ -778,9 +778,27 @@ match /memberOffers/{id} {
     && request.resource.data.keys().hasAll(['enabled','updatedAt'])
     && request.resource.data.enabled is bool && request.resource.data.updatedAt==request.time;
  }
+
+ // Only a fresh password sign-in can advance this account's event session.
+ // A refreshed ID token retains the original authentication time.
+ match /eventSessions/{uid} {
+   allow get: if isOwner(uid);
+   allow create,update: if isOwner(uid) && (isAdmin() || eligibleAgent())
+     && request.auth.token.firebase.sign_in_provider=='password'
+     && request.resource.data.keys().hasOnly(['login'])
+     && request.resource.data.login==request.auth.token.auth_time
+     && request.resource.data.login is int
+     && request.resource.data.login*1000 >= request.time.toMillis()-300000
+     && (resource==null || request.resource.data.login>resource.data.login);
+ }
+ function currentEventSession(){
+   return signedIn() && get(/databases/$(database)/documents/eventSessions/$(request.auth.uid)).data.login==request.auth.token.auth_time;
+ }
+ function eventAdmin(){return isAdmin() && currentEventSession();}
+ function isEventAgent(){return eligibleAgent() && currentEventSession();}
  match /cateringConfig/{id}{
-   allow get: if id=='public' || (id=='private' && isAdmin());
-   allow create,update: if isAdmin() && id in ['public','private']
+   allow get: if id=='public' || (id=='private' && eventAdmin());
+   allow create,update: if eventAdmin() && id in ['public','private']
      && request.resource.data.keys().hasOnly(['config','updatedAt'])
      && request.resource.data.updatedAt==request.time
      && request.resource.data.config.keys().hasOnly(['open','json'])
@@ -789,8 +807,8 @@ match /memberOffers/{id} {
      && (id=='private' || request.resource.data.config.open is bool);
  }
  match /cateringCosts/{id}{
-   allow read: if isAdmin();
-   allow create,update: if isAdmin() && request.resource.data.keys().hasOnly(['cost'])
+   allow read: if eventAdmin();
+   allow create,update: if eventAdmin() && request.resource.data.keys().hasOnly(['cost'])
      && (request.resource.data.cost==null || (request.resource.data.cost is int && request.resource.data.cost>=0));
  }
  match /cateringRequests/{id}{
@@ -801,15 +819,15 @@ match /memberOffers/{id} {
        && d.advance is int && d.advance>=0 && d.amount is int && d.amount>=d.advance
        && (!(d.status in ['confirmed','completed']) || d.advance>0);
    }
-   allow read: if isAdmin();
-   allow create: if isAdmin() && request.resource.data.uid==request.auth.uid
+   allow read: if eventAdmin();
+   allow create: if eventAdmin() && request.resource.data.uid==request.auth.uid
      && request.resource.data.createdAt==request.time && validCatering(request.resource.data);
-   allow update: if isAdmin() && validCatering(request.resource.data)
+   allow update: if eventAdmin() && validCatering(request.resource.data)
      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','advance','amount']);
  }
  // Catering team role is independent of legacy staff/admin roles.
  function eventTeamMember(){return get(/databases/$(database)/documents/eventTeam/$(request.auth.uid)).data;}
- function isEventAgent(){return signedIn() && exists(/databases/$(database)/documents/eventTeam/$(request.auth.uid)) && eventTeamMember().active==true && eventTeamMember().email==request.auth.token.get('email','');}
+ function eligibleAgent(){return signedIn() && exists(/databases/$(database)/documents/eventTeam/$(request.auth.uid)) && eventTeamMember().active==true && eventTeamMember().email==request.auth.token.get('email','');}
  function eventCreator(d){return d.get('createdByRole','') in ['manager','staff'];}
  function eventOwnerCreator(d){return !d.keys().hasAny(['createdByUid','createdByName','createdByRole']) || (d.createdByUid==request.auth.uid && d.createdByName=='Owner Admin' && d.createdByRole=='owner');}
  function sameEventCreator(d,old){return d.get('createdByUid','')==old.get('createdByUid','') && d.get('createdByName','')==old.get('createdByName','') && d.get('createdByRole','')==old.get('createdByRole','');}
@@ -822,10 +840,10 @@ match /memberOffers/{id} {
  function validOffsiteBooking(b){return b.venueId=='customer-location' && b.venueName=='Customer Location' && b.type=='complete' && b.address is string && b.address.size()>0 && b.slot=='full';}
  function agentSlotsReady(id,b){return validOffsiteBooking(b) || b.status=='pending' || ((b.slot=='evening' || agentSlotConfirmed(id,b,b.venueId+'_'+b.date+'_morning')) && (b.slot=='morning' || agentSlotConfirmed(id,b,b.venueId+'_'+b.date+'_evening')));}
  match /eventTeam/{uid} {
-   allow get: if isAdmin() || isOwner(uid);
-   allow list: if isAdmin();
-   allow create: if isAdmin() && uid!=request.auth.uid && validEventMember(request.resource.data) && request.resource.data.createdAt==request.time;
-   allow update: if isAdmin() && validEventMember(request.resource.data) && request.resource.data.createdAt==resource.data.createdAt && request.resource.data.email==resource.data.email && request.resource.data.get('mobile','')==resource.data.get('mobile','');
+   allow get: if eventAdmin() || isOwner(uid);
+   allow list: if eventAdmin();
+   allow create: if eventAdmin() && uid!=request.auth.uid && validEventMember(request.resource.data) && request.resource.data.createdAt==request.time;
+   allow update: if eventAdmin() && validEventMember(request.resource.data) && request.resource.data.createdAt==resource.data.createdAt && request.resource.data.email==resource.data.email && request.resource.data.get('mobile','')==resource.data.get('mobile','');
    allow delete: if false;
    function validEventMember(d){
      return d.keys().hasOnly(['name','email','mobile','contactEmail','role','active','canConfirm','createdAt','updatedAt','updatedBy'])
@@ -838,9 +856,9 @@ match /memberOffers/{id} {
    }
  }
  match /eventStaffBookings/{id} {
-   allow read: if isAdmin() || (isEventAgent() && resource.data.createdByUid==request.auth.uid);
-   allow create: if (isAdmin() || (isEventAgent() && request.resource.data.createdByUid==request.auth.uid)) && validProjection(id);
-   allow update: if (isAdmin() || (isEventAgent() && resource.data.createdByUid==request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['advance','updatedAt','updatedBy']))) && validProjection(id) && sameEventCreator(request.resource.data,resource.data);
+   allow read: if eventAdmin() || (isEventAgent() && resource.data.createdByUid==request.auth.uid);
+   allow create: if (eventAdmin() || (isEventAgent() && request.resource.data.createdByUid==request.auth.uid)) && validProjection(id);
+   allow update: if (eventAdmin() || (isEventAgent() && resource.data.createdByUid==request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['advance','updatedAt','updatedBy']))) && validProjection(id) && sameEventCreator(request.resource.data,resource.data);
    allow delete: if false;
    function validProjection(id){
      let b=getAfter(/databases/$(database)/documents/eventBookings/$(id)).data;
@@ -849,8 +867,8 @@ match /memberOffers/{id} {
  }
  // Event Management: public catalogue and availability only; private booking records.
  match /eventVenues/{id} {
-   allow get,list: if isAdmin() || resource.data.active==true;
-   allow create,update: if isAdmin() && id!='customer-location' && validVenue(request.resource.data);
+   allow get,list: if eventAdmin() || resource.data.active==true;
+   allow create,update: if eventAdmin() && id!='customer-location' && validVenue(request.resource.data);
    allow delete: if false;
    function validVenue(d) {
      return d.keys().hasOnly(['name','address','venuePrice','platePrice','capacity','minGuests','facilities','events','services','terms','media','active','ready','updatedAt'])
@@ -889,8 +907,8 @@ match /memberOffers/{id} {
  }
  match /eventSlots/{id} {
    allow get,list: if true;
-   allow create: if (isAdmin() || (isEventAgent() && !exists(/databases/$(database)/documents/eventBookings/$(request.resource.data.bookingId)) && getAfter(/databases/$(database)/documents/eventBookings/$(request.resource.data.bookingId)).data.createdByUid==request.auth.uid)) && validSlotWrite();
-   allow update: if isAdmin() && resource.data.bookingId==request.resource.data.bookingId && validSlotWrite();
+   allow create: if (eventAdmin() || (isEventAgent() && !exists(/databases/$(database)/documents/eventBookings/$(request.resource.data.bookingId)) && getAfter(/databases/$(database)/documents/eventBookings/$(request.resource.data.bookingId)).data.createdByUid==request.auth.uid)) && validSlotWrite();
+   allow update: if eventAdmin() && resource.data.bookingId==request.resource.data.bookingId && validSlotWrite();
    function validSlotWrite(){
      return request.resource.data.keys().hasOnly(['booked','bookingId','updatedAt'])
        && request.resource.data.booked==true && request.resource.data.bookingId is string
@@ -906,18 +924,18 @@ match /memberOffers/{id} {
          && id[b.venueId.size()+1:b.venueId.size()+11] in b.days && id[b.venueId.size()+1:b.venueId.size()+11]!=b.date)
      );
    }
-   allow delete: if isAdmin();
+   allow delete: if eventAdmin();
  }
  match /eventBookings/{id} {
-   allow get,list: if isAdmin();
+   allow get,list: if eventAdmin();
    allow create: if validEventBooking(request.resource.data) && request.resource.data.slot=='full' && request.resource.data.createdAt==request.time
-     && ((isAdmin() && eventOwnerCreator(request.resource.data) && (!(request.resource.data.status in ['confirmed','completed']) || agentSlotsReady(id,request.resource.data))) || (isEventAgent() && validAgentBooking(request.resource.data)));
+     && ((eventAdmin() && eventOwnerCreator(request.resource.data) && (!(request.resource.data.status in ['confirmed','completed']) || agentSlotsReady(id,request.resource.data))) || (isEventAgent() && validAgentBooking(request.resource.data)));
    allow update: if validEventBooking(request.resource.data) && request.resource.data.createdAt==resource.data.createdAt
      && (!('days' in resource.data) || 'days' in request.resource.data || request.resource.data.get('singleDayEdit',false)==true)
      && (!('days' in request.resource.data) || request.resource.data.days==resource.data.get('days',[]) && request.resource.data.venueId==resource.data.venueId && resource.data.status in ['confirmed','completed'] || !(request.resource.data.status in ['confirmed','completed']) || validOffsiteBooking(request.resource.data) || getAfter(/databases/$(database)/documents/eventSlots/$(request.resource.data.venueId+'_'+request.resource.data.date+'_morning')).data.updatedAt==request.time && getAfter(/databases/$(database)/documents/eventSlots/$(request.resource.data.venueId+'_'+request.resource.data.date+'_evening')).data.updatedAt==request.time && agentSlotsReady(id,request.resource.data))
      && sameEventCreator(request.resource.data,resource.data) && eventProjectionSynced(id,request.resource.data)
      && ((request.resource.data.venueId==resource.data.venueId && request.resource.data.date==resource.data.date) || request.resource.data.slot=='full')
-     && (isAdmin() || (isEventAgent() && resource.data.createdByUid==request.auth.uid && validAgentPayment(request.resource.data,resource.data)));
+     && (eventAdmin() || (isEventAgent() && resource.data.createdByUid==request.auth.uid && validAgentPayment(request.resource.data,resource.data)));
    allow delete: if false;
    function validAgentPayment(d,old){
      let p=d.history[d.history.size()-1];
@@ -962,8 +980,8 @@ match /memberOffers/{id} {
    }
  }
  match /eventMessages/{id} {
-   allow read: if isAdmin();
-   allow create: if (isAdmin() || eventAgentOwnBooking(request.resource.data.bookingId)) && request.resource.data.keys().hasOnly(['bookingId','type','status','createdAt','createdBy'])
+   allow read: if eventAdmin();
+   allow create: if (eventAdmin() || eventAgentOwnBooking(request.resource.data.bookingId)) && request.resource.data.keys().hasOnly(['bookingId','type','status','createdAt','createdBy'])
      && request.resource.data.bookingId is string && request.resource.data.type=='agreement'
      && request.resource.data.status=='whatsapp_opened'
      && request.resource.data.createdAt==request.time && request.resource.data.createdBy==request.auth.uid;
