@@ -1,0 +1,21 @@
+name: Catering Android preview
+on:
+  push:
+    branches: [catering-android-preview]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash android/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mirzapur-Catering
+          path: android/out/Mirzapur-Catering.apk
+          if-no-files-found: error
