@@ -6,7 +6,17 @@ on:
 permissions:
   contents: read
 jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm install --prefix "$RUNNER_TEMP/mobile" playwright@1.56.1
+      - run: NODE_PATH="$RUNNER_TEMP/mobile/node_modules" CHROMIUM_PATH="$(which google-chrome)" node tools/mobile-customer-smoke.cjs
   preview:
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[mobile-only]')
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
