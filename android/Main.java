@@ -163,8 +163,8 @@ public class Main extends Activity {
  void bottom(){
   LinearLayout nav=row(shell,0);nav.setBackgroundColor(WHITE);nav.setElevation(dp(9));nav.setPadding(dp(4),dp(7),dp(4),dp(7));
   String[] labels={"होम","वेन्यू","मेन्यू","अनुमान","प्रोफाइल"},icons={"home","venue","food","date","profile"};
-  for(int i=0;i<4;i++){int at=i;boolean active=(tabIndex==0&&i==0)||(tabIndex==4&&i==1)||(tabIndex==1&&i==2)||(tabIndex==5&&i==3)||(tabIndex==6&&i==4);int color=active?RED:GREY;LinearLayout item=col(nav,0);item.setGravity(17);item.setPadding(0,dp(6),0,dp(4));if(active)item.setBackground(fill(0xffffeeee,16));
-   item.addView(glyph(icons[i],color,22));TextView text=txt(item,labels[i],13,color,2);text.setGravity(17);text.setTypeface(Typeface.DEFAULT_BOLD);tap(item,labels[i],()->{tabIndex=new int[]{0,4,1,5,6}[at];home();});}
+  for(int i=0;i<labels.length;i++){int at=i;boolean active=(tabIndex==0&&i==0)||(tabIndex==4&&i==1)||(tabIndex==1&&i==2)||(tabIndex==5&&i==3)||(tabIndex==6&&i==4);int color=active?RED:GREY;LinearLayout item=col(nav,0);item.setGravity(17);item.setPadding(0,dp(6),0,dp(4));if(active)item.setBackground(fill(0xffffeeee,16));
+   item.addView(glyph(icons[i],color,22));TextView text=txt(item,labels[i],12,color,2);text.setSingleLine(true);text.setGravity(17);text.setTypeface(Typeface.DEFAULT_BOLD);tap(item,labels[i],()->{tabIndex=new int[]{0,4,1,5,6}[at];home();});}
  }
  void pickDay(){
   day=chosenDay.isEmpty()?today():chosenDay;Calendar c=date();DatePickerDialog dlg=new DatePickerDialog(this,(x,y,m,d)->{
@@ -193,7 +193,7 @@ public class Main extends Activity {
   TextView detail=txt(copy,loc+(cap>0?"  ·  "+cap+" मेहमान":""),13,GREY,4);detail.setMaxLines(2);
   if(tabIndex==2){TextView av=txt(copy,"पुष्टि बाकी",13,GREY,2);if(cat.optBoolean("ready")&&cat.optBoolean("live"))query("info("+JSONObject.quote(key)+",'',"+JSONObject.quote(chosenDay)+")",o->{if(o.optBoolean("busy")){av.setText("बुक है");av.setTextColor(RED);}else if(o.optBoolean("known")){av.setText("खाली है");av.setTextColor(GREEN);}});}
   else if(u.optLong("rent")>0)label(copy,money(u.optLong("rent")),14,RED,true);
-  tap(strip,title,()->{if(tabIndex==4)begin(u,true);else sheet(u);});SharedPreferences prefs=getSharedPreferences("favourites",0);boolean selected=prefs.getBoolean(key,false);
+  tap(strip,title,()->{sheet(u);});SharedPreferences prefs=getSharedPreferences("favourites",0);boolean selected=prefs.getBoolean(key,false);
   FrameLayout heart=icon(selected?"liked":"heart",selected?RED:0xff968c89,0,21,45);strip.addView(heart);
   tap(heart,selected?"पसंद से हटाएँ":"पसंद में जोड़ें",()->{boolean added=!prefs.getBoolean(key,false);prefs.edit().putBoolean(key,added).apply();if(tabIndex==3){home();return;}heart.removeAllViews();heart.addView(glyph(added?"liked":"heart",added?RED:0xff968c89,21),new FrameLayout.LayoutParams(dp(21),dp(21),17));heart.setContentDescription(added?"पसंद से हटाएँ":"पसंद में जोड़ें");});
  }
@@ -243,6 +243,7 @@ public class Main extends Activity {
   if(tabIndex==0){
    label(body,"नमस्ते, Mirzapur",23,INK,true);
    txt(body,"आपकी अगली पार्टी की तैयारी",14,MUTE,4);
+   if(!cat.optString("status","").isEmpty()){TextView st=txt(body,waiting?"लाइव जानकारी लोड हो रही है…":"लाइव रेट और तारीख की पुष्टि बाकी · फिर कोशिश करें",12,RED,6);tap(st,"लाइव जानकारी दोबारा लोड करें",this::load);}
    nativeHero();
    LinearLayout tiles=row(body,12);
    tile(tiles,"catering-mobile.webp","कैटरिंग","अपनी जगह पर",0,()->begin(null,true));
@@ -363,6 +364,7 @@ public class Main extends Activity {
    String note="यह केवल अनुरोध है। बुकिंग की पुष्टि टीम करेगी।"+(v!=null?"\nजनरेटर ₹1,000 प्रति घंटा, उपयोग के अनुसार अलग।":"");
    txt(body,note,14,MUTE,14);
    String msg="Mirzapur Catering & Events\nबुकिंग अनुरोध\n"+desc+"\n"+lines+"\nअनुमान: "+value+"\n"+note;
+   if(a.optLong("total")>0&&getIntent().getBooleanExtra("team_quote",false)){foot("इस अनुमान को बुकिंग में लें",()->{Intent result=new Intent();result.putExtra("venueId",id());result.putExtra("event",event);result.putExtra("date",day);result.putExtra("guests",guests);result.putExtra("name",name);result.putExtra("mobile",mobile);result.putExtra("address",address);result.putExtra("food",food);result.putExtra("menu",lines);result.putExtra("total",a.optLong("total"));setResult(RESULT_OK,result);finish();});return;}
    if(a.optLong("total")>0)action(body,"अनुमान सेव करें",false,()->saveEstimate(value));
    if(a.optLong("total")>0)action(body,"अनुमान शेयर करें",false,()->open(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,msg),"शेयर करें")));
    action(body,"कैलेंडर में याद दिलाएँ",false,()->{Calendar d=date();d.add(5,-1);if(d.getTimeInMillis()<System.currentTimeMillis())d=date();open(new Intent(Intent.ACTION_INSERT,CalendarContract.Events.CONTENT_URI).putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME,d.getTimeInMillis()).putExtra(CalendarContract.Events.TITLE,event+" · "+pretty()+" की बुकिंग जाँचें"));});
@@ -374,7 +376,7 @@ public class Main extends Activity {
  void open(Intent i){try{startActivity(i);}catch(Exception e){toast("इस काम के लिए ऐप नहीं मिला");}}
 
 
- void staff(){startActivity(new Intent(this,TeamActivity.class));}
+ void staff(){if(getIntent().getBooleanExtra("team_quote",false)){toast("अनुमान बनाकर टीम बुकिंग पर वापस जाएँ");return;}startActivity(new Intent(this,TeamActivity.class));}
 
  void leave(){
   if(web!=null){shell.removeView(web);web.stopLoading();web.destroy();web=null;}
