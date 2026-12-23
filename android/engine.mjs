@@ -3,6 +3,7 @@ import {VENUES,EVENTS,booked,bookingTerms,rateReady,packageBreakdown,safeMedia} 
 import {scheduledQuote,menuLines,validMeals} from './meal-schedule.mjs';
 import {combinedExtraChoices,selectedServices,includedItems,unitOf} from './venue-packages.mjs';
 import {customerServices} from './catering-customer-services.mjs';
+let verificationError;
 let status='TIMEOUT',venues=VENUES,c=defaults,slots={},ready=false,live=false,phone='',menuRaw;
 const venue=id=>venues.find(v=>v.id===id);
 async function native(path){
@@ -17,7 +18,7 @@ const allSlots=async()=>Object.fromEntries((await native('eventSlots')).map(d=>[
 const number=d=>d?.whatsappEnabled&&/^[1-9]\d{7,14}$/.test(d.serviceWhatsApp)?d.serviceWhatsApp:'';
 async function connect(){
  try{
- await native("verify");
+ try{await native("verify")}catch(err){verificationError=err.code||"APP_CHECK";throw err}
  const read=()=>Promise.allSettled([active(),get('cateringConfig','public'),allSlots(),get('businessSettings','public')]);
  let results=await read();
  console.info('Catering public data',results.map(x=>x.reason?.message||'ok').join(','));
@@ -33,7 +34,7 @@ async function connect(){
  if(!status&&!menuRaw)status='MENU_EMPTY';
  console.info('Catering server status',status||'LIVE');window.loaded=true;
 }
-window.catalog=(freeze=true)=>{window.freeze=freeze;return ({live,ready,status,menu:!!menuRaw,phone,minimum:c.minimum||50,groups:c.groups,items:c.items.map((x,i)=>({i,name:x.name,group:x.group,enabled:x.enabled&&x.rate>0})).filter(x=>x.enabled),
+window.catalog=(freeze=true)=>{window.freeze=freeze;return ({live,ready,status,verificationError,menu:!!menuRaw,phone,minimum:c.minimum||50,groups:c.groups,items:c.items.map((x,i)=>({i,name:x.name,group:x.group,enabled:x.enabled&&x.rate>0})).filter(x=>x.enabled),
  premium:!!c.premium,royal:!!c.royal,events:EVENTS.concat('Bhandara'),
  venues:venues.map(v=>({id:v.id,name:v.name,address:v.address,capacity:v.capacity||0,min:v.minGuests||1,events:v.events?.length?v.events:EVENTS,rent:rateReady(v,'venue')?v.venuePrice:0}))})};
 window.photo=id=>venue(id)?.media?.find(m=>m.kind==='image'&&safeMedia(m.url))?.url||'';

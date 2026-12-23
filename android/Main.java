@@ -57,20 +57,20 @@ public class Main extends Activity {
   t.setFocusable(true);t.setOnClickListener(w->r.run());return t;
  }
  EditText field(LinearLayout l,String hint,String value,boolean numeric){
-  txt(l,hint,14,MUTE,12);EditText t=new EditText(this);t.setSingleLine();t.setTextSize(17);t.setTextColor(INK);t.setInputType(numeric?2:1);t.setText(value);t.setBackgroundTintList(ColorStateList.valueOf(RED));put(l,t,dp(52),0);return t;
+  txt(l,hint,14,MUTE,12);EditText t=new EditText(this);t.setSingleLine();t.setTextSize(17);t.setTextColor(INK);t.setInputType(numeric?2:1);t.setText(value);t.setPadding(dp(13),0,dp(13),0);GradientDrawable input=fill(WHITE,12);input.setStroke(dp(1),0xffe9d7d5);t.setBackground(input);put(l,t,dp(48),4);return t;
  }
  void watch(EditText t,java.util.function.Consumer<String> f){t.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int i,int n,int a){} public void onTextChanged(CharSequence s,int i,int b,int c){f.accept(s.toString().trim());}public void afterTextChanged(Editable e){}});}
  int num(String s){try{return Integer.parseInt(s);}catch(Exception e){return 0;}}
  void page(int n,String label){
   epoch++;screen=n;((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(root.getWindowToken(),0);root.removeAllViews();
   shell=new LinearLayout(this);shell.setOrientation(1);root.addView(shell);
-  LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setBackgroundColor(CREAM);put(shell,bar,dp(62),0);
-  ImageView logo=new ImageView(this);logo.setImageResource(n==0?R.drawable.logo:android.R.drawable.ic_menu_revert);if(n!=0)logo.setColorFilter(RED);logo.setPadding(dp(8),dp(8),dp(8),dp(8));bar.addView(logo,dp(56),dp(56));logo.setContentDescription(n==0?"Mirzapur":"वापस");logo.setOnClickListener(x->onBackPressed());
-  TextView title=new TextView(this);title.setText(label);title.setTextColor(INK);title.setTextSize(18);title.setTypeface(Typeface.DEFAULT_BOLD);bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+  LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xffffe8d1,0xffffdfe5}));put(shell,bar,dp(64),0);
+  FrameLayout back=icon("back",RED,WHITE,23,44);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(dp(44),dp(44));bp.setMargins(dp(10),0,dp(10),0);bar.addView(back,bp);tap(back,"वापस",this::onBackPressed);
+  TextView title=new TextView(this);title.setText(label);title.setTextColor(INK);title.setTextSize(17);title.setMaxLines(2);title.setTypeface(Typeface.DEFAULT_BOLD);bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));
   TextView home=new TextView(this);home.setText(n==0?"↻":"होम");home.setTextSize(n==0?27:16);home.setTextColor(RED);home.setGravity(17);bar.addView(home,dp(60),-1);home.setOnClickListener(x->{if(n==0)load();else leave();});
   scroll=new ScrollView(this);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));body=new LinearLayout(this);body.setOrientation(1);body.setPadding(dp(17),dp(3),dp(17),dp(26));scroll.addView(body);body.setFocusableInTouchMode(true);body.requestFocus();scroll.setAlpha(.3f);scroll.animate().alpha(1).setDuration(190);
  }
- void foot(String s,Runnable r){LinearLayout l=box(shell,WHITE,10,0);action(l,s,true,r);}
+ void foot(String s,Runnable r){LinearLayout l=box(shell,WHITE,8,0);l.setElevation(dp(7));action(l,s,true,r);}
  @Override public void onCreate(Bundle b){
   super.onCreate(b);Catalogue.init();root=new FrameLayout(this);root.setBackgroundColor(CREAM);
   root.setOnApplyWindowInsetsListener((view,w)->{view.setPadding(w.getSystemWindowInsetLeft(),w.getSystemWindowInsetTop(),w.getSystemWindowInsetRight(),w.getSystemWindowInsetBottom());return w;});
@@ -131,6 +131,7 @@ public class Main extends Activity {
      case "date":g.drawRoundRect(3,5,21,21,3,3,p);g.drawLine(3,10,21,10,p);g.drawLine(8,3,8,7,p);g.drawLine(16,3,16,7,p);g.drawLine(8,15,11,18,p);g.drawLine(11,18,16,13,p);break;
      case "phone":a.moveTo(4,3);a.lineTo(8,3);a.lineTo(10,8);a.lineTo(7.5f,10);a.quadTo(9.5f,14.5f,14,16.5f);a.lineTo(16,14);a.lineTo(21,16);a.lineTo(21,20);a.quadTo(21,22,16,21);a.quadTo(5,18,3,7);a.quadTo(2.6f,3,4,3);break;
      case "heart":case "liked":if(kind.equals("liked"))p.setStyle(Paint.Style.FILL);a.moveTo(12,21);a.cubicTo(9,18,2,13,2,8);a.cubicTo(2,2,9,1,12,6);a.cubicTo(15,1,22,2,22,8);a.cubicTo(22,13,15,18,12,21);a.close();break;
+     case "profile":g.drawCircle(12,7,4,p);g.drawArc(4,13,20,29,180,180,false,p);break;
      case "back":a.moveTo(15,5);a.lineTo(8,12);a.lineTo(15,19);break;
      case "arrow":g.drawLine(4,12,20,12,p);a.moveTo(14,6);a.lineTo(20,12);a.lineTo(14,18);break;
      case "mango":p.setStrokeWidth(1.1f);g.drawLine(12,21,12,9,p);g.drawLine(8,21,16,21,p);for(int k=0;k<5;k++){g.save();g.rotate((k-2)*49,12,10);Path leaf=new Path();leaf.moveTo(12,10);leaf.quadTo(7,6,12,1.5f);leaf.quadTo(17,6,12,10);g.drawPath(leaf,p);g.restore();}break;
@@ -157,8 +158,11 @@ public class Main extends Activity {
   LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(17),dp(5),dp(15),dp(5));shell.addView(bar,0,new LinearLayout.LayoutParams(-1,dp(70)));
   ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.logo);bar.addView(logo,dp(42),dp(42));
   LinearLayout brand=col(bar,10);TextView title=label(brand,"Mirzapur",23,SLATE,true);title.setTypeface(Typeface.SERIF,1);
-  label(brand,"CATERING & EVENTS",11,RED,true).setLetterSpacing(.1f);
-  FrameLayout call=icon("phone",RED,0xfff8e6e6,20,43);bar.addView(call);tap(call,"कॉल करें",()->dial());
+  label(brand,"CATERING & EVENTS",10,RED,true).setLetterSpacing(.04f);
+  bar.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xfffff4dc,0xffffdfda}));
+  if(!getIntent().getBooleanExtra("team_quote",false)){
+   TextView team=new TextView(this);team.setText("टीम लॉगिन");team.setTextColor(WHITE);team.setTypeface(Typeface.DEFAULT_BOLD);team.setTextSize(13);team.setGravity(17);team.setBackground(fill(RED,20));bar.addView(team,dp(87),dp(40));tap(team,"टीम लॉगिन",this::staff);
+  }
  }
  void bottom(){
   LinearLayout nav=row(shell,0);nav.setBackgroundColor(WHITE);nav.setElevation(dp(9));nav.setPadding(dp(4),dp(7),dp(4),dp(7));
@@ -182,7 +186,7 @@ public class Main extends Activity {
  }
  void venueRow(JSONObject u){
   String key=u.optString("id"),title=titleOf(u);boolean garden=key.equals("vrindavan"),mango=key.equals("mango");
-  LinearLayout strip=row(body,10);strip.setBackground(fill(WHITE,18));strip.setPadding(dp(10),dp(10),dp(4),dp(10));strip.setElevation(dp(1));
+  LinearLayout strip=row(body,10);strip.setBackground(fill(mango?0xffdcf6ea:garden?0xffffe0e5:0xffffeabe,18));strip.setPadding(dp(10),dp(10),dp(4),dp(10));strip.setElevation(dp(1));
   FrameLayout mark=new FrameLayout(this);mark.setBackground(fill(mango?0xff294b42:garden?0xff784257:0xff693125,14));mark.setClipToOutline(true);strip.addView(mark,dp(60),dp(60));
   mark.addView(glyph(key,0xffffdfad,34),new FrameLayout.LayoutParams(dp(34),dp(34),17));
   ImageView im=new ImageView(this);im.setScaleType(ImageView.ScaleType.CENTER_CROP);mark.addView(im,-1,-1);
@@ -201,7 +205,7 @@ public class Main extends Activity {
   String code=cat.optString("status","");
   if(code.isEmpty())return;
   LinearLayout line=row(body,15);line.setGravity(17);TextView d=txt(col(line,0),waiting?"लाइव जानकारी आ रही है…":"लाइव जानकारी नहीं मिली  ·  "+code,12,GREY,0);
-  if(!waiting){TextView retry=new TextView(this);retry.setText("फिर देखें");retry.setTextColor(RED);retry.setTextSize(14);retry.setGravity(17);line.addView(retry,dp(77),dp(44));tap(retry,"फिर देखें",this::load);
+  if(!waiting){TextView retry=new TextView(this);retry.setText("फिर देखें");retry.setTextColor(RED);retry.setTextSize(14);retry.setGravity(17);line.addView(retry,dp(77),dp(44));tap(retry,"फिर देखें",this::load);action(body,"लाइव रेट और तारीख ब्राउज़र में देखें ↗",false,()->open(new Intent(Intent.ACTION_VIEW,Uri.parse(BASE+"event-booking.html"))));
    }
  }
  void menuList(){
@@ -216,41 +220,41 @@ public class Main extends Activity {
   }
  }
  String servicePhone(){return cat!=null?cat.optString("phone",""):"";}
- void dial(){String p=servicePhone();if(p.isEmpty()){toast("लाइव संपर्क नंबर अभी उपलब्ध नहीं है।");return;}open(new Intent(Intent.ACTION_DIAL,Uri.parse("tel:+"+p)));}
+ void dial(){String p=servicePhone();if(p.isEmpty())p="918810916070";open(new Intent(Intent.ACTION_DIAL,Uri.parse("tel:+"+p)));}
  void nativeHero(){
   FrameLayout hero=new FrameLayout(this);hero.setBackground(fill(RED,22));hero.setClipToOutline(true);put(body,hero,dp(188),10);
   ImageView img=new ImageView(this);img.setScaleType(ImageView.ScaleType.CENTER_CROP);hero.addView(img,-1,-1);
   try(InputStream in=getAssets().open("feast-mobile.webp")){img.setImageBitmap(BitmapFactory.decodeStream(in));}catch(Exception ignored){}
   LinearLayout words=new LinearLayout(this);words.setOrientation(1);words.setGravity(Gravity.BOTTOM);words.setPadding(dp(18),dp(12),dp(18),dp(16));words.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xf02d0714,0x992d0714,0x002d0714}));hero.addView(words,-1,-1);
   label(words,"आपका उत्सव,",27,WHITE,true);label(words,"हमारी जिम्मेदारी",26,WHITE,true);txt(words,"50+ मेहमान  ·  अपनी जगह या वेन्यू",13,0xffffdfb3,4);
-  TextView go=new TextView(this);go.setText("अपना मेन्यू बनाएं  →");go.setTextColor(RED);go.setTextSize(14);go.setTypeface(Typeface.DEFAULT_BOLD);go.setGravity(17);go.setBackground(fill(WHITE,12));LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(dp(192),dp(40));gp.topMargin=dp(12);words.addView(go,gp);tap(go,"अपना मेन्यू बनाएं",()->begin(null,true));
+  TextView go=new TextView(this);go.setText("अपना मेन्यू बनाएं  →");go.setTextColor(RED);go.setTextSize(14);go.setTypeface(Typeface.DEFAULT_BOLD);go.setGravity(17);go.setBackground(fill(0xffffd778,14));LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(dp(192),dp(40));gp.topMargin=dp(12);words.addView(go,gp);tap(go,"अपना मेन्यू बनाएं",()->begin(null,true));
  }
  void localEstimates(){
   txt(body,"मेरे अनुमान",25,INK,8);txt(body,"केवल इस फोन पर सेव किए गए अनुमान। कन्फर्म बुकिंग नहीं।",14,MUTE,6);
   JSONArray list;try{list=new JSONArray(getSharedPreferences("estimates",0).getString("items","[]"));}catch(Exception e){list=new JSONArray();}
   if(list.length()==0){txt(box(body,WHITE,20,18),"अभी कोई अनुमान सेव नहीं है।",17,INK,0);action(body,"नया अनुमान बनाएं",true,()->begin(null,true));}
-  for(int i=list.length()-1;i>=0;i--){JSONObject a=list.optJSONObject(i);if(a==null)continue;LinearLayout card=box(body,WHITE,16,12);txt(card,a.optString("event"),19,INK,0);txt(card,a.optString("venue")+" · "+a.optString("date")+" · "+a.optInt("guests")+" मेहमान",14,MUTE,4);txt(card,a.optString("total"),21,RED,5);}
+  for(int i=list.length()-1;i>=0;i--){JSONObject a=list.optJSONObject(i);if(a==null)continue;LinearLayout card=box(body,WHITE,16,12);txt(card,a.optString("event"),19,INK,0);txt(card,"स्थानीय ड्राफ्ट",12,MUTE,2);txt(card,a.optString("venue")+" · "+a.optString("date")+" · "+a.optInt("guests")+" मेहमान",14,MUTE,4);txt(card,a.optString("total"),21,RED,5);}
   if(list.length()>0)action(body,"सेव किए अनुमान हटाएं",false,()->new AlertDialog.Builder(this).setMessage("इस फोन के सभी सेव अनुमान हटाएं?").setPositiveButton("हटाएं",(d,i)->{getSharedPreferences("estimates",0).edit().clear().apply();home();}).setNegativeButton("नहीं",null).show());
  }
  void saveEstimate(String total){try{SharedPreferences p=getSharedPreferences("estimates",0);JSONArray old=new JSONArray(p.getString("items","[]")),a=new JSONArray();for(int i=Math.max(0,old.length()-29);i<old.length();i++)a.put(old.get(i));a.put(new JSONObject().put("event",event).put("venue",v==null?"आपकी जगह":v.optString("name")).put("date",day).put("guests",guests).put("total",total));p.edit().putString("items",a.toString()).apply();toast("अनुमान इस फोन पर सेव हुआ");}catch(Exception e){toast("सेव नहीं हुआ");}}
  void profile(){
   txt(body,"मेरा प्रोफाइल",25,INK,8);LinearLayout help=box(body,WHITE,18,14);txt(help,"ग्राहक सहायता",19,INK,0);action(help,"कॉल करें",true,this::dial);action(help,"मेरी पसंद",false,()->{tabIndex=3;home();});
-  LinearLayout team=box(body,WHITE,18,14);txt(team,"Owner / Manager / Agent",19,INK,0);txt(team,"केवल अधिकृत टीम के लिए",14,MUTE,4);action(team,"टीम लॉगिन",true,this::staff);
+
  }
  void home(){
-  page(0,"Mirzapur");shell.removeViewAt(0);shell.setBackgroundColor(PAPER);top();bottom();scroll.setVerticalScrollBarEnabled(false);
+  page(0,"Mirzapur");shell.removeViewAt(0);shell.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xffffebda,0xfffff9f1,0xffffedf1}));top();bottom();scroll.setVerticalScrollBarEnabled(false);
   if(tabIndex==1){menuList();offline();return;}if(tabIndex==5){localEstimates();return;}if(tabIndex==6){profile();return;}
   if(tabIndex==0){
    label(body,"नमस्ते, Mirzapur",23,INK,true);
    txt(body,"आपकी अगली पार्टी की तैयारी",14,MUTE,4);
-   if(!cat.optString("status","").isEmpty()){TextView st=txt(body,waiting?"लाइव जानकारी लोड हो रही है…":"लाइव रेट और तारीख की पुष्टि बाकी · फिर कोशिश करें",12,RED,6);tap(st,"लाइव जानकारी दोबारा लोड करें",this::load);}
+   if(!cat.optString("status","").isEmpty()){TextView st=txt(body,waiting?"लाइव जानकारी लोड हो रही है…":"लाइव जानकारी नहीं मिली · फिर कोशिश करें",12,RED,6);tap(st,"लाइव जानकारी दोबारा लोड करें",this::load);}
    nativeHero();
    LinearLayout tiles=row(body,12);
    tile(tiles,"catering-mobile.webp","कैटरिंग","अपनी जगह पर",0,()->begin(null,true));
    tile(tiles,"banquet.webp","वेन्यू","गार्डन और हॉल",10,()->{tabIndex=4;home();});
    LinearLayout eventsRow=row(body,15);
    String[] choices={"Wedding","Birthday","Engagement","Other"};
-   for(String kind:choices){LinearLayout item=col(eventsRow,3);TextView chip=label(item,kind,11,RED,true);chip.setPadding(dp(4),dp(13),dp(4),dp(13));chip.setGravity(17);chip.setBackground(fill(WHITE,13));tap(chip,kind,()->{if(waiting){toast("जानकारी लोड हो रही है");return;}begin(null,true);event=kind;details();});}
+   for(String kind:choices){LinearLayout item=col(eventsRow,3);TextView chip=label(item,kind,11,RED,true);chip.setPadding(dp(4),dp(13),dp(4),dp(13));chip.setGravity(17);int idx=Arrays.asList(choices).indexOf(kind);chip.setTextColor(new int[]{0xff9e123b,0xff8a4100,0xff006053,0xff234c92}[idx]);chip.setBackground(fill(new int[]{0xffffd4df,0xffffe1a1,0xffc1f1e4,0xffd6e6ff}[idx],13));tap(chip,kind,()->{if(waiting){toast("जानकारी लोड हो रही है");return;}begin(null,true);event=kind;details();});}
 
   }
   LinearLayout heading=row(body,tabIndex==0?21:9);
@@ -324,18 +328,31 @@ public class Main extends Activity {
   if(meals.size()>1){String[] labels=new String[meals.size()];for(int i=0;i<labels.length;i++)labels[i]=(i+1)+" · "+types[meals.get(i).type]+"  ("+meals.get(i).ids.size()+")";
    action(body,"भोजन बदलें  ·  "+labels[meal],false,()->choose("भोजन",labels,i->{meal=i;menu();}));}
   LinearLayout top=box(body,WHITE,12,9);
-  action(top,types[m.type]+"   ▾",true,()->choose("भोजन का समय",types,i->{m.type=i;m.start=from[i];m.end=to[i];menu();}));
+  action(top,types[m.type]+"   ▾",false,()->choose("भोजन का समय",types,i->{m.type=i;m.start=from[i];m.end=to[i];menu();}));
   action(top,m.start+"  –  "+m.end+"    समय बदलें",false,()->choose("समय",new String[]{"शुरू","समाप्त"},i->time(m,i==1)));
   watch(field(top,"इस भोजन के मेहमान",String.valueOf(m.n==0?guests:m.n),true),s->m.n=s.isEmpty()?-1:num(s));
   JSONArray items=arr(cat,"items"),groups=arr(cat,"groups");
-  EditText find=field(body,"व्यंजन खोजें","",false);LinearLayout dishes=box(body,WHITE,12,10);
-  TextView total=txt(body,"",16,RED,10);Runnable count=()->total.setText(m.ids.size()+" व्यंजन चुने");count.run();
+  EditText find=field(body,"व्यंजन खोजें","",false);
+  LinearLayout summary=row(body,10);summary.setPadding(dp(12),dp(10),dp(12),dp(10));summary.setBackground(fill(0xffffe5c0,12));
+  TextView total=label(col(summary,0),"",15,RED,true);Runnable count=()->total.setText(m.ids.size()+" व्यंजन चुने");count.run();
+  TextView chosen=label(col(summary,6),"चुना मेन्यू देखें",13,RED,true);tap(chosen,"चुना मेन्यू देखें",()->{ArrayList<String> names=new ArrayList<>();for(int i=0;i<items.length();i++){JSONObject x=items.optJSONObject(i);if(m.ids.contains(x.optInt("i")))names.add(x.optString("name"));}new AlertDialog.Builder(this).setTitle("चुने गए व्यंजन").setMessage(names.isEmpty()?"अभी कोई व्यंजन नहीं चुना":TextUtils.join("\n",names)).setPositiveButton("ठीक है",null).show();});
+  LinearLayout dishes=box(body,0x00ffffff,0,8);
+  final HashSet<Integer> opened=new HashSet<>();
   java.util.function.Consumer<String> render=q->{
-   dishes.removeAllViews();for(int g=0;g<groups.length();g++){
-    boolean first=true;for(int i=0;i<items.length();i++){
-     JSONObject item=items.optJSONObject(i);if(item.optInt("group")!=g||!item.optString("name").toLowerCase().contains(q.toLowerCase()))continue;
-     if(first){txt(dishes,groups.optString(g),19,RED,14);first=false;}
-     int key=item.optInt("i");CheckBox b=new CheckBox(this);b.setButtonTintList(ColorStateList.valueOf(RED));b.setText("  "+item.optString("name"));b.setTextSize(16);b.setTextColor(INK);b.setChecked(m.ids.contains(key));b.setOnCheckedChangeListener((w,on)->{if(on)m.ids.add(key);else m.ids.remove(key);count.run();});put(dishes,b,-2,1);
+   dishes.removeAllViews();String term=q.toLowerCase(Locale.ROOT);
+   for(int g=0;g<groups.length();g++){
+    final int group=g;ArrayList<JSONObject> matches=new ArrayList<>();int selected=0;
+    for(int i=0;i<items.length();i++){JSONObject item=items.optJSONObject(i);if(item.optInt("group")!=g)continue;if(m.ids.contains(item.optInt("i")))selected++;if(item.optString("name").toLowerCase(Locale.ROOT).contains(term))matches.add(item);}
+    if(matches.isEmpty())continue;
+    LinearLayout section=box(dishes,WHITE,12,7);LinearLayout header=row(section,0);
+    TextView heading=label(col(header,0),groups.optString(g),15,INK,true);
+    TextView meta=label(col(header,0),selected+" चुने / "+matches.size(),12,RED,true);meta.setGravity(Gravity.END);
+    LinearLayout list=new LinearLayout(this);list.setOrientation(1);put(section,list,-2,5);list.setVisibility(!term.isEmpty()||opened.contains(group)?View.VISIBLE:View.GONE);
+    tap(header,groups.optString(g),()->{boolean show=list.getVisibility()!=View.VISIBLE;list.setVisibility(show?View.VISIBLE:View.GONE);if(show)opened.add(group);else opened.remove(group);});
+    for(JSONObject item:matches){int key=item.optInt("i");LinearLayout dish=row(list,2);dish.setMinimumHeight(dp(46));
+     label(col(dish,0),item.optString("name"),15,INK,false);TextView add=new TextView(this);add.setGravity(Gravity.CENTER);add.setTextSize(13);add.setTypeface(Typeface.DEFAULT_BOLD);
+     dish.addView(add,dp(80),dp(37));Runnable style=()->{boolean on=m.ids.contains(key);add.setText(on?"✓ Added":"ADD +");add.setTextColor(on?WHITE:RED);GradientDrawable d=fill(on?GREEN:0xfffff5f1,10);if(!on)d.setStroke(dp(1),0xffe8b7b9);add.setBackground(d);};style.run();
+     tap(add,item.optString("name")+" चुनें",()->{if(!m.ids.add(key))m.ids.remove(key);style.run();count.run();int n=0;for(int i=0;i<items.length();i++){JSONObject x=items.optJSONObject(i);if(x.optInt("group")==group&&m.ids.contains(x.optInt("i")))n++;}meta.setText(n+" चुने / "+matches.size());});
     }
    }if(dishes.getChildCount()==0)txt(dishes,"कोई व्यंजन नहीं मिला",16,MUTE,6);
   };render.accept("");watch(find,render);
@@ -359,7 +376,7 @@ public class Main extends Activity {
    String value=a.optLong("total")>0?money(a.optLong("total")):"रेट की पुष्टि बाकी";
    txt(card,"कुल अनुमानित खर्च",15,GOLD,0);txt(card,value,29,WHITE,2);
    String desc=event+"  ·  "+pretty()+"\n"+(v==null?address:v.optString("name")+" · पूरा दिन")+"\n"+guests+" मेहमान\n"+name+"  ·  "+mobile;
-   txt(body,desc,17,INK,15);String lines=TextUtils.join("\n",strings(arr(a,"lines")));
+   txt(box(body,WHITE,15,12),desc,15,INK,0);String lines=TextUtils.join("\n",strings(arr(a,"lines")));
    if(!lines.isEmpty())txt(box(body,WHITE,15,12),lines,16,INK,0);
    String note="यह केवल अनुरोध है। बुकिंग की पुष्टि टीम करेगी।"+(v!=null?"\nजनरेटर ₹1,000 प्रति घंटा, उपयोग के अनुसार अलग।":"");
    txt(body,note,14,MUTE,14);
