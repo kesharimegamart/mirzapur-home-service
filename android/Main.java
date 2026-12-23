@@ -180,6 +180,7 @@ public class Main extends Activity {
   label(list,titleOf(u),23,SLATE,true);txt(list,u.optString("address"),14,GREY,5);
   if(u.optInt("capacity")>0)txt(list,"क्षमता · "+u.optInt("capacity")+" मेहमान",13,GREY,5);
   if(cat.optBoolean("live"))query("({photos:photos("+JSONObject.quote(u.optString("id"))+")})",a->{JSONArray photos=arr(a,"photos");if(photos.length()>0){HorizontalScrollView gallery=new HorizontalScrollView(this);gallery.setHorizontalScrollBarEnabled(false);LinearLayout rail=new LinearLayout(this);gallery.addView(rail);for(int i=0;i<photos.length();i++){ImageView img=new ImageView(this);img.setScaleType(ImageView.ScaleType.CENTER_CROP);img.setBackground(fill(0xffefe3df,12));img.setClipToOutline(true);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(242),dp(144));p.rightMargin=dp(8);rail.addView(img,p);image(img,photos.optString(i));}list.addView(gallery,2,new LinearLayout.LayoutParams(-1,dp(150)));}});
+  if(cat.optBoolean("live"))query("({videos:videos("+JSONObject.quote(u.optString("id"))+")})",a->{JSONArray videos=arr(a,"videos");for(int i=0;i<videos.length();i++){String url=videos.optString(i);int index=i+1;action(list,"वेन्यू वीडियो "+index+" देखें",false,()->open(new Intent(Intent.ACTION_VIEW,Uri.parse(url))));}});
   if(u.optLong("rent")>0)txt(list,"सिर्फ वेन्यू  ·  "+money(u.optLong("rent")),17,RED,8);
   if(!cat.optBoolean("live"))txt(list,"लाइव किराया और उपलब्धता अभी नहीं मिले।",14,RED,8);
   TextView availability=txt(list,"महीनेवार उपलब्धता देखें",14,GREEN,8);

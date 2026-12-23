@@ -39,6 +39,7 @@ window.catalog=(freeze=true)=>{window.freeze=freeze;return ({live,ready,status,v
  venues:venues.map(v=>({id:v.id,name:v.name,address:v.address,capacity:v.capacity||0,min:v.minGuests||1,events:v.events?.length?v.events:EVENTS,rent:rateReady(v,'venue')?v.venuePrice:0}))})};
 window.photo=id=>venue(id)?.media?.find(m=>m.kind==='image'&&safeMedia(m.url))?.url||'';
 window.photos=id=>(venue(id)?.media||[]).filter(m=>m.kind==='image'&&safeMedia(m.url)).map(m=>m.url);
+window.videos=id=>(venue(id)?.media||[]).filter(m=>m.kind==='video'&&typeof m.url==='string'&&m.url.startsWith('https://')).map(m=>m.url);
 const isOpen=date=>c.open!==false&&!String(c.closedDates||'').split(',').map(x=>x.trim()).includes(date);
 const extras=(v,e)=>combinedExtraChoices(v,e,menuRaw?c.masterServices:[]);
 window.info=(id,e,date)=>{const v=venue(id);return {busy:!!v&&booked(slots,id,date,'full'),known:ready&&live&&!!v?.ready,
