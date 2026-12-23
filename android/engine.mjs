@@ -38,19 +38,22 @@ window.catalog=(freeze=true)=>{window.freeze=freeze;return ({live,ready,status,v
  premium:!!c.premium,royal:!!c.royal,events:EVENTS.concat('Bhandara'),
  venues:venues.map(v=>({id:v.id,name:v.name,address:v.address,capacity:v.capacity||0,min:v.minGuests||1,events:v.events?.length?v.events:EVENTS,rent:rateReady(v,'venue')?v.venuePrice:0}))})};
 window.photo=id=>venue(id)?.media?.find(m=>m.kind==='image'&&safeMedia(m.url))?.url||'';
+window.photos=id=>(venue(id)?.media||[]).filter(m=>m.kind==='image'&&safeMedia(m.url)).map(m=>m.url);
+const isOpen=date=>c.open!==false&&!String(c.closedDates||'').split(',').map(x=>x.trim()).includes(date);
 const extras=(v,e)=>combinedExtraChoices(v,e,menuRaw?c.masterServices:[]);
 window.info=(id,e,date)=>{const v=venue(id);return {busy:!!v&&booked(slots,id,date,'full'),known:ready&&live&&!!v?.ready,
  included:v?includedItems(v,e):[],terms:v?bookingTerms(v.terms||[]):[],
  extras:extras(v,e).map(({key,service:s})=>({key,name:s.name,unit:unitOf(s)}))}};
 window.preview=p=>{
  try{
+ if(p.food&&!isOpen(p.date))throw Error('चुनी तारीख पर कैटरिंग बुकिंग उपलब्ध नहीं है।');
  const v=venue(p.id), services=selectedServices(extras(v,p.event),new Map(Object.entries(p.extra)));
  const state={mode:'full',n:p.n,team:'normal',plates:'china',level:p.level,buffet:true},meals=p.meals;
  if(p.food&&!validMeals(meals,p.n,'full'))throw Error('हर भोजन के लिए समय, मेहमान और मेन्यू जाँचें।');
  const q=p.food?scheduledQuote(c,state,meals):null;
  const priced=(!p.food||!!menuRaw)&&(!p.id||rateReady(v,p.food?'complete':'venue'));
  const total=priced?packageBreakdown(v,p.food?'complete':'venue',p.n,services,q?.total||0).total:0;
- return {total,phone,lines:[...(q?[['Standard','Premium','Royal'][q.level],...menuLines(c,meals),...customerServices(q,state)]:[]),...services.map(s=>s.name)],canSend:!!phone&&(!p.food||!!menuRaw)&&(!p.id||ready&&live&&v?.ready&&!booked(slots,p.id,p.date,'full'))}
+ return {total,phone,services,included:v?includedItems(v,p.event):[],terms:v?bookingTerms(v.terms||[]):[],lines:[...(q?[['Standard','Premium','Royal'][q.level],...menuLines(c,meals),...customerServices(q,state)]:[]),...services.map(s=>s.name)],canSend:!!phone&&(!p.food||!!menuRaw)&&(!p.id||ready&&live&&v?.ready&&!booked(slots,p.id,p.date,'full'))}
  }catch(e){return {error:e.message}}
 };
 window.verify=async p=>{
