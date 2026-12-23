@@ -399,10 +399,19 @@ public class Main extends Activity {
    if(a.optLong("total")>0&&getIntent().getBooleanExtra("team_quote",false)){foot("इस अनुमान को बुकिंग में लें",()->{Intent result=new Intent();result.putExtra("venueId",id());result.putExtra("event",event);result.putExtra("date",day);result.putExtra("guests",guests);result.putExtra("name",name);result.putExtra("mobile",mobile);result.putExtra("address",address);result.putExtra("food",food);result.putExtra("menu",lines);result.putExtra("total",a.optLong("total"));result.putExtra("quoteSnapshot",a.toString());setResult(RESULT_OK,result);finish();});return;}
    LinearLayout quick=row(body,5);if(a.optLong("total")>0)action(col(quick,0),"सेव",false,()->saveEstimate(value));
    if(a.optLong("total")>0)action(col(quick,4),"शेयर",false,()->open(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,msg),"शेयर करें")));
-   action(col(quick,4),"रिमाइंडर",false,()->{Calendar d=date();d.add(5,-1);if(d.getTimeInMillis()<System.currentTimeMillis())d=date();open(new Intent(Intent.ACTION_INSERT,CalendarContract.Events.CONTENT_URI).putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME,d.getTimeInMillis()).putExtra(CalendarContract.Events.TITLE,event+" · "+pretty()+" की बुकिंग जाँचें"));});
+   if(a.optLong("total")>0)action(col(quick,4),"PDF",false,()->printEstimate(msg));
+   action(col(quick,4),"याद रखें",false,()->{Calendar d=date();d.add(5,-1);if(d.getTimeInMillis()<System.currentTimeMillis())d=date();open(new Intent(Intent.ACTION_INSERT,CalendarContract.Events.CONTENT_URI).putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME,d.getTimeInMillis()).putExtra(CalendarContract.Events.TITLE,event+" · "+pretty()+" की बुकिंग जाँचें"));});
    if(a.optBoolean("canSend"))foot("WhatsApp पर अनुरोध भेजें",()->{if(day.compareTo(today())<0){toast("नई तारीख चुनें");return;}engine.evaluateJavascript("void verify("+p+")",null);check(0,a.optString("phone"),msg);});
    else action(body,"उपलब्धता के लिए कॉल करें",true,this::dial);
   });
+ }
+ void printEstimate(String value){
+  WebView pdf=new WebView(this);pdf.getSettings().setAllowFileAccess(false);
+  pdf.setWebViewClient(new WebViewClient(){boolean started;
+   public void onPageFinished(WebView w,String url){if(started||isFinishing()||isDestroyed())return;started=true;
+    ((PrintManager)getSystemService(PRINT_SERVICE)).print("Mirzapur Estimate",w.createPrintDocumentAdapter("Mirzapur Estimate"),new PrintAttributes.Builder().build());}
+  });
+  pdf.loadDataWithBaseURL(null,"<meta charset='utf-8'><style>body{font:15px/1.6 sans-serif;padding:25px;color:#342628;white-space:pre-wrap;overflow-wrap:anywhere}h2{color:#971b35;border-bottom:2px solid #daa65d}</style><h2>कैटरिंग अनुमान</h2>"+TextUtils.htmlEncode(value),"text/html","UTF-8",null);
  }
  void check(int n,String phone,String msg){int token=epoch;root.postDelayed(()->{if(epoch!=token)return;query("window.checked||{}",a->{if(a.optBoolean("ok"))open(new Intent(Intent.ACTION_VIEW,Uri.parse("https://wa.me/"+phone+"?text="+Uri.encode(msg))));else if(a.has("error")||n>65)toast(a.optString("error","इंटरनेट जाँचें"));else check(n+1,phone,msg);});},250);}
  void open(Intent i){try{startActivity(i);}catch(Exception e){toast("इस काम के लिए ऐप नहीं मिला");}}
