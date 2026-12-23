@@ -1,5 +1,6 @@
 plugins { id 'com.android.application' version '8.9.2' }
-def projectKey=System.getenv('MCE_ANDROID_PUBLIC_KEY') ?: (file('../firebase-config.js').text =~ /apiKey:\s*"([^"]+)"/)[0][1]
+// Android Firebase client API key from the registered app's google-services.json. Never use the web API key.
+def projectKey='AIzaSyBgyHY-BVMwYDCE8HMKBAsaTZn8-OkSDeA'
 android {
  namespace 'com.mirzapur.catering.nativeapp'
  compileSdk 35
@@ -7,8 +8,8 @@ android {
   applicationId 'com.mirzapur.catering.nativeapp'
   minSdk 24
   targetSdk 35
-  versionCode 9
-  versionName '9.0'
+  versionCode 10
+  versionName '10.0'
   resValue 'string','google_app_id','1:1016787889015:android:83a61c529f528bb797cf72'
   resValue 'string','project_id','mirzapur-home-service'
   resValue 'string','google_api_key',projectKey
