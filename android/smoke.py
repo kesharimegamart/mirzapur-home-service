@@ -1,53 +1,32 @@
-import xml.etree.ElementTree as ET, subprocess as sp,re,time
-def adb(*args):
-    sp.check_call(['adb',*map(str,args)])
-def screen(name):
+import xml.etree.ElementTree as ET
+import subprocess as sp, re, time
+def adb(*a): sp.check_call(['adb',*map(str,a)])
+def page(name):
     time.sleep(2)
     adb('shell','uiautomator','dump','/sdcard/page.xml')
     adb('pull','/sdcard/page.xml','/tmp/'+name+'.xml')
     return ET.parse('/tmp/'+name+'.xml').findall('.//node')
-def tap(node):
-    x,y,a,b=map(int,re.findall(r'\d+',node.get('bounds')))
-    adb('shell','input','tap',(x+a)//2,(y+b)//2)
-def read(nodes):
-    print([n.get('text')[:55] for n in nodes if n.get('text')][:16],flush=True)
-nodes=ET.parse('/tmp/home.xml').findall('.//node')
-read(nodes)
+def tap(n):
+    x,y,x1,y1=map(int,re.findall(r'\d+',n.get('bounds')))
+    adb('shell','input','tap',(x+x1)//2,(y+y1)//2)
 def target(nodes,desc):
-    return next(n for n in nodes if n.get('content-desc')==desc)
-tap(target(nodes,'पसंद में जोड़ें'))
-time.sleep(.4)
-tap(target(nodes,'पसंद'))
-saved=screen('saved')
-assert any('मेरी पसंद' in n.get('text') for n in saved)
-tap(target(saved,'पसंद से हटाएँ'))
-time.sleep(.5)
-tap(target(saved,'मेन्यू'))
-menu=screen('browse')
-assert any('कैटरिंग मेन्यू' in n.get('text') for n in menu)
-tap(target(menu,'होम'))
-nodes=screen('again')
-tap(target(nodes,'कैटरिंग'))
-nodes=screen('details')
-read(nodes)
-fields=[n for n in nodes if n.get('class')=='android.widget.EditText']
-assert len(fields)==4
-for n,t in zip(fields,['TestHall','','Demo','9876543210']):
-    if not t: continue
-    tap(n)
-    time.sleep(.7)
-    adb('shell','input','text',t)
-    time.sleep(.4)
-    if b'mInputShown=true' in sp.check_output(['adb','shell','dumpsys','input_method']): adb('shell','input','keyevent',4)
-    time.sleep(.5)
-nodes=screen('form')
-read(nodes)
-tap(next(n for n in nodes if 'आगे' in n.get('text')))
-nodes=screen('menu')
-read(nodes)
-tap(next(n for n in nodes if n.get('class')=='android.widget.CheckBox'))
-tap(next(n for n in nodes if 'अनुमान देखें' in n.get('text')))
-nodes=screen('quote')
-read(nodes)
-assert any('आपका अनुमान' in n.get('text') for n in nodes)
-print('NATIVE TEST PASSED')
+    return next(n for n in nodes if n.get('content-desc')==desc or n.get('text')==desc)
+def contains(nodes,term):
+    return any(term in (n.get('text') or '') for n in nodes)
+nodes=page('customer')
+assert contains(nodes,'Mirzapur')
+tap(target(nodes,'मेन्यू'))
+nodes=page('menu')
+assert contains(nodes,'कैटरिंग मेन्यू')
+tap(target(nodes,'अनुमान'))
+nodes=page('estimates')
+assert contains(nodes,'मेरे अनुमान')
+tap(target(nodes,'प्रोफाइल'))
+nodes=page('profile')
+assert contains(nodes,'मेरा प्रोफाइल')
+tap(target(nodes,'टीम लॉगिन'))
+nodes=page('team')
+assert contains(nodes,'टीम लॉगिन')
+assert contains(nodes,'सुरक्षित लॉगिन')
+# No production credentials or real booking writes in UI smoke test.
+print('NATIVE CUSTOMER & TEAM LOGIN SMOKE PASSED')

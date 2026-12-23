@@ -2,10 +2,11 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p out/{src,assets}
-cp Main.java Catalogue.java out/src/
-cp ../{banquet.webp,feast-mobile.webp,catering-model.mjs,events-model.mjs,meal-schedule.mjs,venue-packages.mjs,master-services.mjs,generator-policy.mjs,catering-customer-services.mjs} engine.mjs out/assets/
+cp Main.java Catalogue.java TeamActivity.java out/src/
+cp ../{banquet.webp,feast-mobile.webp,catering-mobile.webp,catering-model.mjs,events-model.mjs,meal-schedule.mjs,venue-packages.mjs,master-services.mjs,generator-policy.mjs,catering-customer-services.mjs} engine.mjs out/assets/
 echo '<!doctype html><meta charset="utf-8"><script type="module" src="./engine.mjs"></script>' >out/assets/start.html
 gradle --no-daemon assembleRelease assembleDebug
 cp build/outputs/apk/release/*unsigned.apk out/unsigned.apk
 cp build/outputs/apk/debug/*.apk out/Mirzapur-Catering.apk
 cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" out/
+

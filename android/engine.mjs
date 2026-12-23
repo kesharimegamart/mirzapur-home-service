@@ -33,7 +33,7 @@ async function connect(){
  if(!status&&!menuRaw)status='MENU_EMPTY';
  console.info('Catering server status',status||'LIVE');window.loaded=true;
 }
-window.catalog=(freeze=true)=>{window.freeze=freeze;return ({live,ready,status,menu:!!menuRaw,minimum:c.minimum||50,groups:c.groups,items:c.items.map((x,i)=>({i,name:x.name,group:x.group,enabled:x.enabled&&x.rate>0})).filter(x=>x.enabled),
+window.catalog=(freeze=true)=>{window.freeze=freeze;return ({live,ready,status,menu:!!menuRaw,phone,minimum:c.minimum||50,groups:c.groups,items:c.items.map((x,i)=>({i,name:x.name,group:x.group,enabled:x.enabled&&x.rate>0})).filter(x=>x.enabled),
  premium:!!c.premium,royal:!!c.royal,events:EVENTS.concat('Bhandara'),
  venues:venues.map(v=>({id:v.id,name:v.name,address:v.address,capacity:v.capacity||0,min:v.minGuests||1,events:v.events?.length?v.events:EVENTS,rent:rateReady(v,'venue')?v.venuePrice:0}))})};
 window.photo=id=>venue(id)?.media?.find(m=>m.kind==='image'&&safeMedia(m.url))?.url||'';
@@ -63,3 +63,4 @@ window.verify=async p=>{
  }catch(e){window.checked={error:e.code?'इंटरनेट जाँचें और दोबारा प्रयास करें।':e.message}}
 };
 connect();
+
