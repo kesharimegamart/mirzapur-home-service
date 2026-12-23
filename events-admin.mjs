@@ -222,7 +222,7 @@ function updateCustomTime(){
  const custom=!multi()&&V('bSlot')==='custom';$('customTimeFields').hidden=!custom;for(const id of ['bStartTime','bEndTime']){$(id).disabled=!custom;$(id).required=custom}
  if(custom){try{const t=selectedTiming();set('bTime',t.time);$('customTimeSummary').textContent=t.label;$('bEndTime').setCustomValidity('')}catch(e){$('customTimeSummary').textContent=e.message;$('bEndTime').setCustomValidity(e.message);set('bTime','')}}else{$('bEndTime').setCustomValidity('');$('customTimeSummary').textContent=''}
 }
-function availability(){if(V('bVenue')===OFFSITE_ID){$('bAvailable').textContent='Customer location · confirm catering team availability.';$('bAvailable').classList.remove('error');return}if(!slotsReady){$('bAvailable').textContent='Checking date availability… Final check on save.';$('bAvailable').classList.remove('error');return}const v=venue();if(!v||!V('bDate'))return;let timing;try{timing=selectedTiming()}catch(e){$('bAvailable').textContent=e.message;$('bAvailable').classList.add('error');return}const conflict=rangeDates().find(day=>slotKeys(v.id,day,multi()?"full":reservedSlot(rows.find(b=>b.id===editId),v.id,V('bDate'),timing.time)).some(k=>slots[k]?.booked&&slots[k]?.bookingId!==editId));$('bAvailable').textContent=conflict?conflict+' पहले से बुक है।':v.ready?'तारीख खाली है। सेव करते समय दोबारा जाँच होगी।':'पुरानी बुकिंग की पुष्टि करें।';$('bAvailable').classList.toggle('error',!!conflict)}
+function availability(){if(V('bVenue')===OFFSITE_ID){$('bAvailable').textContent='Customer location · confirm catering team availability.';$('bAvailable').classList.remove('error');return}if(!slotsReady){$('bAvailable').textContent='Checking date availability… Final check on save.';$('bAvailable').classList.remove('error');return}const v=venue();if(!v||!V('bDate'))return;let timing;try{timing=selectedTiming()}catch(e){$('bAvailable').textContent=e.message;$('bAvailable').classList.add('error');return}const conflict=rangeDates().find(day=>slotKeys(v.id,day,"full").some(k=>slots[k]?.booked&&slots[k]?.bookingId!==editId));$('bAvailable').textContent=conflict?conflict+' पहले से बुक है।':v.ready?'तारीख खाली है। सेव करते समय दोबारा जाँच होगी।':'पुरानी बुकिंग की पुष्टि करें।';$('bAvailable').classList.toggle('error',!!conflict)}
 $('bVenue').onchange=applyVenue;$('bEvent').onchange=()=>{syncEventFacilities();serviceChoices();quote()};$('bServices').onchange=e=>{updateExtraInput($('bServices'),e.target);quote()};$('bServices').oninput=e=>{if(e.target.hasAttribute('data-extra-qty'))quote()};for(const id of ['bType','bGuests','bCatering'])$(id).addEventListener('change',quote);$('bCatering').oninput=quote;for(const id of ['bAdvance','bExtras','bCost'])$(id).oninput=calc;
 $('bAmount').oninput=()=>{amountManual=true;calc()};$('bOriginal').oninput=()=>{originalManual=true;if(!amountManual)set('bAmount',N('bOriginal')||'');calc()};$('bDue').oninput=()=>{dueManual=true};
 $('bDate').onchange=()=>{spanUI();if(!editId&&!dueManual)set('bDue',paymentDueDate(V('bDate')));availability()};
@@ -285,8 +285,8 @@ function renderHome(){const a=rows.filter(x=>x.status!=='cancelled'),up=a.filter
 function renderRecords(){const q=V('search').toLowerCase(),filter=V('filter');$('bookingList').innerHTML=rows.filter(b=>(!filter||filter===b.status)&&[b.name,b.mobile,b.venueName,...datesOf(b),b.id,b.createdByName].some(x=>String(x).toLowerCase().includes(q))).sort((a,b)=>b.date.localeCompare(a.date)).map(rec).join('')||'<p class="sub">कोई बुकिंग नहीं मिली।</p>'}
 $('search').oninput=renderRecords;$('filter').onchange=renderRecords;
 let selectedDate='';
-function renderCalendar(){if(!slotsReady){$('adminCalendar').textContent='Checking availability…';$('calendarRecords').textContent='';return}const offsite=V('cVenue')===OFFSITE_ID,v=offsite?OFFSITE_VENUE:venues.find(x=>x.id===V('cVenue'));if(!v)return;const [y,m]=V('cMonth').split('-').map(Number);if(!y||!m)return;const n=new Date(y,m,0).getDate(),start=new Date(y,m-1,1).getDay();$('adminCalendarLegend').textContent=offsite?'Customer Location: date-wise Catering records (no venue blocked).':'हरा = Free • लाल = Booked';$('adminCalendar').innerHTML=['S','M','T','W','T','F','S'].map(x=>'<small style="text-align:center">'+x+'</small>').join('')+Array.from({length:start},()=>'<span></span>').join('')+Array.from({length:n},(_,i)=>{const d=y+'-'+String(m).padStart(2,'0')+'-'+String(i+1).padStart(2,'0');const a=!offsite&&booked(slots,v.id,d,'morning'),b=!offsite&&booked(slots,v.id,d,'evening'),count=offsite?rows.filter(r=>isOffsite(r)&&datesOf(r).includes(d)&&r.status!=='cancelled').length:0;return '<button class="day '+(offsite?'offsite-day':a||b?'busy':'free')+'" data-day="'+d+'">'+(i+1)+(count?'<small>'+count+'</small>':'')+'</button>'}).join('');$('calendarRecords').innerHTML=rows.filter(b=>b.venueId===v.id&&(selectedDate?datesOf(b).includes(selectedDate):datesOf(b).some(day=>day.startsWith(V('cMonth'))))).sort((a,b)=>a.date.localeCompare(b.date)).map(rec).join('')||'<p class="sub">कोई बुकिंग नहीं।</p>'}
-$('cMonth').value=today().slice(0,7);$('cMonth').onchange=$('cVenue').onchange=()=>{selectedDate='';renderCalendar()};$('adminCalendar').onclick=e=>{if(e.target.dataset.day){selectedDate=e.target.dataset.day;renderCalendar()}};
+function renderCalendar(){if(!slotsReady){$('adminCalendar').textContent='Checking availability…';$('calendarRecords').textContent='';return}const offsite=V('cVenue')===OFFSITE_ID,v=offsite?OFFSITE_VENUE:venues.find(x=>x.id===V('cVenue'));if(!v||(!offsite&&!v.ready)){$('adminCalendar').textContent='उपलब्धता की पुष्टि नहीं मिली';$('calendarRecords').textContent='';return}const [y,m]=V('cMonth').split('-').map(Number);if(!y||!m)return;const n=new Date(y,m,0).getDate(),start=new Date(y,m-1,1).getDay();$('adminCalendarLegend').textContent=offsite?'Customer Location: date-wise Catering records (no venue blocked).':'हरा = FREE • लाल = BOOK';$('adminCalendar').innerHTML=['S','M','T','W','T','F','S'].map(x=>'<small style="text-align:center">'+x+'</small>').join('')+Array.from({length:start},()=>'<span></span>').join('')+Array.from({length:n},(_,i)=>{const d=y+'-'+String(m).padStart(2,'0')+'-'+String(i+1).padStart(2,'0');const a=!offsite&&booked(slots,v.id,d,'morning'),b=!offsite&&booked(slots,v.id,d,'evening'),count=offsite?rows.filter(r=>isOffsite(r)&&datesOf(r).includes(d)&&r.status!=='cancelled').length:0;return '<button class="day '+(offsite?'offsite-day':a||b?'busy':'free')+'" data-day="'+d+'">'+(i+1)+(offsite?'':'<small>'+(a||b?'BOOK':'FREE')+'</small>')+(count?'<small>'+count+'</small>':'')+'</button>'}).join('');$('calendarRecords').innerHTML=rows.filter(b=>b.venueId===v.id&&(selectedDate?datesOf(b).includes(selectedDate):datesOf(b).some(day=>day.startsWith(V('cMonth'))))).sort((a,b)=>a.date.localeCompare(b.date)).map(rec).join('')||'<p class="sub">कोई बुकिंग नहीं।</p>'}
+$('cMonth').value=today().slice(0,7);$('cMonth').onchange=$('cVenue').onchange=()=>{selectedDate='';renderCalendar()};$('adminCalendar').onclick=e=>{const cell=e.target.closest('[data-day]');if(cell){selectedDate=cell.dataset.day;renderCalendar()}};
 async function showAgreement(b){activeAgreement=b;$('agreementDetails').open=false;$('agreementText').textContent=agreement(b,b.id);$('agreementSummary').innerHTML='<div class="agreement-top"><b>'+E(b.name)+'</b><span>'+E(b.venueName)+' · '+E(rangeLabel(b))+'</span><small>'+E(b.event)+' · '+E(displayBookingTime(b.time))+' · '+E(b.guests)+' guests</small></div><div class="booking-record-money"><div><small>Total</small><strong>'+money(b.amount+b.extras)+'</strong></div><div><small>Received</small><strong>'+money(b.advance)+'</strong></div><div><small>Due</small><strong>'+money(b.amount+b.extras-b.advance)+'</strong></div></div>';$('sendSms').href='sms:+91'+b.mobile+'?body='+encodeURIComponent(smsMessage(b,b.id));$('messageStatus').textContent='';$('messageHistory').innerHTML=!owner?'':'<details><summary>Payment history</summary>'+ (b.history||[]).filter(h=>h.kind!=='expenses').map(h=>'<p>'+E(h.date||h.recordedAt?.slice(0,10))+' · '+(h.kind==='payment'?money(h.change)+' '+E(h.method)+' · Total ':'Received ')+money(h.received)+' · '+E(h.status)+'</p>').join('')+'</details>';$('agreementModal').showModal()}
 $('closeAgreement').onclick=()=>$('agreementModal').close();$('copyAgreement').onclick=async()=>{try{await navigator.clipboard.writeText($('agreementText').textContent);$('messageStatus').textContent='कॉपी हुआ।'}catch{$('messageStatus').textContent='टेक्स्ट चुनकर कॉपी करें।'}};$('printAgreement').onclick=()=>{$('agreementDetails').open=true;window.print()};
 async function logAgreement(b){try{await f.addDoc(f.collection(db,'eventMessages'),{bookingId:b.id,type:'agreement',status:'whatsapp_opened',createdAt:f.serverTimestamp(),createdBy:user.uid})}catch{}}
@@ -360,8 +360,8 @@ function startSlots(){
   if(session!==epoch)return;
   slotsReady=!s.metadata.fromCache;
   if(slotsReady)slots=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));
-  availability();if(currentPage==='calendar')renderCalendar();if(currentPage==='quote')agentQuote?.refresh();
- },()=>{if(session!==epoch)return;slotsReady=false;unsubSlots=null;availability();if(currentPage==='calendar')renderCalendar();if(currentPage==='quote')agentQuote?.refresh();status('Calendar unavailable. Reopen Calendar to retry.',true)});
+  availability();paintPicker();if(currentPage==='calendar')renderCalendar();if(currentPage==='quote')agentQuote?.refresh();
+ },()=>{if(session!==epoch)return;slotsReady=false;unsubSlots=null;availability();paintPicker();if(currentPage==='calendar')renderCalendar();if(currentPage==='quote')agentQuote?.refresh();status('Calendar unavailable. Reopen Calendar to retry.',true)});
 }
 async function loadWorkspace(session=epoch){
  if(loadingCore||!user||session!==epoch)return;
@@ -610,4 +610,45 @@ $('resetPasswordForm').onsubmit=async e=>{
   $('resetPasswordForm').reset();$('resetPasswordModal').close();teamFeedback('Password reset. Share the new password with the agent privately.');
  }catch{$('resetPasswordFeedback').textContent='Password reset unavailable. Check Owner password or contact support.'}
  finally{$('submitResetPassword').disabled=false}
+};
+
+// The form keeps its ISO input for validation and existing saved bookings.
+const picker=document.createElement('dialog');
+picker.id='venueDatePicker';
+picker.setAttribute('aria-label','वेन्यू की उपलब्धता');
+document.body.appendChild(picker);
+let monthCursor;
+function monthMarkup(year,month,venueId){
+ const first=new Date(year,month-1,1).getDay(),last=new Date(year,month,0).getDate();
+ const days=['रवि','सोम','मंगल','बुध','गुरु','शुक्र','शनि'].map(d=>'<small>'+d+'</small>');
+ for(let i=0;i<first;i++)days.push('<span></span>');
+ for(let n=1;n<=last;n++){
+  const iso=[year,String(month).padStart(2,'0'),String(n).padStart(2,'0')].join('-');
+  const busy=booked(slots,venueId,iso,'full');
+  const other=slotKeys(venueId,iso,'full').some(k=>slots[k]?.booked&&(!editId||slots[k].bookingId!==editId));
+  days.push('<button type="button" data-iso="'+iso+'" class="'+(busy?'taken':'open')+'" '+(other||(!editId&&iso<today())?'disabled':'')+'>'+n+'<small>'+(busy?'BOOK':'FREE')+'</small></button>');
+ }
+ return days.join('');
+}
+function paintPicker(){
+ if(!picker.open)return;
+ const v=venue(),year=monthCursor.getFullYear(),month=monthCursor.getMonth()+1;
+ const ok=slotsReady&&v?.ready&&v.id!==OFFSITE_ID;
+ picker.innerHTML='<header><strong>'+E(v?.name||'वेन्यू चुनें')+'</strong><button type="button" data-close aria-label="बंद करें">×</button></header><div class="shift"><button type="button" data-step="-1" aria-label="पिछला महीना">‹</button><b>'+monthCursor.toLocaleDateString('hi-IN',{month:'long',year:'numeric'})+'</b><button type="button" data-step="1" aria-label="अगला महीना">›</button></div>'+(ok?'<div class="venueGrid">'+monthMarkup(year,month,v.id)+'</div>':'<p>लाइव उपलब्धता नहीं मिली। वेन्यू और कनेक्शन जाँचें।</p>');
+}
+function openVenueDates(e){
+ if(V('bVenue')===OFFSITE_ID)return;
+ e.preventDefault();if(picker.open)return;
+ const [year,month]=(V('bDate')||today()).split('-').map(Number);
+ monthCursor=new Date(year,month-1,1);startSlots();picker.showModal();paintPicker();
+}
+$('bDate').addEventListener('click',openVenueDates);
+$('bDate').addEventListener('keydown',e=>{if([' ','Enter','ArrowDown'].includes(e.key))openVenueDates(e)});
+picker.onclick=e=>{
+ const b=e.target.closest('button');if(!b||b.disabled)return;
+ if(b.hasAttribute('data-close'))return picker.close();
+ if(b.dataset.step){monthCursor.setMonth(monthCursor.getMonth()+Number(b.dataset.step));paintPicker();return}
+ const iso=b.dataset.iso,v=venue();if(!iso||!slotsReady||!v?.ready)return;
+ if(slotKeys(v.id,iso,'full').some(k=>slots[k]?.booked&&(!editId||slots[k].bookingId!==editId)))return paintPicker();
+ set('bDate',iso);picker.close();$('bDate').dispatchEvent(new Event('change',{bubbles:true}));
 };
