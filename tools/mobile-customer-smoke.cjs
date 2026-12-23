@@ -286,6 +286,16 @@ const sdk=(defaults)=>`
    await page.locator('#booking:not([hidden])').waitFor();
    await page.locator('#bVenue').selectOption('mango');
    await page.locator('#bDate').fill('2032-02-28');
+   await page.locator('#bDate').click();
+   const picker=page.locator('#venueDatePicker[open]');
+   await picker.locator('[data-iso="2032-02-28"]').waitFor({timeout:5000});
+   assert.equal(await picker.locator('button[data-iso]').count(),29);
+   assert.ok((await picker.locator('button[data-iso] small').allTextContents()).every(x=>x==='FREE'||x==='BOOK'));
+   await picker.locator('[data-step="1"]').click();
+   assert.equal(await picker.locator('[data-iso]').count(),31);
+   await picker.locator('[data-step="-1"]').click();
+   await picker.locator('[data-iso="2032-02-28"]').click();
+   assert.equal(await picker.count(),0);
    await page.locator('#bDays').selectOption(String(count));
    await page.locator('#spanPanel summary').click();
    await page.locator('#menuDay0').fill('Day one tea');
