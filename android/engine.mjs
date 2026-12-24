@@ -54,7 +54,7 @@ window.preview=p=>{
  const q=p.food?scheduledQuote(c,state,meals):null;
  const priced=(!p.food||!!menuRaw)&&(!p.id||rateReady(v,p.food?'complete':'venue'));
  const total=priced?packageBreakdown(v,p.food?'complete':'venue',p.n,services,q?.total||0).total:0;
- return {total,phone,services,included:v?includedItems(v,p.event):[],terms:v?bookingTerms(v.terms||[]):[],lines:[...(q?[['Standard','Premium','Royal'][q.level],...menuLines(c,meals),...customerServices(q,state)]:[]),...services.map(s=>s.name)],canSend:!!phone&&(!p.food||!!menuRaw)&&(!p.id||ready&&live&&v?.ready&&!booked(slots,p.id,p.date,'full'))}
+ return {total,catering:q?.total||0,phone,services,included:v?includedItems(v,p.event):[],terms:v?bookingTerms(v.terms||[]):[],lines:[...(q?[['Standard','Premium','Royal'][q.level],...menuLines(c,meals),...customerServices(q,state)]:[]),...services.map(s=>s.name)],canSend:!!phone&&(!p.food||!!menuRaw)&&(!p.id||ready&&live&&v?.ready&&!booked(slots,p.id,p.date,'full'))}
  }catch(e){return {error:e.message}}
 };
 window.verify=async p=>{
@@ -68,4 +68,5 @@ window.verify=async p=>{
  }catch(e){window.checked={error:e.code?'इंटरनेट जाँचें और दोबारा प्रयास करें।':e.message}}
 };
 connect();
+
 
