@@ -1,3 +1,4 @@
+import {venueMonth} from './venue-month.mjs?v=27';
 import {GENERATOR_NOTICE,GENERATOR_USAGE,generatorNoteHTML} from './generator-policy.mjs?v=1';
 import {defaults,quote} from './catering-model.mjs?v=5'
 import {mountMealSchedule,scheduledQuote,validMeals,menuLines,mealHeading} from './meal-schedule.mjs?v=2-ranges'
@@ -55,7 +56,7 @@ function validateDetails(){
  $('date').min=today();
  $('date').setCustomValidity(c.closedDates.split(',').map(x=>x.trim()).includes(val('date'))&&val('date')?'Date unavailable.':venueBusy()?'Venue slot booked.':'');
  $('time').setCustomValidity(selectedVenue()&&mealSchedule.count>1&&state.mode!=='staff'&&val('venueSlot')!=='full'?'Choose Full day for multiple meals.':slotMatches()?'':'Start time must match the selected slot.');
- return $('details').checkValidity()&&Number.isSafeInteger(+val('guests'))
+ return val('date')>=today()&&!venueBusy()&&!c.closedDates.split(',').map(x=>x.trim()).includes(val('date'))&&$('details').checkValidity()&&Number.isSafeInteger(+val('guests'))
 }
 
 const today=()=>new Date(Date.now()+19800000).toISOString().slice(0,10)
@@ -161,7 +162,7 @@ function review(){
  $('upgrade').innerHTML=!q.eligible||!(c.premium||c.royal)?(state.mode==='full'?'<p>अपग्रेड के लिए हमारी क्रॉकरी, वेटर व बुफे चुनें।</p>':''):
  '<section class="panel"><h2>Service Upgrade</h2><p>खाने का मेन्यू वही रहेगा। अपनी पसंद की Service चुनें।</p>'+names.map((name,i)=>i===1&&!c.premium||i===2&&!c.royal?'':button((q.level===i?'✓ ':'')+name+'<span>'+upgrades[i]+'</span>','level '+i,i===q.level)).join('')+'</section>'
 }
-function render(){
+var syncMonth;function render(){(syncMonth??=venueMonth($('date'),()=>({venue:selectedVenue(),slots:venueSlots,ready:slotsKnown,closed:String(c.closedDates||'').split(',').map(x=>x.trim())})))();
  const entered=Number(val('guests'));state.n=Number.isSafeInteger(entered)&&entered>0&&entered<=100000?entered:c.minimum;state.mode=val('mode')
  updateVenueUI();const v=selectedVenue(),validExtras=readSelections($('venueExtras'),choices)!==null,minimum=Math.max(c.minimum,v?.minGuests||1);
  $('guests').min=minimum;$('guests').max=v?.capacity||100000;

@@ -1,3 +1,4 @@
+import {venueMonth} from './venue-month.mjs?v=27';
 import {GENERATOR_NOTICE,GENERATOR_USAGE,generatorNoteHTML} from './generator-policy.mjs?v=1';
 import{VENUES,EVENTS,money,today,escape as E,totalFor,booked,wa,safeMedia,rateReady,serviceApplies,bookingTerms}from './events-model.mjs?v=11';
 import{includedItems,combinedExtraChoices,renderExtraChoices,updateExtraInput,readSelections,selectedServices,encodeSelections}from './venue-packages.mjs?v=3-generator';
@@ -13,7 +14,7 @@ function renderFacilities(){const list=includedItems(venue(),V('event'));$('faci
 function renderServices(){choices=combinedExtraChoices(venue(),V('event'),master);renderExtraChoices($('services'),choices);$('servicesDisclosure').hidden=!choices.length;$('services').hidden=!choices.length;if(!choices.length)$('servicesDisclosure').open=false}
 function selection(){return readSelections($('services'),choices)}
 function extras(){const selected=selection();return selected?selectedServices(choices,selected):[]}
-function render(){const v=venue();if(!v)return;const guests=Number(V('guests'))||0,type=V('type'),combined=type!=='venue';
+var syncMonth;function render(){(syncMonth??=venueMonth($('date'),()=>({venue:venue(),slots,ready:connected})))();const v=venue();if(!v)return;const guests=Number(V('guests'))||0,type=V('type'),combined=type!=='venue';
  $('guests').min=combined?Math.max(1,v.minGuests||1):1;$('guests').max=v.capacity||100000;
  $('venueContact').hidden=combined;for(const input of $('venueContact').querySelectorAll('input,textarea'))input.disabled=combined;
  $('packageOptions').hidden=$('facility').hidden&&$('services').hidden;let date=V('date');if(!date)return;

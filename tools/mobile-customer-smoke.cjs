@@ -285,7 +285,7 @@ const sdk=(defaults)=>`
    await page.goto('http://mhs.local/event-admin.html?tab=booking&role='+role);
    await page.locator('#booking:not([hidden])').waitFor();
    await page.locator('#bVenue').selectOption('mango');
-   await page.locator('#bDate').fill('2032-02-28');
+   await page.locator('#bDate').evaluate(el=>{if(el.type!=='text'||!el.readOnly)throw Error('Native picker active');el.value='2032-02-28';el.dispatchEvent(new Event('change',{bubbles:true}))});
    await page.locator('#bDate').click();
    const picker=page.locator('#venueDatePicker[open]');
    await picker.locator('[data-iso="2032-02-28"]').waitFor({timeout:5000});

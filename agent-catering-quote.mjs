@@ -1,3 +1,4 @@
+import {venueMonth} from './venue-month.mjs?v=27';
 import {GENERATOR_NOTICE,GENERATOR_USAGE,generatorNoteHTML} from './generator-policy.mjs?v=1';
 import {quote} from './catering-model.mjs?v=5';
 import {mountMealSchedule,scheduledQuote,validMeals,menuLines,mealHeading} from './meal-schedule.mjs?v=2-ranges';
@@ -90,7 +91,7 @@ export function mountAgentCateringQuote(root,{catalogue,venues,getSlots,onBook,o
   return ['MIRZAPUR CATERING & EVENTS • Estimated Quote',V('aqEvent')+' · '+V('aqDate')+' · '+timing().time,mealLabel()+' · '+r.state.n+' guests',r.venue?.name||V('aqAddress')||'Customer Location',MODES[r.state.mode],...(V('aqName').trim()?['Customer: '+V('aqName').trim()]:[]),...(r.food.length?['','Selected Menu',...r.food]:[]),'','Included Services',...r.services,...(r.venue?['','Venue Facilities',...includedItems(r.venue,V('aqEvent'))]:[]),...(r.extras.length?['','Selected Extra Services',...r.extras.map(x=>x.name)]:[]),'','Service Package: '+PACKAGES[r.q.level],'Total Package Estimate: '+money(r.total.total),GENERATOR_NOTICE+' · '+GENERATOR_USAGE,'Final booking subject to confirmation.'].join('\n');
  }
  function status(text,bad=false){$('aqStatus').textContent=text;$('aqStatus').classList.toggle('error',bad)}
- function render(){
+ var syncMonth;function render(){(syncMonth??=venueMonth($('aqDate'),()=>({venue:venue(),...getSlots(),closed:String(c.closedDates||'').split(',').map(x=>x.trim())})))();
   mealSchedule.sync(Number(V('aqGuests'))||c.minimum,V('aqMeal'));selected=new Set(mealSchedule.ids);result=calculate();
   if(result){
    const level=result.q.level;
