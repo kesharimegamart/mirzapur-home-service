@@ -1,4 +1,4 @@
-import {venueMonth} from './venue-month.mjs?v=27';
+import {venueMonth} from './venue-month.mjs?v=28';
 import {GENERATOR_NOTICE,GENERATOR_USAGE,generatorNoteHTML} from './generator-policy.mjs?v=1';
 import {defaults,quote} from './catering-model.mjs?v=5'
 import {mountMealSchedule,scheduledQuote,validMeals,menuLines,mealHeading} from './meal-schedule.mjs?v=2-ranges'
@@ -16,7 +16,7 @@ let catalogueLive=false,venues=VENUES,venueSlots={},slotsKnown=false,venueLoaded
 const params=new URLSearchParams(location.search),ownEvents=[...EVENTS,'Bhandara'];
 const selectedVenue=()=>venues.find(v=>v.id===val('venueSelect'))||null;
 const getVenueExtras=()=>{const chosen=readSelections($('venueExtras'),choices);return chosen?selectedServices(choices,chosen):[]};
-const venueBusy=()=>{const v=selectedVenue();return !!(v&&val('date')&&booked(venueSlots,v.id,val('date'),val('venueSlot')))};
+const venueBusy=()=>{const v=selectedVenue();return !!(v&&val('date')&&booked(venueSlots,v.id,val('date'),'full'))};
 function eventOptions(event){const v=selectedVenue(),choices=v?.events?.length?v.events:ownEvents;$('event').innerHTML=choices.map(x=>'<option value="'+safe(x)+'">'+safe(x)+'</option>').join('');if(choices.includes(event))$('event').value=event}
 function venueOptions(){
  const previous=val('venueSelect')||(!venueLoaded&&prefill?params.get('venue'):'');
@@ -41,7 +41,7 @@ function updateVenueUI(){
  if(v){
   $('venueAddress').textContent=v.address;
   
-  $('venueAvailability').textContent=venueBusy()?'यह समय बुक है। दूसरा समय चुनें।':slotsKnown&&v.ready&&val('date')?'खाली है · अंतिम पुष्टि बाकी है':'उपलब्धता की पुष्टि बाकी है।';
+  $('venueAvailability').textContent=venueBusy()?'यह तारीख बुक है। दूसरी तारीख चुनें।':slotsKnown&&v.ready&&val('date')?'खाली है · अंतिम पुष्टि बाकी है':'उपलब्धता की पुष्टि बाकी है।';
   $('venueAvailability').classList.toggle('warn',venueBusy());
   $('venueIncluded').innerHTML=[...includedItems(v,val('event')),...bookingTerms(v.terms||[])].map(t=>'<p>'+safe(t)+'</p>').join('');
   $('venueFacilities').hidden=!$('venueIncluded').innerHTML;

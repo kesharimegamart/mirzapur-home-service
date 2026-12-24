@@ -18,7 +18,9 @@ const sdk=(defaults)=>`
 
  export const collection=(db,id)=>({col:id,id});export const query=q=>q;export const where=()=>{};
  export const doc=(db,col,id)=>db.col?{col:db.col,id:col||'test-booking'}:{col,id};
- export const getDocsFromServer=async q=>({metadata:{fromCache:false},docs:(q.col==='eventVenues'?venues:q.col==='eventBookings'?records:q.col==='eventStaffBookings'?staffRecords:[]).map(v=>({id:v.id,data:()=>v}))});
+ const ist=new Date(Date.now()+19800000),bookDay=new Date(Date.UTC(ist.getUTCFullYear(),ist.getUTCMonth()+1,15)).toISOString().slice(0,10);
+ const occupied=[{id:'mango_'+bookDay+'_morning',booked:true,bookingId:'fixture-existing-booking'}];
+ export const getDocsFromServer=async q=>({metadata:{fromCache:false},docs:(q.col==='eventVenues'?venues:q.col==='eventBookings'?records:q.col==='eventStaffBookings'?staffRecords:q.col==='eventSlots'?occupied:[]).map(v=>({id:v.id,data:()=>v}))});
  const value=q=>q.col==="eventSessions"&&q.id==="fixture-user"?{login:123}:q.col==='businessSettings'?{whatsappEnabled:true,serviceWhatsApp:'918810916070'}:q.col==='admins'&&!agent?{active:true}:q.col==='eventTeam'&&agent?team:q.col==='cateringConfig'&&(q.id==='public'||admin&&!agent)?configs[q.id]:undefined;
  export const getDocFromServer=async q=>({exists:()=>value(q)!==undefined,data:()=>value(q),metadata:{fromCache:false}});
  export const onSnapshot=(q,...args)=>{const cb=args.find(x=>typeof x==='function');((q.col==="eventSessions"||q.col==="eventTeam")&&q.id==='fixture-user'?getDocFromServer(q):getDocsFromServer(q)).then(cb);return ()=>{}};
@@ -81,8 +83,14 @@ const sdk=(defaults)=>`
  if(width<=600){assert.ok(layout.header<=60);assert.ok(layout.hero<=240);assert.ok(layout.venuesTop<430);await page.locator('.mobile-nav summary').click();assert.ok(await page.locator('.mobile-nav[open]').count());await page.locator('.mobile-nav summary').click();}
  
  await page.locator('.venue-card').first().getByRole('link',{name:'हॉल / लॉन देखें'}).click();await page.locator('#venue option').first().waitFor({state:'attached'});await page.waitForFunction(()=>document.querySelector('#venue').value==='mango');await page.getByText('Capacity: 300 guests',{exact:true}).waitFor();await check('booking');
- assert.equal(await page.locator('.customer-calendar').getAttribute('open'),null);await page.locator('.customer-calendar summary').click();assert.ok(await page.locator('.customer-calendar[open]').count());assert.ok(await page.locator('#calendar .day').count()>20);await check('calendar');
- await page.locator('.customer-calendar summary').click();
+ assert.equal(await page.locator('#date').getAttribute('type'),'hidden');assert.equal(await page.locator('input[type=date]').count(),0);
+ await page.locator('#datePick').click();const customerPicker=page.locator('dialog[aria-label="वेन्यू की उपलब्धता"][open]');
+ await customerPicker.locator('[data-status="FREE"]').first().waitFor();
+ await customerPicker.getByRole('button',{name:'›',exact:true}).click();
+ const bookedDay=customerPicker.locator('[data-status="BOOK"]');assert.equal(await bookedDay.count(),1);assert.equal(await bookedDay.getAttribute('disabled'),'');
+ const freeDay=customerPicker.locator('[data-status="FREE"]').first();const iso=await freeDay.getAttribute('data-date');assert.ok(iso);await check('calendar');
+ await freeDay.click();assert.equal(await page.locator('#date').inputValue(),iso);assert.equal(await page.locator('#dateLabel').innerText(),iso.split('-').reverse().join('/'));
+ assert.equal(await customerPicker.count(),0);
  
  await page.goto('http://mhs.local/catering.html',{waitUntil:'domcontentloaded'});await page.getByRole('button',{name:'आगे बढ़ें →'}).waitFor();await check('catering');
  await page.locator('#date').fill(new Date(Date.now()+86400000*30).toISOString().slice(0,10));await page.locator('#next').click();await page.locator('#place').fill('Test event location');

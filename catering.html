@@ -15,7 +15,7 @@
 <label>बजट (वैकल्पिक) <input type="number" id="budget" min="1" placeholder="₹"></label>
 <label>कार्यक्रम<select id="event"></select></label>
 <label>भोजन<select id="meal"><option>Dinner</option><option>Lunch</option><option>Breakfast</option><option>Evening Snacks</option><option>Other</option></select></label>
-<label>तारीख<input type="date" required id="date"></label>
+<label>तारीख<input type="text" readonly required id="date"></label>
 <label>शुरू होने का समय<input required type="time" id="time" value="19:00"></label></div>
 <p id="min"></p></div><div id="locationPanel" hidden><h2>जगह और सेवा</h2><label>कार्यक्रम कहाँ है?<select id="venueSelect"><option value="">मेरा घर / दूसरी जगह</option></select></label>
 <div id="venueDetails" hidden><p id="venueAddress"></p><div><label>समय चुनें<select id="venueSlot"><option value="morning">Morning</option><option value="evening" selected>Evening</option><option value="full">Full day</option></select></label></div><p id="venueAvailability" role="status"></p><details id="venueFacilities" hidden><summary>Included Facilities & Terms</summary><div id="venueIncluded"></div></details></div>
@@ -35,6 +35,6 @@
 <button id="copy">Copy Quote</button> <button id="print">Print / PDF</button><p id="feedback" role="status"></p></section></div>
 <p id="notice" role="status"></p>
 </main><footer><div><span id="amount"></span><button class="primary" id="next">Continue →</button></div></footer>
-<script type="module" src="catering.mjs?v=27venue"></script></body></html>
+<script type="module" src="catering.mjs?v=28calendar"></script></body></html>
 
 

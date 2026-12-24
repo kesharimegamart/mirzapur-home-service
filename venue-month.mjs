@@ -1,5 +1,5 @@
 import {booked} from './events-model.mjs?v=8';
-export function venueMonth(field,state){
+export function venueMonth(field,state,{trigger=field,label=null}={}){
  let month,dialog;
  function paint(){
   const {venue,slots,ready,closed}=state();
@@ -21,8 +21,9 @@ export function venueMonth(field,state){
    for(let i=0;i<month.getDay();i++)grid.append(document.createElement('span'));
    for(let i=1;i<=new Date(y,m,0).getDate();i++){
     const day=[y,String(m).padStart(2,'0'),String(i).padStart(2,'0')].join('-'),busy=booked(slots,venue.id,day,'full'),blocked=closed?.includes(day);
-    const b=button(grid,i+'\n'+(busy?'BOOK':blocked?'':'FREE'),()=>{const s=state();if(!s.ready||s.venue?.id!==venue.id||booked(s.slots,venue.id,day,'full')||s.closed?.includes(day))return paint();field.value=day;dialog.close();for(const name of ['input','change'])field.dispatchEvent(new Event(name,{bubbles:true}))},busy?'#ffe0e2':'#daf5e6',busy?'#991c31':'#13583a');
-    b.disabled=busy||blocked||day<field.min;if(blocked||day<field.min)b.style.opacity='.42';if(day===field.value)b.style.outline='2px solid #9a6522'
+    const past=day<field.min,unavailable=past||blocked;
+    const b=button(grid,i+(busy?'\nBOOK':unavailable?'':'\nFREE'),()=>{const s=state();if(!s.ready||day<field.min||s.venue?.id!==venue.id||booked(s.slots,venue.id,day,'full')||s.closed?.includes(day))return paint();field.value=day;dialog.close();for(const name of ['input','change'])field.dispatchEvent(new Event(name,{bubbles:true}))},busy?'#f6c3cc':unavailable?'#f4f1ed':'#daf5e6',busy?'#8c1530':unavailable?'#8c8180':'#13583a');
+    b.disabled=busy||unavailable;b.style.opacity=busy?'1':unavailable?'.7':'1';b.setAttribute('data-date',day);b.setAttribute('data-status',busy?'BOOK':unavailable?'':'FREE');if(day===field.value)b.style.outline='2px solid #9a6522'
    }
   }
   button(dialog,'बंद करें',()=>dialog.close())
@@ -33,6 +34,6 @@ export function venueMonth(field,state){
   dialog=document.createElement('dialog');dialog.setAttribute('aria-label','वेन्यू की उपलब्धता');dialog.style.cssText='box-sizing:border-box;width:min(96vw,420px);max-width:96vw;padding:14px;border:0;border-radius:20px;color:#41182a;background:#fffdfa;margin:auto;max-height:90dvh;overflow:auto';document.body.append(dialog);dialog.onclose=e=>e.target.remove();
   const [y,m]=(field.value||field.min).split('-').map(Number);month=new Date(y,m-1,1);paint();dialog.showModal()
  }
- field.addEventListener('click',show);field.addEventListener('keydown',e=>{if(['Enter',' ','ArrowDown'].includes(e.key))show(e)});
- return ()=>{const active=!!state().venue;field.type=active?'text':'date';field.readOnly=active;if(dialog?.open)paint()}
+ trigger.addEventListener('click',show);if(trigger===field)field.addEventListener('keydown',e=>{if(['Enter',' ','ArrowDown'].includes(e.key))show(e)});
+ return ()=>{const active=!!state().venue;if(trigger===field){field.type=active?'text':'date';field.readOnly=active}else{trigger.disabled=!active;if(label)label.textContent=/^\d{4}-\d{2}-\d{2}$/.test(field.value)?field.value.split('-').reverse().join('/'):'तारीख चुनें'}if(dialog?.open)paint()}
 }
