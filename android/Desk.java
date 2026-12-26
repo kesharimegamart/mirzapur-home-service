@@ -103,7 +103,7 @@ final class Desk {
   a.text(a.main,"कार्यक्रम की तारीख से • रद्द बुकिंग बाहर • बिल में से दर्ज खर्च घटाया गया है।",13,a.MUTE,false);
   TreeMap<String,long[]> months=new TreeMap<>(Collections.reverseOrder());
   for(DocumentSnapshot b:a.bookings)if(active(b)&&s(b,"date").length()>=7){
-   long[] x=months.computeIfAbsent(s(b,"date").substring(0,7),k->new long[5]);x[0]++;x[1]+=a.num(b,"amount")+a.num(b,"extras");x[2]+=a.num(b,"advance");x[3]+=a.num(b,"cost");if(a.num(b,"cost")==0)x[4]++;
+   long[] x=months.computeIfAbsent(s(b,"date").substring(0,7),k->new long[5]);x[0]++;x[1]+=a.num(b,"amount")+a.num(b,"extras");x[2]+=a.num(b,"advance");x[3]+=a.ops.cost(b);if(a.ops.cost(b)==0)x[4]++;
   }
   if(months.isEmpty())a.text(a.main,"कोई बुकिंग नहीं",15,a.MUTE,false);
   months.forEach((k,x)->{
@@ -137,6 +137,11 @@ final class Desk {
   if(lines.isEmpty())a.text(c,"मेन्यू से मात्रा नहीं मिली। नीचे सामान जोड़ें।",14,a.RED,false);
   EditText extra=a.input(c,"अन्य सामान और मात्रा","",android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
   extra.getLayoutParams().height=a.dp(96);
+  if(a.owner)a.button(a.main,"सूची के साथ काम सौंपें",()->{
+   StringBuilder msg=new StringBuilder();for(EditText line:lines)if(!a.value(line).isEmpty())msg.append(a.value(line)).append("\n");msg.append(a.value(extra));
+   if(msg.length()>200){a.line("काम के नोट में 200 अक्षर तक भेजें या लिस्ट शेयर करें");return;}
+   a.ops.choose(b,null,Arrays.asList("किराना"),msg.toString());
+  },false);
   a.button(a.main,"लिस्ट शेयर करें",()->{
    StringBuilder msg=new StringBuilder(a.indian(s(b,"date"))+" • "+s(b,"venueName")+" • अनुमानित खरीद सूची\n");
    for(EditText line:lines)if(!a.value(line).isEmpty())msg.append(a.value(line)).append("\n");
@@ -251,12 +256,12 @@ final class Desk {
   a.run("बिल देख रहे हैं…",()->{a.requireSession();return a.await(ref.get(Source.SERVER));},d->{
    a.status.setVisibility(View.GONE);
    if(!d.exists()){
-    pending=ref;token=a.epoch;
+    if(key.equals("bill")&&!uid().equals(board.getString("actor"))){a.line("एजेंट की फोटो आना बाकी है");return;}pending=ref;token=a.epoch;
     try{a.startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE),823);}catch(Exception e){say("फोटो चुनने वाला ऐप नहीं मिला");}return;
    }
    byte[] bytes=d.getBlob("image").toBytes();ImageView image=new ImageView(a);image.setAdjustViewBounds(true);image.setImageBitmap(decode(bytes));
    AlertDialog.Builder box=new AlertDialog.Builder(a).setTitle("निजी बिल").setView(image).setPositiveButton("बंद करें",null);
-   if(a.owner)box.setNegativeButton("हटाएँ",(di,idx)->new AlertDialog.Builder(a).setMessage("यह बिल हटा दें?").setPositiveButton("हटाएँ",(p,i)->a.run("हटा रहे हैं…",()->{a.requireSession();a.await(ref.delete());return true;},v->a.line("बिल हट गया"))).setNegativeButton("वापस",null).show());
+   if(a.owner&&!key.equals("bill"))box.setNegativeButton("हटाएँ",(di,idx)->new AlertDialog.Builder(a).setMessage("यह बिल हटा दें?").setPositiveButton("हटाएँ",(p,i)->a.run("हटा रहे हैं…",()->{a.requireSession();a.await(ref.delete());return true;},v->a.line("बिल हट गया"))).setNegativeButton("वापस",null).show());
    box.show();
   });
  }

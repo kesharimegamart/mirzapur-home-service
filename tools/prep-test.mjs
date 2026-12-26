@@ -16,7 +16,7 @@ const agent=login('ratan','agent@example.test').firestore(),other=login('other',
 await env.withSecurityRulesDisabled(async ctx=>{
  const db=ctx.firestore();
  await setDoc(d(db,'admins/company'),{active:true});
- await setDoc(d(db,'eventBookings/sample'),{status:'confirmed',venueName:'Mango',event:'Party',date:'2027-01-01'});
+ await setDoc(d(db,'eventBookings/sample'),{guests:100,status:'confirmed',venueName:'Mango',event:'Party',date:'2027-01-01'});
  for(const [id,email] of [['ratan','agent@example.test'],['other','other@example.test']])
  await setDoc(d(db,'eventTeam/'+id),{active:true,name:id,email,role:'staff'});
 });
@@ -50,4 +50,29 @@ await assertFails(deleteDoc(receipt(agent)));
 await assertSucceeds(deleteDoc(receipt(admin)));
 console.log('PASS: private receipt ownership and deletion');
 console.log('PASS: assignment, shared readiness, privacy, own completion, admin read and reopening');
+const brief={date:board.date,venueName:'Mango',event:'Party',time:'',menu:'Rice',guests:100,status:'confirmed'};
+await assertSucceeds(setDoc(d(admin,'eventBrief/sample'),brief));
+await assertFails(setDoc(d(admin,'eventBrief/sample'),{...brief,mobile:'test'}));
+await assertSucceeds(getDocs(collection(other,'eventBrief')));
+await assertFails(getDoc(d(other,'eventBookings/sample')));
+await assertFails(getDocs(collection(guest,'eventBrief')));
+await assertSucceeds(getDocs(collection(other,'eventPrep')));
+const bill={bid:'sample',key,title:'राशन',who:'ratan',name:'ratan',actor:'ratan',author:'ratan',amount:4200,mode:'कैश',kind:'खर्च',photo:true,void:false,at:serverTimestamp(),note:''};
+const row=(db,k='one')=>d(db,'eventLedger/'+k);
+await assertSucceeds(setDoc(row(agent),bill));
+await assertSucceeds(setDoc(row(agent,'two'),{...bill,amount:350}));
+await assertFails(setDoc(row(agent),bill));
+await assertFails(setDoc(row(other,'bad'),{...bill,who:'other',actor:'other',author:'other',name:'other'}));
+await assertFails(setDoc(row(agent,'bad'),{...bill,kind:'एडवांस'}));
+await assertSucceeds(setDoc(row(admin,'advance'),{...bill,kind:'एडवांस',actor:'company',author:'Owner'}));
+await assertFails(getDoc(row(other)));
+await assertSucceeds(getDocs(query(collection(agent,'eventLedger'),where('who','==','ratan'))));
+await assertSucceeds(getDocs(collection(admin,'eventLedger')));
+await assertSucceeds(setDoc(row(agent,'one/receipts/bill'),await photo('ratan')));
+await assertFails(getDoc(row(other,'one/receipts/bill')));
+await assertSucceeds(getDoc(row(admin,'one/receipts/bill')));
+await assertSucceeds(updateDoc(row(admin),{void:true,voidBy:'company',voidAt:serverTimestamp()}));
+await assertSucceeds(setDoc(d(admin,'eventClosing/sample'),{closed:true,at:serverTimestamp(),by:'company'}));
+await assertFails(setDoc(row(agent,'three'),bill));
+console.log('PASS V18');
 }finally{await env.cleanup()}

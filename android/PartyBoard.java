@@ -22,7 +22,7 @@ final class PartyBoard {
  void watch(LinearLayout host,DocumentSnapshot booking,boolean summary){
   stop();int token=a.epoch;String uid=a.user.getUid();
   Query q=a.db.collection("eventPrep");
-  if(!a.owner)q=q.whereArrayContains("members",uid);
+  if(!a.owner&&booking==null)q=q.whereArrayContains("members",uid);
   if(booking!=null)q=q.whereEqualTo(FieldPath.documentId(),booking.getId());
   a.text(host,"तैयारी की स्थिति लोड हो रही है…",13,a.MUTE,false);
   listener=q.addSnapshotListener(MetadataChanges.INCLUDE,(snap,err)->{
@@ -69,7 +69,14 @@ final class PartyBoard {
       if("pending".equals(t.get("state")))a.button(row,"काम शुरू करें",()->change(d,t,"working"),false);
       a.button(row,"✓ काम पूरा हुआ",()->change(d,t,"done"),true);
      }
-     if(a.owner||uid.equals(t.get("uid")))a.button(row,"बिल की फोटो • जोड़ें या देखें",()->a.desk.receipt(d,v(t,"key")),false);
+     DocumentSnapshot target=booking;
+     if(target==null)for(DocumentSnapshot party:a.ops.briefs)if(party.getId().equals(d.getId()))target=party;
+     final DocumentSnapshot party=target;
+     if(party!=null&&(a.owner||uid.equals(t.get("uid")))){
+      a.button(row,"खर्च और बिल",()->a.ops.book(party,t),false);
+      if(a.owner&&!complete)a.button(row,"जिम्मेदारी बदलें",()->a.ops.choose(party,t,Collections.emptyList(),""),false);
+      a.text(row,"पुरानी बिल फोटो",12,a.MUTE,false).setOnClickListener(qv->a.desk.receipt(d,v(t,"key")));
+     }
      if(complete&&a.owner)a.button(row,"दोबारा खोलें",()->change(d,t,"pending"),false);
     }
    }
@@ -90,8 +97,9 @@ final class PartyBoard {
   a.page("पार्टी की तैयारी",true);a.text(a.main,"बाकी काम पहले दिखेंगे • नाम पर अपनी ड्यूटी जाँचें",13,a.MUTE,false);
   if(a.owner){
    if(b==null)a.button(a.main,"＋ बुकिंग चुनकर काम सौंपें",a::records,true);
-   else a.button(a.main,"＋ नया काम सौंपें",()->assign(b),true);
+   else if(!a.ops.closed.contains(b.getId())){a.button(a.main,"＋ काम सौंपें",()->a.ops.choose(b,null,Collections.emptyList(),""),true);a.button(a.main,"पुरानी पार्टी से काम चुनें",()->a.ops.repeat(b),false);}
   }
+  if(b!=null){a.text(a.main,a.str(b,"venueName")+" · "+a.indian(a.str(b,"date")),16,a.INK,true);a.button(a.main,a.owner?"पार्टी का हिसाब":"मेरे खर्च",()->a.ops.book(b,null),false);}
   LinearLayout host=new LinearLayout(a);host.setOrientation(1);a.main.addView(host);watch(host,b,false);
  }
  EditText input(String hint,int limit){
@@ -105,27 +113,7 @@ final class PartyBoard {
  }
  void duty(DocumentSnapshot b){
   if(!a.owner){open(b);return;}
-  String[] roles={"हलवाई","वेटर","सफाई","राशन","डेकोरेशन","लाइट व जनरेटर","अन्य"};
-  new AlertDialog.Builder(a).setTitle("ड्यूटी चुनें").setItems(roles,(d,i)->{open(b);assign(b,roles[i]+" • ");}).show();
- }
- void assign(DocumentSnapshot b){assign(b,"");}
- void assign(DocumentSnapshot b,String initial){
-  a.run("टीम की सूची आ रही है…",()->a.await(a.db.collection("eventTeam").whereEqualTo("active",true).get(Source.SERVER)).getDocuments(),team->{
-   a.status.setVisibility(View.GONE);
-   List<String> ids=new ArrayList<>(),names=new ArrayList<>();ids.add(a.user.getUid());names.add("Owner");
-   for(DocumentSnapshot m:team){ids.add(m.getId());names.add(a.str(m,"name"));}
-   LinearLayout form=a.card(new LinearLayout(a));
-   ((ViewGroup)form.getParent()).removeView(form);
-   EditText task=input("काम • जैसे राशन लाना",80);form.addView(task);task.setText(initial);task.setSelection(task.length());task.setHint("काम, संख्या और समय");
-   Spinner who=new Spinner(a);who.setAdapter(new ArrayAdapter<String>(a,android.R.layout.simple_spinner_dropdown_item,names));form.addView(who,-1,a.dp(52));
-   a.text(form,"इस पार्टी की टीम को सभी काम और नोट दिखेंगे।",13,a.MUTE,false);
-   AlertDialog box=new AlertDialog.Builder(a).setTitle("काम सौंपें").setView(form).setNegativeButton("वापस",null).setPositiveButton("सौंपें",null).show();
-   box.getButton(-1).setOnClickListener(v->{
-    if(a.value(task).isEmpty()){task.setError("काम लिखें");return;}
-    int i=who.getSelectedItemPosition();String key="t"+UUID.randomUUID().toString().replace("-","");
-    box.dismiss();save(a.db.collection("eventPrep").document(b.getId()),b,a.map("key",key,"title",a.value(task),"uid",ids.get(i),"name",names.get(i)),"pending","");
-   });
-  });
+  a.ops.choose(b,null,Collections.emptyList(),"");
  }
  @SuppressWarnings("unchecked")
  void save(DocumentReference ref,DocumentSnapshot booking,Map old,String state,String note){

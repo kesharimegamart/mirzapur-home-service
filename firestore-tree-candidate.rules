@@ -1043,6 +1043,75 @@ match /memberOffers/{id} {
    && request.resource.data.image is bytes && request.resource.data.image.size()>0 && request.resource.data.image.size()<=300000;
   allow delete: if eventAdmin();
  }
+ function v18Open(bid){
+  return get(/databases/$(database)/documents/eventBookings/$(bid)).data.status!='cancelled'
+   && (!exists(/databases/$(database)/documents/eventClosing/$(bid)) || !get(/databases/$(database)/documents/eventClosing/$(bid)).data.closed);
+ }
+ match /eventBrief/{bid} {
+  function same(d){
+   let b=getAfter(/databases/$(database)/documents/eventBookings/$(bid)).data;
+   return (eventAdmin() || (isEventAgent() && b.createdByUid==request.auth.uid))
+    && d.keys().hasOnly(['date','venueName','event','guests','menu','status','time'])
+    && d.date==b.date && d.venueName==b.venueName && d.event==b.event && d.guests==b.guests
+    && d.status==b.status && d.time==b.get('time','') && d.menu is string && d.menu.size()<=20000
+    && !d.menu.matches('(?s).*₹.*') && !d.menu.matches('(?s).*[0-9]{10}.*');
+  }
+  allow read: if eventAdmin() || isEventAgent();
+  allow create,update: if same(request.resource.data);
+ }
+ match /eventPrep/{bid} {
+  allow read: if isEventAgent();
+  allow update: if eventAdmin() && v18Open(bid) && validSwap(request.resource.data,resource.data);
+  function validSwap(d,o){
+   let t=d.tasks[d.last];
+   let prev=o.tasks[d.last];
+   return d.diff(o).affectedKeys().hasOnly(['members','tasks','last']) && d.members is list && d.members.size()<=100
+   && d.tasks.diff(o.tasks).affectedKeys().hasOnly([d.last]) && t.uid in d.members
+   && t.diff(prev).affectedKeys().hasOnly(['uid','name','by','byName','rev','at'])
+   && t.at==request.time && t.rev==prev.rev+1 && t.by==request.auth.uid && t.byName=='Owner'
+   && (t.uid==request.auth.uid?t.name=='Owner':get(/databases/$(database)/documents/eventTeam/$(t.uid)).data.active==true && get(/databases/$(database)/documents/eventTeam/$(t.uid)).data.name==t.name);
+  }
+ }
+ match /eventClosing/{bid} {
+  allow read: if eventAdmin() || isEventAgent();
+  allow create,update: if eventAdmin() && request.resource.data.keys().hasOnly(['closed','at','by'])
+  && request.resource.data.closed is bool && request.resource.data.at==request.time && request.resource.data.by==request.auth.uid;
+ }
+ match /eventCatalog/{id} {
+  allow read,delete: if eventAdmin();
+  allow create,update: if eventAdmin() && request.resource.data.keys().hasOnly(['title']) && request.resource.data.title is string && request.resource.data.title.size()<=80;
+ }
+ match /eventLedger/{id} {
+  function validEntry(d){
+   return d.keys().hasOnly(['bid','key','title','who','name','actor','author','kind','mode','amount','note','at','photo','void'])
+   && d.bid is string && d.bid.matches('^[A-Za-z0-9_-]{1,140}$') && d.key is string && d.key.size()<=80
+   && d.actor==request.auth.uid && d.at==request.time && d.void==false && d.photo is bool
+   && d.amount is int && d.amount>0 && d.amount<=100000000 && d.note is string && d.note.size()<=200
+   && d.kind in ['खर्च','एडवांस','वापसी','उधार चुकाया','बजट'] && d.mode in ['कैश','ऑनलाइन','उधार','Owner']
+   && d.title is string && d.title.size()<=80 && d.who is string && d.name is string && d.name.size()<=100
+   && v18Open(d.bid);
+  }
+  function ownEntry(d){
+   let t=get(/databases/$(database)/documents/eventPrep/$(d.bid)).data.tasks[d.key];
+   return isEventAgent() && d.who==request.auth.uid && t.uid==d.who && d.title==t.title
+    && d.name==t.name && d.author==eventTeamMember().name && d.kind=='खर्च' && d.mode!='Owner';
+  }
+  allow read: if eventAdmin() || (isEventAgent() && resource.data.who==request.auth.uid);
+  allow create: if validEntry(request.resource.data) && ((eventAdmin() && request.resource.data.author=='Owner') || ownEntry(request.resource.data));
+  allow update: if eventAdmin() && v18Open(resource.data.bid) && resource.data.void==false && request.resource.data.void==true
+   && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['void','voidAt','voidBy'])
+   && request.resource.data.voidAt==request.time && request.resource.data.voidBy==request.auth.uid;
+ }
+ match /eventLedger/{id}/receipts/{key} {
+  function mine(){
+   let e=get(/databases/$(database)/documents/eventLedger/$(id)).data;
+   return (eventAdmin() || isEventAgent()) && e.actor==request.auth.uid && e.photo && !e.void;
+  }
+  allow get: if eventAdmin() || mine();
+  allow create: if key=='bill' && mine() && request.resource.data.keys().hasOnly(['image','at','sender'])
+    && request.resource.data.sender==request.auth.uid && request.resource.data.at==request.time
+    && request.resource.data.image is bytes && request.resource.data.image.size()>0 && request.resource.data.image.size()<=300000;
+ }
  match /{document=**}{allow read,write: if false;}
  }
 }
