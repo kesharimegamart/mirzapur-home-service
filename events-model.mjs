@@ -76,9 +76,17 @@ export function readFacility(text){
  const name=m?m[1]:legacy?legacy[2]:value,qty=m?m[2]:legacy?legacy[1]:'';
  return {name,qty,original:value,originalName:name,originalQty:qty};
 }
+// Some legacy venue entries contain only a quantity. Never infer a facility name.
+export function unnamedFacility(text){return /^\p{Nd}+(?:\s*[—–-]\s*\p{Nd}+)?$/u.test(String(text??'').trim());}
+export function facilityDraft(text,historic=false){
+ const row=readFacility(text);
+ if(!unnamedFacility(row.name))return {...row,checked:true};
+ const qty=row.qty||String(row.name).trim();
+ return {...row,name:'',qty,originalName:'',originalQty:qty,checked:historic,needsName:true};
+}
 export function facilityText(row){
  const name=String(row.name||'').trim(),qty=String(row.qty??'').trim();
- if(!name||name.includes('\n')||name.length>300)throw Error('Facility का नाम जाँचें।');
+ if(!name||unnamedFacility(name)||name.includes('\n')||name.length>300)throw Error('Facility का नाम जाँचें।');
  if(qty!==''&&(!/^\d+$/.test(qty)||!Number.isSafeInteger(+qty)||+qty<1||+qty>100000))throw Error('Facility की संख्या 1 से 100000 के बीच रखें।');
  if(row.original&&name===row.originalName&&qty===row.originalQty)return row.original;
  return name+(qty?' — '+Number(qty):'');

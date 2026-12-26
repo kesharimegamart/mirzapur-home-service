@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import{defaults,quote}from './catering-model.mjs';
-import{VENUES,totalFor,packageBreakdown,serviceApplies,rateReady,slotKeys,booked,agreement,validateBooking,wa,safeMedia,bookingTerms,paymentDueDate,readFacility,facilityText,generatorText,readGenerator,customSlot,readCustomTime,displayBookingTime,readUtensil,utensilText,bookingMessage,paymentEntry,reservedSlot}from './events-model.mjs';
+import{VENUES,totalFor,packageBreakdown,serviceApplies,rateReady,slotKeys,booked,agreement,validateBooking,wa,safeMedia,bookingTerms,paymentDueDate,readFacility,facilityText,unnamedFacility,facilityDraft,generatorText,readGenerator,customSlot,readCustomTime,displayBookingTime,readUtensil,utensilText,bookingMessage,paymentEntry,reservedSlot}from './events-model.mjs';
 const v={...VENUES[0],venuePrice:20000,platePrice:300};
 assert.equal(totalFor(v,'venue',100,[{price:5000}]),25000);
 assert.equal(totalFor(v,'complete',100,[{price:5000}]),35000);
@@ -118,3 +118,13 @@ const installment=paymentEntry(b,{amount:1000,date:'2025-01-01',method:'Cash',ui
 assert.equal(installment.change,1000);assert.equal(installment.received,26000);
 assert.throws(()=>paymentEntry(b,{amount:90000,date:'2025-01-01',method:'Cash',uid:'agent'}));
 assert.throws(()=>paymentEntry(b,{amount:-100,date:'2025-01-01',method:'Cash',uid:'agent'}));
+
+assert.equal(facilityDraft('Beautiful Gardens — 2').name,'Beautiful Gardens');
+assert.equal(facilityDraft('40').qty,'40');
+assert.equal(facilityDraft('40').name,'');
+assert.equal(facilityDraft('40').checked,false);
+assert.equal(facilityDraft('40',true).checked,true);
+assert.equal(facilityText({...facilityDraft('40'),name:'Chairs'}),'Chairs — 40');
+assert.equal(unnamedFacility('2 — 1'),true);
+assert.throws(()=>facilityText({name:'40',qty:''}));
+console.log('Legacy facility quantities handled without guessing names');
