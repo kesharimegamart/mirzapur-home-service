@@ -65,8 +65,13 @@ function importCateringQuote(d){
  set('bName',d.name);set('bMobile',d.mobile);set('bAddress',d.venueId?'':d.address);set('bMenu',d.menu.join('\n'));set('bNotes','Meal: '+d.meal+' | Catering: '+d.mode+' | Service Package: '+d.level);
  priorIncluded=includedItems(v,d.event);facilityChoices(d.facilities,false);serviceChoices(d.services);set('bCatering',d.catering);quote();availability();page('booking');bookingFeedback('Catering quote loaded. Confirm customer details, final amount and advance.');
 }
-function page(p){
+let loggingOut=false;
+function rememberTeam(active){try{if(active)localStorage.setItem('mhsTeamActive','1');else localStorage.removeItem('mhsTeamActive')}catch{}}
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+window.addEventListener('popstate',e=>{if(user&&dataReady)page(allowedPage(e.state?.teamPage)?e.state.teamPage:'home',true)});
+function page(p,back=false){
  if(!user||!allowedPage(p))return;
+ if(!back&&dataReady&&p!==currentPage&&p!=='catering')history.pushState({teamPage:p},'',location.href);
  currentPage=p;if(p==='catering'){location.assign('catering-admin.html?panel=1');return}
  mobileNav?.setCurrent(p);
  for(const k of pages)$(k).hidden=!dataReady||k!==p;
@@ -423,8 +428,9 @@ $('eventLogin').onsubmit=async e=>{
  try{freshSignIn=true;await signInWithEmailAndPassword(auth,loginIdentity(V('loginEmail')),V('loginPassword'));set('loginPassword','')}
  catch{freshSignIn=false;loginBusy(false,'Mobile / Email और Password जाँचें।')}
 };
-$('logout').onclick=$('quickLogout').onclick=async()=>{await signOut(auth);location.reload()};
+$('logout').onclick=$('quickLogout').onclick=async()=>{loggingOut=true;try{await signOut(auth);rememberTeam(false);location.replace('./')}catch{loggingOut=false;status('लॉगआउट नहीं हुआ। फिर कोशिश करें।',true)}};
 auth.onAuthStateChanged(async u=>{
+ if(!u){rememberTeam(false);if(loggingOut){$('admin').hidden=true;return}}
  stopDevice?.();stopDevice=null;
  const fresh=!!u&&freshSignIn;
  freshSignIn=false;
@@ -450,7 +456,7 @@ auth.onAuthStateChanged(async u=>{
   if(session!==epoch||auth.currentUser?.uid!==u.uid)return;
   const access=loginRole(role.data(),memberSnap.data(),u.email);
   if(!access)throw Error('Account access is inactive. Contact Owner.');
-  owner=access.owner;teamRole=access.member;user=u;configureRole();
+  owner=access.owner;teamRole=access.member;user=u;rememberTeam(true);history.replaceState({teamPage:'home'},'',location.href);configureRole();
   $('gate').hidden=true;$('admin').hidden=false;document.title=(owner?'Owner':'Agent')+' Dashboard • Mirzapur Catering & Events';
   if(!owner)unsubTeam=f.onSnapshot(f.doc(db,'eventTeam',u.uid),s=>{if(session!==epoch||s.metadata.fromCache)return;const m=s.data();if(!loginRole(null,m,u.email)){signOut(auth);return}teamRole=m;configureRole();if($('bStatus').selectedOptions[0]?.disabled)set('bStatus','pending')},()=>{if(session===epoch)signOut(auth)});
   const tab=new URLSearchParams(location.search).get('tab');page(allowedPage(tab)?tab:'home');
