@@ -264,7 +264,7 @@ public class Main extends Activity {
   ImageView img=new ImageView(this);img.setScaleType(ImageView.ScaleType.CENTER_CROP);hero.addView(img,-1,-1);
   try(InputStream in=getAssets().open("feast-mobile.webp")){img.setImageBitmap(BitmapFactory.decodeStream(in));}catch(Exception ignored){}
   LinearLayout words=new LinearLayout(this);words.setOrientation(1);words.setGravity(Gravity.BOTTOM);words.setPadding(dp(18),dp(12),dp(18),dp(16));words.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xf02d0714,0x992d0714,0x002d0714}));hero.addView(words,-1,-1);
-  label(words,"आपके खास मौके के लिए",20,WHITE,true);label(words,"शानदार कैटरिंग",25,GOLD,true);txt(words,"50+ मेहमान · अपनी जगह या वेन्यू",12,0xffffdfb3,3);
+  label(words,"Mirzapur Catering",22,WHITE,true);label(words,"अपनी पार्टी प्लान करें",21,GOLD,true);txt(words,cat.optInt("minimum",50)+"+ मेहमान · अपनी जगह या वेन्यू",12,0xffffdfb3,3);
   TextView go=new TextView(this);go.setText("अपना मेन्यू बनाएं  →");go.setTextColor(RED);go.setTextSize(14);go.setTypeface(Typeface.DEFAULT_BOLD);go.setGravity(17);go.setBackground(fill(0xffffd778,14));LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(dp(172),dp(38));gp.topMargin=dp(8);words.addView(go,gp);tap(go,"अपना मेन्यू बनाएं",()->begin(null,true));
  }
  void localEstimates(){
@@ -331,6 +331,7 @@ public class Main extends Activity {
  void choose(String title,String[] options,java.util.function.IntConsumer f){new AlertDialog.Builder(this).setTitle(title).setItems(options,(d,i)->f.accept(i)).show();}
  void details(){
   page(1,"कार्यक्रम की जानकारी");info=null;
+  txt(body,"1 / 3    कार्यक्रम    ›    मेन्यू    ›    अनुमान",13,RED,6);
   txt(body,v==null?"आपकी जगह पर कैटरिंग":v.optString("name"),22,INK,9);
   if(v==null)watch(field(body,"कार्यक्रम का पता",address,false),s->address=s);
   String[] options=strings(arr(v==null?cat:v,"events"));
@@ -368,6 +369,7 @@ public class Main extends Activity {
  void time(Meal m,boolean end){String[] t=(end?m.end:m.start).split(":");new TimePickerDialog(this,(x,h,min)->{String s=String.format(Locale.US,"%02d:%02d",h,min);if(end)m.end=s;else m.start=s;menu();},num(t[0]),num(t[1]),false).show();}
  void menu(){
   page(2,"अपना मेन्यू चुनें");Meal m=meals.get(meal);
+  txt(body,"2 / 3    अपना मेन्यू चुनें",13,RED,4);
   if(!cat.optBoolean("menu"))txt(body,"नमूना मेन्यू · लाइव रेट नहीं मिले",15,RED,4);
   if(meals.size()>1){String[] labels=new String[meals.size()];for(int i=0;i<labels.length;i++)labels[i]=(i+1)+" · "+types[meals.get(i).type]+"  ("+meals.get(i).ids.size()+")";
    action(body,"भोजन बदलें  ·  "+labels[meal],false,()->choose("भोजन",labels,i->{meal=i;menu();}));}
@@ -397,7 +399,7 @@ public class Main extends Activity {
    if(a.has("error")){toast(a.optString("error"));return;}
    page(3,"आपका अनुमान");LinearLayout card=box(body,RED,12,5);
    String value=a.optLong("total")>0?money(a.optLong("total")):"रेट की पुष्टि बाकी";
-   txt(card,"कुल अनुमानित खर्च",15,GOLD,0);txt(card,value,23,WHITE,2);
+   txt(card,"3 / 3    कुल अनुमानित खर्च",15,GOLD,0);txt(card,value,23,WHITE,2);
    String desc=event+"  ·  "+pretty()+"\n"+(v==null?address:v.optString("name")+" · पूरा दिन")+"\n"+guests+" मेहमान\n"+name+"  ·  "+mobile;
    txt(box(body,WHITE,15,12),desc,15,INK,0);String lines=TextUtils.join("\n",strings(arr(a,"lines")));
    LinearLayout choices=box(body,WHITE,10,8);

@@ -26,7 +26,7 @@ final class Desk {
  void say(String t){Toast.makeText(a,t,Toast.LENGTH_LONG).show();}
  void home(){
   LinearLayout c=a.card(a.main);
-  a.text(c,"आज का काम",18,a.INK,true);
+  a.text(c,"आज का काम",18,a.INK,true);c.setBackground(a.bg(0xffffefd0,16));
   int count=0,late=0;long due=0;
   for(DocumentSnapshot b:a.bookings)if(active(b)){
    if(today(b))count++;
@@ -35,7 +35,7 @@ final class Desk {
   a.text(c,count+" कार्यक्रम   ·   "+late+" भुगतान बाकी   ·   "+a.money(due),14,a.RED,true);
   LinearLayout r=a.band(c);a.quick(r,"आज और बकाया",this::agenda);a.quick(r,"रिमाइंडर",this::reminders);
   LinearLayout b=a.band(c);a.quick(b,"सहायक",this::assistant);if(a.owner)a.quick(b,"महीने की रिपोर्ट",this::reports);
-  if(a.owner)a.button(c,"बुकिंग बैकअप देखें",this::backups,false);
+  
   String key="notify-"+uid();
   if(!a.getSharedPreferences("prefs17",0).getBoolean(key,false))a.button(c,"काम और भुगतान की सूचना चालू करें",()->{
    if(Build.VERSION.SDK_INT>=33&&a.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){a.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},824);return;}
@@ -84,7 +84,8 @@ final class Desk {
  }
  void reminders(){
   a.page("फॉलो-अप",true);SharedPreferences p=a.getSharedPreferences("follow-"+uid(),0);
-  a.text(a.main,"इस फोन पर • तय समय के बाद अगली जाँच पर सूचना मिलेगी।",13,a.MUTE,false);
+  a.text(a.main,"इस फोन पर • इंटरनेट मिलने पर लगभग हर 30 मिनट में जाँच होगी।",13,a.MUTE,false);
+  a.button(a.main,"नई पूछताछ • कैलेंडर रिमाइंडर",()->a.launch(new Intent(Intent.ACTION_INSERT,android.provider.CalendarContract.Events.CONTENT_URI).putExtra(android.provider.CalendarContract.Events.TITLE,"Catering • Follow-up").putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME,System.currentTimeMillis()+86400000)),false);
   ArrayList<DocumentSnapshot> list=new ArrayList<>(a.bookings);
   list.sort(Comparator.comparingLong(b->p.getLong(b.getId(),Long.MAX_VALUE)));
   for(DocumentSnapshot b:list)if(p.contains(b.getId())&&active(b)){
@@ -118,25 +119,49 @@ final class Desk {
   String menu=s(b,"menu");long n=a.num(b,"guests");
   a.text(a.main,n+" मेहमान   ·   "+s(b,"event"),18,a.INK,true);
   a.fold(a.main,"चुना मेन्यू",menu);
-  a.text(a.main,"मोटा अनुमान • एक सर्विस के लिए। कई भोजन हों तो अलग हिसाब करें। हलवाई से मात्रा पक्की करें।",14,a.MUTE,false);
+  a.text(a.main,"मोटा अनुमान • दर्ज भोजन की संख्या के अनुसार। बिना संख्या वाले मेन्यू पर एक बार का अनुमान। हलवाई से मात्रा पक्की करें।",14,a.MUTE,false);
   String[][] items={{"paneer|पनीर","पनीर","65"},{"rice|chawal|चावल|राइस|बिरयानी|biryani","चावल","55"},{"dal |daal|दाल","दाल","35"},{"आलू|aloo|potato","आलू","70"},{"पूरी|puri|roti|रोटी|paratha|पराठ","आटा","85"},{"naan|नान|भटूर|bhatur","मैदा","80"},{"chole|छोले|चना","चना","55"},{"noodle|नूडल|चाउमीन","नूडल्स","50"},{"soup|सूप","सूप मिक्स","10"},{"coffee|कॉफी|tea|चाय","दूध (लीटर)","90"},{"दही|raita|रायता|curd","दही","70"},{"salad|सलाद","सलाद की सब्जी","60"},{"mix veg|मिक्स वेज","मिक्स सब्जी","90"},{"gulab jamun|गुलाब जामुन","गुलाब जामुन (पीस)","2000"},{"ice cream|आइसक्रीम","आइसक्रीम (लीटर)","100"}};
   LinearLayout c=a.card(a.main);ArrayList<EditText> lines=new ArrayList<>();
-  for(String[] row:items)if(java.util.regex.Pattern.compile(row[0],2).matcher(menu).find()){
+  for(String[] row:items){
+   java.util.regex.Pattern product=java.util.regex.Pattern.compile(row[0],2);
+   long portions=0,group=n;boolean used=false;
+   for(String line:menu.split("\\n")){
+    java.util.regex.Matcher m=java.util.regex.Pattern.compile("([0-9]{1,6})\\s+(guests|मेहमान)\\s*$",2).matcher(line);
+    if(m.find()){group=Long.parseLong(m.group(1));used=false;continue;}
+    if(!used&&product.matcher(line).find()){used=true;portions+=group;}
+   }
+   if(portions==0)continue;
    String unit=row[1].contains("(")?"":" (kg)";String item=row[1]+unit;
-   lines.add(a.input(c,"मात्रा बदल सकते हैं",item+" • "+String.format(Locale.US,"%.2f",n*Double.parseDouble(row[2])/1000),1));
+   lines.add(a.input(c,"मात्रा बदल सकते हैं",item+" • "+String.format(Locale.US,"%.2f",portions*Double.parseDouble(row[2])/1000),1));
   }
   if(lines.isEmpty())a.text(c,"मेन्यू से मात्रा नहीं मिली। नीचे सामान जोड़ें।",14,a.RED,false);
   EditText extra=a.input(c,"अन्य सामान और मात्रा","",android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+  extra.getLayoutParams().height=a.dp(96);
   a.button(a.main,"लिस्ट शेयर करें",()->{
    StringBuilder msg=new StringBuilder(a.indian(s(b,"date"))+" • "+s(b,"venueName")+" • अनुमानित खरीद सूची\n");
    for(EditText line:lines)if(!a.value(line).isEmpty())msg.append(a.value(line)).append("\n");
    a.launch(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,msg.append(a.value(extra)).toString()),"सूची भेजें"));
   },true);
  }
+ EditText voiceField;int voicePage;
+ void speech(Intent data){
+  if(data==null||voiceField==null||voicePage!=a.epoch)return;
+  ArrayList<String> words=data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
+  if(words!=null&&!words.isEmpty())voiceField.setText(words.get(0));voiceField=null;
+ }
  void assistant(){
   a.page("बुकिंग सहायक",true);LinearLayout c=a.card(a.main);
   a.text(c,"नाम या मोबाइल से हिसाब खोजें। आज, कल, बकाया, खर्च, चेकलिस्ट या मेन्यू के बारे में पूछें।",14,a.MUTE,false);
   EditText q=a.input(c,"आपका सवाल","",1);
+  a.button(c,"बोलकर पूछें",()->{
+   voiceField=q;voicePage=a.epoch;
+   Intent request=new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,"hi-IN")
+    .putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
+   try{a.startActivityForResult(request,825);}catch(Exception e){say("फोन पर वॉइस सुविधा उपलब्ध नहीं है। सवाल लिखें।");}
+  },false);
+  a.text(c,"फोन की वॉइस सेवा इस्तेमाल होगी। निजी जानकारी न बोलें।",12,a.MUTE,false);
   LinearLayout results=new LinearLayout(a);results.setOrientation(1);
   a.button(c,"पूछें",()->{
    results.removeAllViews();String query=a.value(q).toLowerCase(Locale.ROOT);
@@ -153,7 +178,7 @@ final class Desk {
    int intent=IntentModel.predict(query);
    if(intent==0){a.prep.open(null);return;}
    if(intent==1&&a.owner){reports();return;}
-   if(intent==2){a.newBooking();return;}
+   if(intent==2){java.util.regex.Matcher qty=java.util.regex.Pattern.compile("[0-9]{2,5}").matcher(query);if(qty.find())a.quoteCount=Integer.parseInt(qty.group());a.newBooking();return;}
    if(intent==3){reminders();return;}
    if(intent<4){a.text(results,"नाम या तारीख के बारे में फिर पूछें।",14,a.RED,false);return;}
    for(DocumentSnapshot b:a.bookings)if(active(b)&&(intent==4?today(b):intent==5?tomorrow.equals(s(b,"date")):debt(b)>0)){
