@@ -8,8 +8,8 @@ android {
   applicationId 'com.mirzapur.catering.nativeapp'
   minSdk 24
   targetSdk 35
-  versionCode 23
-  versionName '23.0'
+  versionCode 24
+  versionName '24.0'
   resValue 'string','google_app_id','1:1016787889015:android:83a61c529f528bb797cf72'
   resValue 'string','project_id','mirzapur-home-service'
   resValue 'string','google_api_key',projectKey
@@ -24,6 +24,7 @@ android {
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 dependencies {
+ implementation 'com.google.zxing:core:3.5.3'
  implementation 'com.google.guava:guava:33.4.8-android'
  implementation 'androidx.work:work-runtime:2.10.1'
  implementation platform('com.google.firebase:firebase-bom:34.4.0')
