@@ -41,13 +41,33 @@ public final class Alerts extends Worker {
    boolean owner=Boolean.TRUE.equals(Tasks.await(db.collection("admins").document(uid).get(Source.SERVER),20,TimeUnit.SECONDS).getBoolean("active"));
    Query q=db.collection("eventPrep");if(!owner)q=q.whereArrayContains("members",uid);
    long latest=0;int pending=0;
+   SharedPreferences state=c.getSharedPreferences("desk24-"+uid,0);
+   boolean ready=state.getBoolean("ready",false);
+   SharedPreferences.Editor next=state.edit();
+   Map<String,String> dates=new HashMap<>();
+   SimpleDateFormat fmt=new SimpleDateFormat("yyyy-MM-dd",Locale.US);fmt.setTimeZone(TimeZone.getTimeZone("Asia/Kolkata"));String now=fmt.format(new Date()),soon=fmt.format(new Date(System.currentTimeMillis()+86400000L));
+   for(DocumentSnapshot booking:Tasks.await(db.collection(owner?"eventBookings":"eventStaffBookings").get(Source.SERVER),25,TimeUnit.SECONDS)){
+    String bid=booking.getId(),amount=String.valueOf(booking.get("advance")),prior=state.getString("paid"+bid,null);
+    if(!"cancelled".equals(booking.getString("status"))){
+     if(ready&&prior==null)notifyOnce(c,uid,"new"+bid,"1","नई बुकिंग आई है। रिकॉर्ड देखें।");
+     if(owner&&prior!=null&&!prior.equals(amount))notifyOnce(c,uid,"paid"+bid,amount,"बुकिंग का भुगतान अपडेट हुआ।");
+     if("confirmed".equals(booking.getString("status")))dates.put(bid,booking.getString("date"));
+    }
+    next.putString("paid"+bid,amount);
+   }
    for(DocumentSnapshot doc:Tasks.await(q.get(Source.SERVER),25,TimeUnit.SECONDS)){
-    for(Object value:((Map)doc.get("tasks")).values()){
+    for(Object taskKey:((Map)doc.get("tasks")).keySet()){Object value=((Map)doc.get("tasks")).get(taskKey);
      Map task=(Map)value;if(!owner&&!uid.equals(task.get("uid")))continue;
-     if(!"done".equals(task.get("state")))pending++;
+     String tid=doc.getId()+":"+taskKey+":"+task.get("name")+":"+task.get("uid"),date=dates.get(doc.getId());
+     boolean done="done".equals(task.get("state"));
+     if(!done){pending++;if(!owner&&!state.contains(tid))notifyOnce(c,uid,"assigned"+tid,"1","आपको नया काम मिला है। मेरी ड्यूटी देखें।");
+     if(date!=null&&date.compareTo(soon)<=0)notifyOnce(c,uid,"due"+tid,now,date.compareTo(now)<0?"कार्यक्रम की तारीख बीत गई। काम जाँचें।":"पार्टी नजदीक है। बाकी काम देखें।");}
+     if(owner&&done&&state.contains(tid)&&!state.getBoolean(tid,false))notifyOnce(c,uid,"done"+tid,String.valueOf(task.get("at")),"टीम ने काम पूरा किया।");
+     next.putBoolean(tid,done);
      latest=Math.max(latest,((com.google.firebase.Timestamp)task.get("at")).toDate().getTime());
     }
    }
+   next.putBoolean("ready",true).apply();
    if(owner){
     Map<String,Long> budgets=new HashMap<>(),costs=new HashMap<>(),when=new HashMap<>();
     for(DocumentSnapshot d:Tasks.await(db.collection("eventLedger").get(Source.SERVER),25,TimeUnit.SECONDS)){
