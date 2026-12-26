@@ -834,7 +834,7 @@ match /memberOffers/{id} {
  function eventProjectionMatches(p,b){
    return !p.keys().hasAny(['cost','history','original']) && p.diff(b).affectedKeys().hasOnly(['cost','history','original']);
  }
- function eventProjectionSynced(id,b){return !eventCreator(b) || (existsAfter(/databases/$(database)/documents/eventStaffBookings/$(id)) && eventProjectionMatches(getAfter(/databases/$(database)/documents/eventStaffBookings/$(id)).data,b));}
+ function eventProjectionSynced(id,b){return (!eventCreator(b) && eventAdmin()) || (existsAfter(/databases/$(database)/documents/eventStaffBookings/$(id)) && eventProjectionMatches(getAfter(/databases/$(database)/documents/eventStaffBookings/$(id)).data,b));}
  function eventAgentOwnBooking(id){return isEventAgent() && exists(/databases/$(database)/documents/eventStaffBookings/$(id)) && get(/databases/$(database)/documents/eventStaffBookings/$(id)).data.createdByUid==request.auth.uid;}
  function agentSlotConfirmed(bid,b,key){return existsAfter(/databases/$(database)/documents/eventSlots/$(key)) && getAfter(/databases/$(database)/documents/eventSlots/$(key)).data.bookingId==bid && getAfter(/databases/$(database)/documents/eventSlots/$(key)).data.booked==true;}
  function validOffsiteBooking(b){return b.venueId=='customer-location' && b.venueName=='Customer Location' && b.type=='complete' && b.address is string && b.address.size()>0 && b.slot=='full';}
@@ -936,7 +936,7 @@ match /memberOffers/{id} {
      && (!('days' in request.resource.data) || request.resource.data.days==resource.data.get('days',[]) && request.resource.data.venueId==resource.data.venueId && resource.data.status in ['confirmed','completed'] || !(request.resource.data.status in ['confirmed','completed']) || validOffsiteBooking(request.resource.data) || getAfter(/databases/$(database)/documents/eventSlots/$(request.resource.data.venueId+'_'+request.resource.data.date+'_morning')).data.updatedAt==request.time && getAfter(/databases/$(database)/documents/eventSlots/$(request.resource.data.venueId+'_'+request.resource.data.date+'_evening')).data.updatedAt==request.time && agentSlotsReady(id,request.resource.data))
      && sameEventCreator(request.resource.data,resource.data) && eventProjectionSynced(id,request.resource.data)
      && ((request.resource.data.venueId==resource.data.venueId && request.resource.data.date==resource.data.date) || request.resource.data.slot=='full')
-     && (eventAdmin() || (isEventAgent() && eventProjectionMatches(getAfter(/databases/$(database)/documents/eventStaffBookings/$(id)).data,request.resource.data) && validAgentPayment(request.resource.data,resource.data)));
+     && (eventAdmin() || (isEventAgent() && validAgentPayment(request.resource.data,resource.data)));
    allow delete: if false;
    function validAgentPayment(d,old){
      let p=d.history[d.history.size()-1];
