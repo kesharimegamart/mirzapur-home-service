@@ -241,7 +241,7 @@ try{
  await assertFails(staffBook(manager,'offsite-forged-lock',off));
  await assertFails(staffBook(staff,'offsite-confirm',{...off,createdByUid:'event-staff',createdByName:'Test Staff',createdByRole:'staff',updatedBy:'event-staff'},{lock:false}));
  await assertSucceeds(getDoc(d(manager,'eventStaffBookings/offsite-one')));
- await assertFails(getDoc(d(staff,'eventStaffBookings/offsite-one')));
+ await assertSucceeds(getDoc(d(staff,'eventStaffBookings/offsite-one')));
  await assertFails(getDoc(d(guest,'eventStaffBookings/offsite-one')));
  await assertFails(getDoc(d(guest,'eventBookings/offsite-one')));
  await assertSucceeds(getDoc(d(admin,'eventBookings/offsite-one')));
@@ -252,9 +252,9 @@ try{
  await assertFails(getDoc(d(manager,'eventBookings/staff-booking')));
  await assertSucceeds(getDoc(d(admin,'eventBookings/staff-booking')));
  await assertSucceeds(getDoc(d(manager,'eventStaffBookings/staff-booking')));
- await assertFails(getDoc(d(staff,'eventStaffBookings/staff-booking')));
+ await assertSucceeds(getDoc(d(staff,'eventStaffBookings/staff-booking')));
  await assertFails(getDoc(d(guest,'eventStaffBookings/staff-booking')));
- await assertFails(getDocs(collection(manager,'eventStaffBookings')));
+ await assertSucceeds(getDocs(collection(manager,'eventStaffBookings')));
  await assertSucceeds(getDocs(query(collection(manager,'eventStaffBookings'),where('createdByUid','==','event-manager'))));
  await assertFails(updateDoc(d(manager,'eventBookings/staff-booking'),{status:'cancelled',updatedAt:serverTimestamp(),updatedBy:'event-manager'}));
  await assertFails(updateDoc(d(manager,'eventStaffBookings/staff-booking'),{status:'cancelled'}));

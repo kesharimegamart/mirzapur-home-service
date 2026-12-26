@@ -29,7 +29,7 @@ function newCreator(){return owner?{createdByUid:user.uid,createdByName:'Owner A
 function allowedPage(p){return owner?pages.includes(p):staffPages.includes(p)}
 function configureRole(){
  document.querySelectorAll('[data-owner]').forEach(x=>x.hidden=!owner);
- $('roleIdentity').textContent=owner?'Owner Admin':teamRole.name+' · '+(teamRole.role==='manager'?'Manager':'Booking Staff');
+ $('roleIdentity').textContent=owner?'Owner Admin':teamRole.name+' · '+'Agent';
  mobileNav=mountEventNavigation($('mobileNavigation'),{owner,quotes:true,current:currentPage,onNavigate:p=>{if(dataReady&&p==='booking'&&(currentPage!=='booking'||editId))reset();page(p)}});
  for(const option of $('bStatus').options){const allowed=owner||option.value==='pending'||(option.value==='confirmed'&&teamRole.canConfirm);option.disabled=!allowed;option.hidden=!allowed}
  $('zeroAdvanceHint').hidden=!owner;
@@ -277,7 +277,7 @@ $('bookingForm').onsubmit=async e=>{
  const history=[...(old?.history||[])];if(owner&&(!old||old.advance!==b.advance||old.amount!==b.amount||old.extras!==b.extras||old.status!==b.status))history.push({recordedAt:new Date().toISOString(),received:b.advance,change:b.advance-(old?.advance||0),amount:b.amount,extras:b.extras,status:b.status});if(history.length>500)throw Error('बुकिंग हिस्ट्री सीमा पूरी।');
  const stamp=f.serverTimestamp(),record={...b,...(old?creator(old):newCreator()),history,createdAt:old?.createdAt||stamp,updatedAt:stamp,updatedBy:user.uid};
  tx.set(ref,record);
- if(isStaffBooking(record))tx.set(f.doc(db,'eventStaffBookings',ref.id),staffProjection(record));
+ tx.set(f.doc(db,'eventStaffBookings',ref.id),staffProjection(record));
  });
  saved={...b,id:ref.id,...(editId?creator(rows.find(x=>x.id===editId)):newCreator())};status('बुकिंग सेव हुई।');
  try{
@@ -299,13 +299,13 @@ function bookedBy(b){
  return '<div class="booking-audit"><span>Booked by <b>'+E(b.createdByName||'Previous booking')+'</b></span>'+(when?'<small>'+E(when)+'</small>':'')+'</div>';
 }
 function rec(b){const report=owner?expenseReport(b):null,expenseLabel=!owner?'':report.finalized?'Profit: '+money(b.amount+b.extras-b.cost):report.recorded?'Recorded Cost: '+money(b.cost):'Expenses pending';const total=b.amount+b.extras,due=total-b.advance,label={confirmed:b.advance===0?'Confirmed · बिना एडवांस':'Confirmed',pending:'Pending',completed:'Completed',cancelled:'Cancelled'}[b.status]||b.status;return '<article class="booking-record"><header><div><b>'+E(b.name)+'</b><small>'+E(b.venueName)+(isOffsite(b)&&b.address?' · '+E(b.address):'')+'</small></div><span class="tag '+(b.status==='pending'?'wait':b.status==='cancelled'?'busy':'')+'">'+E(label)+'</span></header><div class="booking-record-meta">'+E(rangeLabel(b))+' · '+E(b.event)+' · '+E(b.guests)+' guests<br>'+E(displayBookingTime(b.time))+' · '+E(b.mobile)+'</div><div class="booking-record-money"><div><small>Total</small><strong>'+money(total)+'</strong></div><div><small>Received</small><strong>'+money(b.advance)+'</strong></div><div><small>Due</small><strong>'+money(due)+'</strong></div></div>'+(b.dueDate&&due>0?'<p class="booking-record-due">Payment due: '+E(b.dueDate)+'</p>':'')+bookedBy(b)+(owner?'<p class="expense-card-note">'+E(expenseLabel)+'</p>':'')+'<div class="actions">'+(!owner||b.status==='cancelled'?'':'<button data-work="'+E(b.id)+'">तैयारी</button>')+(due>0&&b.status!=='cancelled'?'<button data-action="payment" data-booking="'+E(b.id)+'">+ Payment</button>':'')+(owner?'<button data-booking="'+E(b.id)+'" data-action="edit">Edit</button>':'')+'<button class="secondary" data-booking="'+E(b.id)+'">Agreement</button>'+(owner?'<button class="secondary" data-booking="'+E(b.id)+'" data-action="expenses">Expenses</button>':'')+'</div></article>'}
-function renderHome(){const a=rows.filter(x=>x.status!=='cancelled'),up=a.filter(x=>datesOf(x).at(-1)>=today()&&x.status==='confirmed').sort((a,b)=>a.date.localeCompare(b.date));$('metrics').innerHTML=[['कुल बुकिंग',a.length],['आज',up.filter(b=>datesOf(b).includes(today())).length],['जमा',money(a.reduce((s,b)=>s+b.advance,0))],['बकाया',money(a.reduce((s,b)=>s+b.amount+b.extras-b.advance,0))]].map(([t,v])=>'<div class="metric"><span>'+t+'</span><strong>'+v+'</strong></div>').join('');$('todayBookings').innerHTML=up.filter(b=>datesOf(b).includes(today())).map(rec).join('');$('todayPanel').hidden=!$('todayBookings').childElementCount;$('upcoming').innerHTML=up.filter(b=>b.date>today()).slice(0,8).map(rec).join('')||'<p class="sub">कोई आगामी कन्फर्म बुकिंग नहीं।</p>'}
+function renderHome(){const a=rows.filter(x=>x.status!=='cancelled'),up=a.filter(x=>datesOf(x).at(-1)>=today()&&x.status==='confirmed').sort((a,b)=>a.date.localeCompare(b.date));$('metrics').innerHTML=[['कुल बुकिंग',a.length],['आज',up.filter(b=>datesOf(b).includes(today())).length],['जमा',money(a.reduce((s,b)=>s+b.advance,0))],['बकाया',money(a.reduce((s,b)=>s+b.amount+b.extras-b.advance,0))]].slice(0,owner?4:2).map(([t,v])=>'<div class="metric"><span>'+t+'</span><strong>'+v+'</strong></div>').join('');$('todayBookings').innerHTML=up.filter(b=>datesOf(b).includes(today())).map(rec).join('');$('todayPanel').hidden=!$('todayBookings').childElementCount;$('upcoming').innerHTML=up.filter(b=>b.date>today()).slice(0,8).map(rec).join('')||'<p class="sub">कोई आगामी कन्फर्म बुकिंग नहीं।</p>'}
 function renderRecords(){const q=V('search').toLowerCase(),filter=V('filter');$('bookingList').innerHTML=rows.filter(b=>(!filter||filter===b.status)&&[b.name,b.mobile,b.venueName,...datesOf(b),b.id,b.createdByName].some(x=>String(x).toLowerCase().includes(q))).sort((a,b)=>b.date.localeCompare(a.date)).map(rec).join('')||'<p class="sub">कोई बुकिंग नहीं मिली।</p>'}
 $('search').oninput=renderRecords;$('filter').onchange=renderRecords;
 let selectedDate='';
 function renderCalendar(){if(!slotsReady){$('adminCalendar').textContent='Checking availability…';$('calendarRecords').textContent='';return}const offsite=V('cVenue')===OFFSITE_ID,v=offsite?OFFSITE_VENUE:venues.find(x=>x.id===V('cVenue'));if(!v||(!offsite&&!v.ready)){$('adminCalendar').textContent='उपलब्धता की पुष्टि नहीं मिली';$('calendarRecords').textContent='';return}const [y,m]=V('cMonth').split('-').map(Number);if(!y||!m)return;const n=new Date(y,m,0).getDate(),start=new Date(y,m-1,1).getDay();$('adminCalendarLegend').textContent=offsite?'Customer Location: date-wise Catering records (no venue blocked).':'हरा = FREE • लाल = BOOK';$('adminCalendar').innerHTML=['S','M','T','W','T','F','S'].map(x=>'<small style="text-align:center">'+x+'</small>').join('')+Array.from({length:start},()=>'<span></span>').join('')+Array.from({length:n},(_,i)=>{const d=y+'-'+String(m).padStart(2,'0')+'-'+String(i+1).padStart(2,'0');const a=!offsite&&booked(slots,v.id,d,'morning'),b=!offsite&&booked(slots,v.id,d,'evening'),count=offsite?rows.filter(r=>isOffsite(r)&&datesOf(r).includes(d)&&r.status!=='cancelled').length:0;return '<button class="day '+(offsite?'offsite-day':a||b?'busy':'free')+'" data-day="'+d+'">'+(i+1)+(offsite?'':'<small>'+(a||b?'BOOK':'FREE')+'</small>')+(count?'<small>'+count+'</small>':'')+'</button>'}).join('');$('calendarRecords').innerHTML=rows.filter(b=>b.venueId===v.id&&(selectedDate?datesOf(b).includes(selectedDate):datesOf(b).some(day=>day.startsWith(V('cMonth'))))).sort((a,b)=>a.date.localeCompare(b.date)).map(rec).join('')||'<p class="sub">कोई बुकिंग नहीं।</p>'}
 $('cMonth').value=today().slice(0,7);$('cMonth').onchange=$('cVenue').onchange=()=>{selectedDate='';renderCalendar()};$('adminCalendar').onclick=e=>{const cell=e.target.closest('[data-day]');if(cell){selectedDate=cell.dataset.day;renderCalendar()}};
-async function showAgreement(b){activeAgreement=b;$('agreementDetails').open=false;$('agreementText').textContent=agreement(b,b.id);$('agreementSummary').innerHTML='<div class="agreement-top"><b>'+E(b.name)+'</b><span>'+E(b.venueName)+' · '+E(rangeLabel(b))+'</span><small>'+E(b.event)+' · '+E(displayBookingTime(b.time))+' · '+E(b.guests)+' guests</small></div><div class="booking-record-money"><div><small>Total</small><strong>'+money(b.amount+b.extras)+'</strong></div><div><small>Received</small><strong>'+money(b.advance)+'</strong></div><div><small>Due</small><strong>'+money(b.amount+b.extras-b.advance)+'</strong></div></div>';$('sendSms').href='sms:+91'+b.mobile+'?body='+encodeURIComponent(smsMessage(b,b.id));$('messageStatus').textContent='';$('messageHistory').innerHTML=!owner?'':'<details><summary>Payment history</summary>'+ (b.history||[]).filter(h=>h.kind!=='expenses').map(h=>'<p>'+E(h.date||h.recordedAt?.slice(0,10))+' · '+(h.kind==='payment'?money(h.change)+' '+E(h.method)+' · Total ':'Received ')+money(h.received)+' · '+E(h.status)+'</p>').join('')+'</details>';$('agreementModal').showModal()}
+async function showAgreement(b){activeAgreement=b;$('agreementDetails').open=false;$('agreementText').textContent=agreement(b,b.id);$('agreementSummary').innerHTML='<div class="agreement-top"><b>'+E(b.name)+'</b><span>'+E(b.venueName)+' · '+E(rangeLabel(b))+'</span><small>'+E(b.event)+' · '+E(displayBookingTime(b.time))+' · '+E(b.guests)+' guests</small></div><div class="booking-record-money"><div><small>Total</small><strong>'+money(b.amount+b.extras)+'</strong></div><div><small>Received</small><strong>'+money(b.advance)+'</strong></div><div><small>Due</small><strong>'+money(b.amount+b.extras-b.advance)+'</strong></div></div>';$('sendSms').href='sms:+91'+b.mobile+'?body='+encodeURIComponent(smsMessage(b,b.id));$('messageStatus').textContent='';$('messageHistory').innerHTML=!owner?'':'<details><summary>Payment history</summary>'+ (b.history||[]).filter(h=>h.kind!=='expenses').map(h=>'<p>'+E(h.date||h.recordedAt?.slice(0,10))+' · '+(h.kind==='payment'?money(h.change)+' '+E(h.method)+' · Total ':'Received ')+money(h.received)+' · '+E(h.status)+(h.recordedBy?' · '+E(teamRows.find(m=>m.id===h.recordedBy)?.name||(h.recordedBy===user.uid?'Owner':h.recordedBy))+' · '+E(h.recordedAt?.slice(11,16))+' UTC':'')+'</p>').join('')+'</details>';$('agreementModal').showModal()}
 $('closeAgreement').onclick=()=>$('agreementModal').close();$('copyAgreement').onclick=async()=>{try{await navigator.clipboard.writeText($('agreementText').textContent);$('messageStatus').textContent='कॉपी हुआ।'}catch{$('messageStatus').textContent='टेक्स्ट चुनकर कॉपी करें।'}};$('printAgreement').onclick=()=>{$('agreementDetails').open=true;window.print()};
 async function logAgreement(b){try{await f.addDoc(f.collection(db,'eventMessages'),{bookingId:b.id,type:'agreement',status:'whatsapp_opened',createdAt:f.serverTimestamp(),createdBy:user.uid})}catch{}}
 $('sendAgreement').onclick=()=>{if(!activeAgreement)return;const url=wa('91'+activeAgreement.mobile,bookingMessage(activeAgreement,activeAgreement.id));if(!url)return;window.open(url,'_blank','noopener');$('messageStatus').textContent='WhatsApp में Send दबाकर ग्राहक को भेजें।';logAgreement(activeAgreement)};
@@ -359,9 +359,17 @@ $('settingsForm').onsubmit=async e=>{e.preventDefault();$('saveSettings').disabl
 async function reload(){
  const session=epoch,uid=user.uid,isOwner=owner;
  const venueQuery=isOwner?f.collection(db,'eventVenues'):f.query(f.collection(db,'eventVenues'),f.where('active','==',true));
- const bookingQuery=isOwner?f.collection(db,'eventBookings'):f.query(f.collection(db,'eventStaffBookings'),f.where('createdByUid','==',uid));
+ const bookingQuery=isOwner?f.collection(db,'eventBookings'):f.collection(db,'eventStaffBookings');
  const [vs,bs,cfg]=await Promise.all([f.getDocsFromServer(venueQuery),f.getDocsFromServer(bookingQuery),f.getDocFromServer(f.doc(db,'businessSettings','public'))]);
  if(session!==epoch||auth.currentUser?.uid!==uid)return false;
+ if(isOwner){
+ const mirrors=await f.getDocsFromServer(f.collection(db,'eventStaffBookings'));
+ const seen=new Map(mirrors.docs.map(d=>[d.id,d.data()]));
+ for(const snap of bs.docs){const b=snap.data(),m=seen.get(snap.id);
+ if(!m||m.advance!==b.advance||!m.updatedAt?.isEqual?.(b.updatedAt))
+ await f.setDoc(f.doc(db,'eventStaffBookings',snap.id),staffProjection(b));}
+ if(session!==epoch||auth.currentUser?.uid!==uid)return false;
+ }
  const live=vs.docs.map(d=>({...d.data(),id:d.id}));
  venues=isOwner?[...live,...VENUES.filter(v=>!live.some(x=>x.id===v.id))]:live.filter(v=>v.ready);
  rows=bs.docs.map(d=>({...d.data(),id:d.id}));settings=cfg.data();
@@ -475,12 +483,12 @@ function renderTeam(){
  $('teamSummary').innerHTML=[['Team Members',teamRows.length],['Active',teamRows.filter(x=>x.active).length]].map(([t,v])=>'<div class="metric"><span>'+t+'</span><strong>'+v+'</strong></div>').join('');
  $('teamList').innerHTML=teamRows.map(x=>{
  const bookings=rows.filter(b=>b.createdByUid===x.id);
- return '<article class="team-record"><div><b>'+E(x.name)+'</b><small>'+E(x.mobile||x.email)+'</small><small>'+E(x.role==='manager'?'Manager':'Booking Staff')+' · '+(x.canConfirm?'Can confirm':'Enquiries only')+'</small></div><span class="tag '+(x.active?'':'busy')+'">'+(x.active?'Active':'Blocked')+'</span><div class="team-totals"><span>Bookings <b>'+bookings.length+'</b></span><span>Booked Amount <b>'+money(bookings.reduce((a,b)=>a+(b.status==='cancelled'?0:b.amount),0))+'</b></span><button type="button" class="secondary" data-team-id="'+E(x.id)+'">Manage</button></div></article>'
+ return '<article class="team-record"><div><b>'+E(x.name)+'</b><small>'+E(x.mobile||x.email)+'</small><small>'+'Agent'+' · '+(x.canConfirm?'Can confirm':'Enquiries only')+'</small></div><span class="tag '+(x.active?'':'busy')+'">'+(x.active?'Active':'Blocked')+'</span><div class="team-totals"><span>Bookings <b>'+bookings.length+'</b></span><span>Booked Amount <b>'+money(bookings.reduce((a,b)=>a+(b.status==='cancelled'?0:b.amount),0))+'</b></span><button type="button" class="secondary" data-team-id="'+E(x.id)+'">Manage</button></div></article>'
  }).join('')||'<p class="sub">No team members. Use + Add Team Member.</p>';
 }
 const teamFeedback=(message='',bad=false)=>{$('teamFeedback').textContent=message;$('teamFeedback').classList.toggle('error',bad)};
 function openTeam(member){
- if(!owner)return;activeTeamId=member?.id||'';$('teamTitle').textContent=member?'Manage Team Member':'Add Team Member';set('teamName',member?.name||'');set('teamMobile',member?.mobile||'');set('teamEmail',member?.contactEmail||(!member?.mobile?member?.email:'')||'');$('teamMobile').required=!member;$('teamMobile').readOnly=!!member;$('resetTeamPassword').hidden=!member;set('teamPassword','');set('teamRole',member?.role||'manager');$('teamConfirm').checked=member?.canConfirm??true;$('teamActive').checked=member?.active??true;$('teamEmail').readOnly=!!member&&!member.mobile;$('teamPasswordWrap').hidden=!!member;$('teamPassword').required=!member;teamFeedback();$('teamModal').showModal()
+ if(!owner)return;activeTeamId=member?.id||'';$('teamTitle').textContent=member?'Manage Team Member':'Add Team Member';set('teamName',member?.name||'');set('teamMobile',member?.mobile||'');set('teamEmail',member?.contactEmail||(!member?.mobile?member?.email:'')||'');$('teamMobile').required=!member;$('teamMobile').readOnly=!!member;$('resetTeamPassword').hidden=!member;set('teamPassword','');set('teamRole',member?.role||'staff');$('teamConfirm').checked=member?.canConfirm??true;$('teamActive').checked=member?.active??true;$('teamEmail').readOnly=!!member&&!member.mobile;$('teamPasswordWrap').hidden=!!member;$('teamPassword').required=!member;teamFeedback();$('teamModal').showModal()
 }
 $('copyAgentLink').onclick=async()=>{try{await navigator.clipboard.writeText(new URL('event-admin.html',location.href).href);status('Team Login Link copied.')}catch{status('Long press the Team Login Link to copy it.')}};
 $('newTeam').onclick=()=>openTeam();$('teamList').onclick=e=>{const x=e.target.closest('[data-team-id]');if(x)openTeam(teamRows.find(r=>r.id===x.dataset.teamId))};
@@ -562,7 +570,7 @@ $('expenseForm').onsubmit=async e=>{
    if(!snap.exists())throw Error('Booking not found.');
    if(expenseVersion(old)!==expenseVersion(b))throw Error('Expenses changed. Close and reopen.');
    updated=expenseUpdate(old,items,extras,reason,finalized,new Date().toISOString());
-   const fields={...updated,updatedAt:f.serverTimestamp(),updatedBy:user.uid};tx.update(ref,fields);if(isStaffBooking(old))tx.set(f.doc(db,'eventStaffBookings',b.id),staffProjection({...old,...fields}));
+   const fields={...updated,updatedAt:f.serverTimestamp(),updatedBy:user.uid};tx.update(ref,fields);tx.set(f.doc(db,'eventStaffBookings',b.id),staffProjection({...old,...fields}));
   });
   saved=true;Object.assign(b,updated);$('expenseModal').close();renderRecords();renderCalendar();renderHome();status('Expenses saved.');
   try{await reload()}catch{status('Expenses saved. Refresh to update records.',true)}
@@ -572,7 +580,7 @@ $('expenseForm').onsubmit=async e=>{
 
 let paymentBooking=null,paymentSaving=false;
 function openPayment(b){
- if(!user||(!owner&&b.createdByUid!==user.uid)||b.status==='cancelled')return;
+ if(!user||b.status==='cancelled')return;
  paymentBooking=b.id;$('paymentForm').reset();set('paymentDate',today());$('paymentDate').max=today();$('paymentAmount').max=Math.max(0,b.amount+b.extras-b.advance);
  $('paymentBooking').textContent=b.name+' · '+b.venueName;$('paymentBalance').textContent=money(b.amount+b.extras-b.advance);$('paymentFeedback').textContent='';$('paymentModal').showModal();
 }
@@ -587,12 +595,12 @@ $('paymentForm').onsubmit=async e=>{
   await f.runTransaction(db,async tx=>{
    const primary=f.doc(db,'eventBookings',id),projection=f.doc(db,'eventStaffBookings',id);
    const snap=await tx.get(owner?primary:projection);if(!snap.exists())throw Error('Booking not found.');
-   const b=snap.data();if(!owner&&b.createdByUid!==uid)throw Error('Booking access unavailable.');
+   const b=snap.data();
    const entry=paymentEntry(b,{amount,date,method,uid}),stamp=f.serverTimestamp();
    update={advance:entry.received,updatedAt:stamp,updatedBy:uid};
    if(owner&&(b.history||[]).length>=500)throw Error('Payment history limit reached.');
    tx.update(primary,{...update,history:f.arrayUnion(entry)});
-   if(isStaffBooking(b))tx.update(projection,update);
+   tx.update(projection,update);
   });
   const b=rows.find(x=>x.id===id);if(b)b.advance=update.advance;
   $('paymentModal').close();renderRecords();renderCalendar();renderHome();status('Payment saved.');
@@ -672,3 +680,23 @@ picker.onclick=e=>{
  if(slotKeys(v.id,iso,'full').some(k=>slots[k]?.booked&&(!editId||slots[k].bookingId!==editId)))return paintPicker();
  set('bDate',iso);picker.close();$('bDate').dispatchEvent(new Event('change',{bubbles:true}));
 };
+
+async function companyQR(){
+ const dlg=$('qrCompany'),ref=f.doc(db,'eventConfig','upi'),who=user.uid;
+ $('qrOutput').replaceChildren();$('qrEdit').hidden=!owner;$('qrEdit').style.display=owner?'block':'none';$('qrNotice').textContent='…';$('qrVpa').value='';dlg.showModal();
+ try{
+ const vpa=(await f.getDocFromServer(ref)).data()?.vpa||'';
+ if(user?.uid!==who||!dlg.open)return;
+ $('qrVpa').value=vpa;
+ $('qrNotice').textContent=vpa?vpa+' • भुगतान से पहले नाम जाँचें':'कंपनी UPI ID सेट नहीं है';
+ if(vpa){const qr=window.qrcode(0,'M');qr.addData('upi://pay?pa='+encodeURIComponent(vpa)+'&pn=Mirzapur%20Catering&cu=INR');qr.make();$('qrOutput').innerHTML=qr.createSvgTag({scalable:true});}
+ }catch{$('qrNotice').textContent='QR लोड नहीं हुआ। फिर कोशिश करें।'}
+}
+$('qrShow').onclick=$('qrHome').onclick=companyQR;
+$('qrSave').onclick=async()=>{
+ const vpa=V('qrVpa').trim();if(!owner)return;
+ if(!/^[A-Za-z0-9._-]{2,80}@[A-Za-z0-9.-]{2,40}$/.test(vpa))return $('qrNotice').textContent='सही UPI ID डालें';
+ if(!confirm('कंपनी की UPI ID जाँचें • '+vpa))return;
+ try{await f.setDoc(f.doc(db,'eventConfig','upi'),{vpa});$('qrCompany').close();await companyQR()}catch{$('qrNotice').textContent='सेव नहीं हुआ'}
+};
+$('qrClose').onclick=()=>$('qrCompany').close();
