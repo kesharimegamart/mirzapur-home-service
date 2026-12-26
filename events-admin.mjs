@@ -714,8 +714,8 @@ function watchDesk(uid,isOwner,session){
  const amounts=new Map(),tasks=new Map();
  const off=f.onSnapshot(bookings,s=>{
  if(session!==epoch||s.metadata.fromCache)return;
- for(const ch of s.docChanges()){const d=ch.doc,b=d.data();
- if(!first&&ch.type==='added')show('नई बुकिंग • '+b.venueName+' • '+b.date+' · रिकॉर्ड देखें');
+ for(const d of s.docs||[]){const b=d.data();
+ if(!first&&!amounts.has(d.id))show('नई बुकिंग • '+b.venueName+' • '+b.date+' · रिकॉर्ड देखें');
  if(!first&&isOwner&&amounts.has(d.id)&&amounts.get(d.id)<b.advance)show('भुगतान जोड़ा गया • '+b.venueName+' • '+money(b.advance-amounts.get(d.id)));
  amounts.set(d.id,b.advance)}
  first=false;
@@ -724,7 +724,7 @@ function watchDesk(uid,isOwner,session){
  if(session!==epoch||s.metadata.fromCache)return;
  const due=rows.filter(b=>b.status==='confirmed'&&Date.parse(b.date)-Date.parse(today())<=86400000);
  let late=false,near=false;
- for(const doc of s.docs)for(const [k,t] of Object.entries(doc.data().tasks||{})){
+ for(const doc of s.docs||[])for(const [k,t] of Object.entries(doc.data().tasks||{})){
  if(!isOwner&&t.uid!==uid)continue;
  const id=doc.id+'/'+k,prev=tasks.get(id);
  if(!initial&&!isOwner&&!prev)show('नया काम मिला है • मेरे काम देखें');
