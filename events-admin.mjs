@@ -1,4 +1,4 @@
-import {startWork} from './party-work21.mjs';
+import {startWork} from './party-work21.mjs?v=22assigned';
 let endWork=null;
 import {serviceDays,datesOf,spanTime,rangeLabel,splitMenus,joinMenus} from './event-days.mjs?v=1';
 import {GENERATOR_RATE,generatorRateLabel} from './generator-policy.mjs?v=1';

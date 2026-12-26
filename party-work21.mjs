@@ -22,8 +22,8 @@ async function jpeg(file){
  for(let q=.86;q>.22;q-=.12){const blob=await new Promise(done=>canvas.toBlob(done,'image/jpeg',q));if(blob&&blob.size<=300000)return new Uint8Array(await blob.arrayBuffer())}
  throw Error('छोटी फोटो चुनें');
 }
-export function partyList({briefs,bookings,boards,uid,owner}){
- return [...new Map([...briefs,...bookings].map(b=>[b.id,b])).values()].filter(b=>b.status!=='cancelled'&&(owner||Object.values(boards[b.id]?.tasks||{}).some(t=>t.uid===uid))).sort((a,b)=>a.date.localeCompare(b.date));
+export function partyList({briefs,bookings,boards,uid,owner,allBookings=false}){
+ return [...new Map([...briefs,...bookings].map(b=>[b.id,b])).values()].filter(b=>b.status!=='cancelled'&&(allBookings||Object.values(boards[b.id]?.tasks||{}).some(t=>owner||t.uid===uid))).sort((a,b)=>a.date.localeCompare(b.date));
 }
 export function startWork({db,f,uid,owner,name,home,records,bookings,today}){
  let alive=true,briefs=[],boards={},stops=[],closeBoard=()=>{};
@@ -32,8 +32,9 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today}){
  const read=async q=>(await f.getDocsFromServer(q)).docs.map(d=>({...d.data(),id:d.id}));
  const watch=(q,fn)=>f.onSnapshot(q,{includeMetadataChanges:true},s=>{if(alive&&!s.metadata.fromCache&&!s.metadata.hasPendingWrites)fn(s)},()=>{if(alive)home.textContent='तैयारी उपलब्ध नहीं। लॉगिन जाँचें।'});
  function cards(){
-  home.replaceChildren();add(home,'strong',owner?'पार्टी की तैयारी':'मेरे काम');
-  const all=partyList({briefs,bookings:bookings(),boards,uid,owner:true});
+  home.replaceChildren();const heading=add(home,'div','','taskline');add(heading,'strong',owner?'पार्टी की तैयारी':'मेरे काम');
+  if(owner){const shortcut=add(heading,'button','＋ पार्टी चुनें');shortcut.type='button';shortcut.dataset.page='records';}
+  const all=partyList({briefs,bookings:bookings(),boards,uid,owner:true,allBookings:true});
   const list=partyList({briefs,bookings:bookings(),boards,uid,owner});
   const past=document.createElement('details');add(past,'summary',owner?'पुरानी पार्टियाँ':'पूरे काम और पुरानी पार्टियाँ');
   for(const b of list){
@@ -44,7 +45,7 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today}){
    add(info,'small',b.guests+' मेहमान · '+done+' पूरे · '+remaining.length+' बाकी');
    btn(row,owner?'तैयारी':'मेरे काम',()=>open(b));
   }
-  if(!list.length)add(home,'p',owner?'कोई पार्टी नहीं मिली।':'अभी आपको कोई काम नहीं सौंपा गया।');
+  if(!list.length)add(home,'p',owner?'अभी किसी पार्टी में काम नहीं सौंपे गए। पार्टी चुनकर काम सौंपें।':'अभी आपको कोई काम नहीं सौंपा गया।');
   if(past.children.length>1)home.append(past);
   if(records){
    records.replaceChildren();
