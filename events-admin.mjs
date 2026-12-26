@@ -1,3 +1,5 @@
+import {startWork} from './party-work20.mjs';
+let endWork=null;
 import {serviceDays,datesOf,spanTime,rangeLabel,splitMenus,joinMenus} from './event-days.mjs?v=1';
 import {GENERATOR_RATE,generatorRateLabel} from './generator-policy.mjs?v=1';
 import{BRAND,VENUES,EVENTS,SLOTS,OFFSITE_ID,OFFSITE_VENUE,isOffsite,money,today,escape as E,lines,totalFor,packageBreakdown,serviceEvents,serviceApplies,slotKeys,booked,validateBooking,agreement,wa,safeMedia,BOOKING_TERMS,bookingTerms,paymentDueDate,readFacility,facilityText,unnamedFacility,facilityDraft,generatorText,readGenerator,customSlot,readCustomTime,displayBookingTime,KITCHEN_UTENSILS,readUtensil,utensilText,bookingMessage,EXPENSE_CATEGORIES,expenseReport,expenseTotals,expenseUpdate,paymentEntry,reservedSlot,smsMessage}from './events-model.mjs?v=24facility';
@@ -42,7 +44,7 @@ async function loadMenu(){
  if(catalogue&&Date.now()-menuLoadedAt<60000)return;
  if(menuPending)return menuPending;
  const session=epoch;
- menuPending=(async()=>{try{const [s,{mountMenuPicker}]=await Promise.all([f.getDocFromServer(f.doc(db,'cateringConfig','public')),import('./events-menu.mjs')]);if(session!==epoch)return;if(s.data()?.config?.json){catalogue=JSON.parse(s.data().config.json);mountMenuPicker($('bMenuPicker'),$('bMenu'),catalogue);menuLoadedAt=Date.now()}}catch{}finally{if(session===epoch)menuPending=null}})();
+ menuPending=(async()=>{try{const [s,{mountMenuPicker}]=await Promise.all([f.getDocFromServer(f.doc(db,'cateringConfig','public')),import('./events-menu.mjs?v=20names')]);if(session!==epoch)return;if(s.data()?.config?.json){catalogue=JSON.parse(s.data().config.json);mountMenuPicker($('bMenuPicker'),$('bMenu'),catalogue);menuLoadedAt=Date.now()}}catch{}finally{if(session===epoch)menuPending=null}})();
  return menuPending;
 }
 async function openCateringQuote(){
@@ -272,6 +274,11 @@ $('bookingForm').onsubmit=async e=>{
  if(isStaffBooking(record))tx.set(f.doc(db,'eventStaffBookings',ref.id),staffProjection(record));
  });
  saved={...b,id:ref.id,...(editId?creator(rows.find(x=>x.id===editId)):newCreator())};status('बुकिंग सेव हुई।');
+ try{
+ const {date,venueName,event,guests,status:state,time=''}=b;
+ const menu=String(b.menu||'').split('\n').filter(l=>!/pricing:|₹|[0-9]{10}|@|rs[.]|amount:|rate:/i.test(l)).join('\n').trim();
+ await f.setDoc(f.doc(db,'eventBrief',ref.id),{date,venueName,event,guests,status:state,time,menu:menu.length<=20000?menu:''});
+ }catch{status('बुकिंग सेव है। टीम में जानकारी अपडेट नहीं हुई।',true)}
  if(popup){const url=wa('91'+b.mobile,bookingMessage(saved,ref.id));if(url){try{popup.location.replace(url);logAgreement(saved)}catch{popup.close();popup=null}}else{popup.close();popup=null}}
  let fresh=saved;try{await reload();fresh=rows.find(x=>x.id===ref.id)||saved}catch{status('Booking saved. Refresh to update list.',true)}
  showAgreement(fresh);
@@ -285,7 +292,7 @@ function bookedBy(b){
  const when=date?date.toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'}):'';
  return '<div class="booking-audit"><span>Booked by <b>'+E(b.createdByName||'Previous booking')+'</b></span>'+(when?'<small>'+E(when)+'</small>':'')+'</div>';
 }
-function rec(b){const report=owner?expenseReport(b):null,expenseLabel=!owner?'':report.finalized?'Profit: '+money(b.amount+b.extras-b.cost):report.recorded?'Recorded Cost: '+money(b.cost):'Expenses pending';const total=b.amount+b.extras,due=total-b.advance,label={confirmed:'Confirmed',pending:'Pending',completed:'Completed',cancelled:'Cancelled'}[b.status]||b.status;return '<article class="booking-record"><header><div><b>'+E(b.name)+'</b><small>'+E(b.venueName)+(isOffsite(b)&&b.address?' · '+E(b.address):'')+'</small></div><span class="tag '+(b.status==='pending'?'wait':b.status==='cancelled'?'busy':'')+'">'+E(label)+'</span></header><div class="booking-record-meta">'+E(rangeLabel(b))+' · '+E(b.event)+' · '+E(b.guests)+' guests<br>'+E(displayBookingTime(b.time))+' · '+E(b.mobile)+'</div><div class="booking-record-money"><div><small>Total</small><strong>'+money(total)+'</strong></div><div><small>Received</small><strong>'+money(b.advance)+'</strong></div><div><small>Due</small><strong>'+money(due)+'</strong></div></div>'+(b.dueDate&&due>0?'<p class="booking-record-due">Payment due: '+E(b.dueDate)+'</p>':'')+bookedBy(b)+(owner?'<p class="expense-card-note">'+E(expenseLabel)+'</p>':'')+'<div class="actions">'+(due>0&&b.status!=='cancelled'?'<button data-action="payment" data-booking="'+E(b.id)+'">+ Payment</button>':'')+(owner?'<button data-booking="'+E(b.id)+'" data-action="edit">Edit</button>':'')+'<button class="secondary" data-booking="'+E(b.id)+'">Agreement</button>'+(owner?'<button class="secondary" data-booking="'+E(b.id)+'" data-action="expenses">Expenses</button>':'')+'</div></article>'}
+function rec(b){const report=owner?expenseReport(b):null,expenseLabel=!owner?'':report.finalized?'Profit: '+money(b.amount+b.extras-b.cost):report.recorded?'Recorded Cost: '+money(b.cost):'Expenses pending';const total=b.amount+b.extras,due=total-b.advance,label={confirmed:'Confirmed',pending:'Pending',completed:'Completed',cancelled:'Cancelled'}[b.status]||b.status;return '<article class="booking-record"><header><div><b>'+E(b.name)+'</b><small>'+E(b.venueName)+(isOffsite(b)&&b.address?' · '+E(b.address):'')+'</small></div><span class="tag '+(b.status==='pending'?'wait':b.status==='cancelled'?'busy':'')+'">'+E(label)+'</span></header><div class="booking-record-meta">'+E(rangeLabel(b))+' · '+E(b.event)+' · '+E(b.guests)+' guests<br>'+E(displayBookingTime(b.time))+' · '+E(b.mobile)+'</div><div class="booking-record-money"><div><small>Total</small><strong>'+money(total)+'</strong></div><div><small>Received</small><strong>'+money(b.advance)+'</strong></div><div><small>Due</small><strong>'+money(due)+'</strong></div></div>'+(b.dueDate&&due>0?'<p class="booking-record-due">Payment due: '+E(b.dueDate)+'</p>':'')+bookedBy(b)+(owner?'<p class="expense-card-note">'+E(expenseLabel)+'</p>':'')+'<div class="actions">'+(b.status==='cancelled'?'':'<button data-work="'+E(b.id)+'">तैयारी</button>')+(due>0&&b.status!=='cancelled'?'<button data-action="payment" data-booking="'+E(b.id)+'">+ Payment</button>':'')+(owner?'<button data-booking="'+E(b.id)+'" data-action="edit">Edit</button>':'')+'<button class="secondary" data-booking="'+E(b.id)+'">Agreement</button>'+(owner?'<button class="secondary" data-booking="'+E(b.id)+'" data-action="expenses">Expenses</button>':'')+'</div></article>'}
 function renderHome(){const a=rows.filter(x=>x.status!=='cancelled'),up=a.filter(x=>datesOf(x).at(-1)>=today()&&x.status==='confirmed').sort((a,b)=>a.date.localeCompare(b.date));$('metrics').innerHTML=[['कुल बुकिंग',a.length],['आज',up.filter(b=>datesOf(b).includes(today())).length],['जमा',money(a.reduce((s,b)=>s+b.advance,0))],['बकाया',money(a.reduce((s,b)=>s+b.amount+b.extras-b.advance,0))]].map(([t,v])=>'<div class="metric"><span>'+t+'</span><strong>'+v+'</strong></div>').join('');$('todayBookings').innerHTML=up.filter(b=>datesOf(b).includes(today())).map(rec).join('');$('todayPanel').hidden=!$('todayBookings').childElementCount;$('upcoming').innerHTML=up.filter(b=>b.date>today()).slice(0,8).map(rec).join('')||'<p class="sub">कोई आगामी कन्फर्म बुकिंग नहीं।</p>'}
 function renderRecords(){const q=V('search').toLowerCase(),filter=V('filter');$('bookingList').innerHTML=rows.filter(b=>(!filter||filter===b.status)&&[b.name,b.mobile,b.venueName,...datesOf(b),b.id,b.createdByName].some(x=>String(x).toLowerCase().includes(q))).sort((a,b)=>b.date.localeCompare(a.date)).map(rec).join('')||'<p class="sub">कोई बुकिंग नहीं मिली।</p>'}
 $('search').oninput=renderRecords;$('filter').onchange=renderRecords;
@@ -352,6 +359,7 @@ async function reload(){
  const live=vs.docs.map(d=>({...d.data(),id:d.id}));
  venues=isOwner?[...live,...VENUES.filter(v=>!live.some(x=>x.id===v.id))]:live.filter(v=>v.ready);
  rows=bs.docs.map(d=>({...d.data(),id:d.id}));settings=cfg.data();
+ endWork?.();endWork=startWork({db,f,uid,owner:isOwner,name:isOwner?'Owner':teamRole.name,home:$('workHome'),bookings:()=>rows,today});
  set('waNumber',settings?.serviceWhatsApp||'');$('waEnabled').checked=settings?.whatsappEnabled===true;
  setSelectors();
  // Render only the visible view; the hidden panels are rendered when opened.
@@ -425,7 +433,7 @@ auth.onAuthStateChanged(async u=>{
  }
  // A different account on this device must never inherit another role's form or dialog.
  if(user&&user.uid!==u?.uid){$('admin').hidden=true;location.reload();return}
- const session=++epoch;
+ const session=++epoch;endWork?.();endWork=null;
  unsubSlots?.();unsubTeam?.();unsubSlots=unsubTeam=null;
  agentQuote=null;masterEditor?.dispose();masterEditor=null;$('masterServicesRoot').replaceChildren();$('agentQuoteRoot').replaceChildren();owner=false;teamRole=null;user=null;rows=[];slots={};venues=[];teamRows=[];settings=null;catalogue=null;menuLoadedAt=0;menuPending=null;dataReady=false;slotsReady=false;loadingCore=false;currentPage='home';activeAgreement=null;
  for(const d of document.querySelectorAll('dialog[open]'))d.close();
