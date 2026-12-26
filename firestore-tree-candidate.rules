@@ -987,6 +987,49 @@ match /memberOffers/{id} {
      && request.resource.data.createdAt==request.time && request.resource.data.createdBy==request.auth.uid;
    allow update,delete: if false;
  }
+ match /eventPrep/{bid} {
+  function activeBooking(){
+   return get(/databases/$(database)/documents/eventBookings/$(bid)).data.status!='cancelled';
+  }
+  function validPrep(d){
+   return d.keys().hasOnly(['members','date','place','kind','last','tasks'])
+    && d.members is list && d.members.size()<=100 && d.tasks is map && d.tasks.size()<=100
+    && d.last.matches('^t[a-f0-9]{32}$');
+  }
+  function validTask(t,k){
+   return t.keys().hasOnly(['key','title','uid','name','state','note','by','byName','at','rev'])
+    && t.key==k && t.title is string && t.title.size()>0 && t.title.size()<=80
+    && t.note is string && t.note.size()<=200 && t.at==request.time && t.by==request.auth.uid
+    && t.rev is int && t.state in ['pending','working','done']
+    && (eventAdmin()?t.byName=='Owner':t.byName==eventTeamMember().name);
+  }
+  function assigned(d){
+   let t=d.tasks[d.last];
+   let b=get(/databases/$(database)/documents/eventBookings/$(bid)).data;
+   return d.date==b.date && d.place==b.venueName && d.kind==b.event && t.uid in d.members
+    && t.rev==1 && t.state=='pending' && validTask(t,d.last)
+    && (t.uid==request.auth.uid?t.name=='Owner':
+     get(/databases/$(database)/documents/eventTeam/$(t.uid)).data.active==true
+     && get(/databases/$(database)/documents/eventTeam/$(t.uid)).data.name==t.name);
+  }
+  function transition(d,o){
+   let t=d.tasks[d.last];
+   let p=o.tasks[d.last];
+   return d.diff(o).affectedKeys().hasOnly(['tasks','last'])
+    && t.diff(p).affectedKeys().hasOnly(['state','note','by','byName','at','rev'])
+    && t.rev==p.rev+1 && validTask(t,d.last)
+    && (eventAdmin() || (isEventAgent() && p.uid==request.auth.uid && request.auth.uid in o.members))
+    && ((p.state=='pending' && t.state in ['working','done']) || (p.state=='working' && t.state=='done')
+     || (eventAdmin() && p.state=='done' && t.state=='pending'));
+  }
+  allow read: if eventAdmin() || (isEventAgent() && request.auth.uid in resource.data.members);
+  allow create: if eventAdmin() && activeBooking() && validPrep(request.resource.data)
+    && request.resource.data.tasks.size()==1 && assigned(request.resource.data);
+  allow update: if validPrep(request.resource.data) && activeBooking()
+    && request.resource.data.tasks.diff(resource.data.tasks).affectedKeys().hasOnly([request.resource.data.last])
+    && ((eventAdmin() && !(request.resource.data.last in resource.data.tasks) && assigned(request.resource.data))
+     || transition(request.resource.data,resource.data));
+ }
  match /{document=**}{allow read,write: if false;}
  }
 }
