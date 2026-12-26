@@ -25,6 +25,7 @@ import java.util.concurrent.*;
 
 public final class TeamActivity extends Activity {
  final int RED=0xff971b35,INK=0xff262024,MUTE=0xff74676b,BG=0xfffff9f2,WHITE=0xffffffff;
+ final PartyBoard prep=new PartyBoard(this);
  String currentPage=""; OwnerTools tools;
  FirebaseAuth auth; FirebaseFirestore db; FirebaseUser user; boolean owner=false,canConfirm=false; String memberName="",role="";
  long login; ListenerRegistration deviceWatch,roleWatch; LinearLayout root,main,nav; ScrollView scroll; TextView status; int epoch=0; boolean busy;
@@ -48,7 +49,7 @@ public final class TeamActivity extends Activity {
  <T>T await(Task<T> t)throws Exception{return Tasks.await(t,25,TimeUnit.SECONDS);}
  Map<String,Object> map(Object... a){Map<String,Object> m=new HashMap<>();for(int i=0;i<a.length;i+=2)m.put((String)a[i],a[i+1]);return m;}
  @Override public void onCreate(Bundle b){super.onCreate(b);Catalogue.init();auth=FirebaseAuth.getInstance();db=FirebaseFirestore.getInstance();getWindow().setStatusBarColor(BG);getWindow().getDecorView().setSystemUiVisibility(8192);loginPage("");if(auth.getCurrentUser()!=null)connect(null,null,false);}
- void page(String title,boolean signed){
+ void page(String title,boolean signed){prep.stop();
   applyQuote=null;currentPage=title;epoch++;root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(BG);root.setOnApplyWindowInsetsListener((v,w)->{v.setPadding(w.getSystemWindowInsetLeft(),w.getSystemWindowInsetTop(),w.getSystemWindowInsetRight(),w.getSystemWindowInsetBottom());return w;});setContentView(root);
   LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(14),dp(8),dp(14),dp(8));if(signed)top.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xff64142b,0xffa92040}));else top.setBackgroundColor(WHITE);root.addView(top,new LinearLayout.LayoutParams(-1,dp(55)));
   TextView back=text(top,"‹",30,signed?WHITE:RED,true);back.setContentDescription("वापस");back.setOnClickListener(v->onBackPressed());back.setPadding(dp(6),0,dp(14),0);
@@ -109,7 +110,7 @@ public final class TeamActivity extends Activity {
    LinearLayout m1=band(main);metric(m1,"कुल बुकिंग",""+count,0xfffce1e9,RED);metric(m1,"जमा रकम",money(paid),0xffd9f2e5,0xff146343);
    LinearLayout m2=band(main);metric(m2,"बकाया",money(total-paid),0xffffedca,0xff875109);metric(m2,owner?"दर्ज खर्च":"कुल बिल",money(owner?cost:total),0xffe6edfb,0xff2d4d8a);
    if(owner){LinearLayout m3=band(main);metric(m3,"कुल बिल",money(total),0xfff4e6d8,0xff774a26);metric(m3,"बिल − दर्ज खर्च",money(total-cost),0xffdcefeb,0xff17645c);}
-   weeklyChart();
+   prep.home();weeklyChart();
    LinearLayout actions=band(main);TextView add=button(actions,"＋ नई बुकिंग",this::newBooking,true);add.setBackground(bg(0xff17664a,12));add.setLayoutParams(weighted(1,dp(43),3));TextView cal=button(actions,"▦ कैलेंडर",this::calendar,false);cal.setBackground(bg(0xffffe3a6,12));cal.setLayoutParams(weighted(1,dp(43),3));
    LinearLayout heading=band(main);heading.setGravity(Gravity.CENTER_VERTICAL);TextView h=text(heading,"आने वाले कार्यक्रम",18,INK,true);h.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));TextView all=text(heading,"सभी देखें ›",13,RED,true);all.setPadding(dp(7),dp(10),0,dp(10));all.setOnClickListener(v->records());
    bookings.sort((a,b)->str(a,"date").compareTo(str(b,"date")));int shown=0;for(DocumentSnapshot b:bookings){if(str(b,"date").compareTo(today())<0||str(b,"status").equals("cancelled"))continue;bookingCard(main,b,false);if(++shown==4)break;}
@@ -218,6 +219,7 @@ public final class TeamActivity extends Activity {
  void fold(LinearLayout l,String title,String value){if(value==null||value.trim().isEmpty())return;LinearLayout c=card(l);TextView h=text(c,title+"   ＋",15,RED,true),body=text(c,value.trim().replace("Kitchen Utensil: ",""),14,INK,false);h.setMinHeight(dp(32));h.setGravity(16);body.setVisibility(8);c.setOnClickListener(x->{boolean open=body.getVisibility()!=0;body.setVisibility(open?0:8);h.setText(title+(open?"   −":"   ＋"));});}
  void detail(DocumentSnapshot b){
   page("बुकिंग विवरण",true);LinearLayout c=card(main);String state=str(b,"status");
+  if(!state.equals("cancelled"))button(main,"पार्टी की तैयारी और काम  ›",()->prep.open(b),true);
   text(c,str(b,"venueName")+"  ·  "+str(b,"event"),18,INK,true);
   text(c,state.equals("confirmed")?"✓ बुकिंग पक्की":state.equals("cancelled")?"रद्द":state.equals("completed")?"पूर्ण":"लंबित",14,state.equals("confirmed")?0xff146644:RED,true);
   text(c,span(b).replace(str(b,"date"),indian(str(b,"date")))+"  ·  "+num(b,"guests")+" मेहमान",15,INK,true);
@@ -269,6 +271,6 @@ public final class TeamActivity extends Activity {
  void shortcut(LinearLayout parent,String name,String sub,Runnable action){LinearLayout c=card(parent);c.setOrientation(0);c.setGravity(Gravity.CENTER_VERTICAL);LinearLayout icon=new LinearLayout(this);icon.setGravity(Gravity.CENTER);icon.setBackground(bg(0xfffae8ed,12));c.addView(icon,new LinearLayout.LayoutParams(dp(42),dp(42)));TextView mark=text(icon,"›",24,RED,true);LinearLayout words=new LinearLayout(this);words.setOrientation(1);words.setPadding(dp(13),0,dp(5),0);c.addView(words,new LinearLayout.LayoutParams(0,-2,1));text(words,name,17,INK,true);text(words,sub,12,MUTE,false);c.setOnClickListener(v->{if(!busy)action.run();});c.setContentDescription(name);}
  @Override public void onBackPressed(){if(user!=null&&!currentPage.equals("टीम डैशबोर्ड")){dashboard();}else finish();}
  void advanced(){new AlertDialog.Builder(this).setTitle("Advanced टीम पैनल").setMessage("यह सुरक्षित मौजूदा वेबसाइट खोलेगा। अलग लॉगिन से वर्तमान ऐप सेशन समाप्त हो सकता है।").setPositiveButton("खोलें",(d,i)->launch(new Intent(Intent.ACTION_VIEW,Uri.parse("https://gomirzapurhomeservice.com/event-admin.html")))).setNegativeButton("वापस",null).show();}
- @Override protected void onDestroy(){epoch++;if(rateEngine!=null){rateEngine.destroy();rateEngine=null;}if(deviceWatch!=null)deviceWatch.remove();if(roleWatch!=null)roleWatch.remove();worker.shutdownNow();super.onDestroy();}
+ @Override protected void onDestroy(){prep.stop();epoch++;if(rateEngine!=null){rateEngine.destroy();rateEngine=null;}if(deviceWatch!=null)deviceWatch.remove();if(roleWatch!=null)roleWatch.remove();worker.shutdownNow();super.onDestroy();}
 }
 
