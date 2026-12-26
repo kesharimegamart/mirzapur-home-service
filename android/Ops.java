@@ -24,16 +24,17 @@ final class Ops {
   String menu=String.valueOf(b.getOrDefault("menu","")).replaceAll("(?im)^.*(pricing:|₹|[0-9]{10}|@|rs[.]|amount:|rate:).*$","").trim();
   x.put("menu",menu.length()>20000?"":menu);return x;
  }
+ void syncBrief(String id,Map<String,Object> data)throws Exception{a.await(col("Brief").document(id).set(brief(data)));}
  void refresh()throws Exception{
   rows=all(a.owner?col("Ledger"):col("Ledger").whereEqualTo("who",uid()));boards=all(col("Prep"));
   closed=new HashSet<>();for(DocumentSnapshot d:all(col("Closing")))if(Boolean.TRUE.equals(d.getBoolean("closed")))closed.add(d.getId());
   briefs=all(col("Brief"));
-  if(a.owner){
+  {
    Map<String,Map> seen=new HashMap<>();for(DocumentSnapshot b:briefs)seen.put(b.getId(),b.getData());
    for(DocumentSnapshot b:a.bookings){if(!b.contains("guests")||!b.contains("venueName")||!b.contains("event"))continue;
     Map<String,Object> x=brief(b.getData());if(!x.equals(seen.get(b.getId())))try{a.await(col("Brief").document(b.getId()).set(x));}catch(Exception ex){android.util.Log.w("Ops","Brief sync pending");}
    }
-   briefs=new ArrayList<>(a.bookings);
+   if(a.owner)briefs=new ArrayList<>(a.bookings);else briefs=all(col("Brief"));
   }
   briefs.sort(Comparator.comparing(b->s(b,"date")));
  }
