@@ -187,6 +187,15 @@ try{
   return batch.commit();
  };
  const mb=mk('event-manager','Test Manager','manager','2027-02-01');
+ // Confirm trusted customers without advance only from the owner account.
+ const credit={...eventBooking,date:'2029-07-01',advance:0};
+ await assertSucceeds(staffBook(admin,'owner-credit',credit,{mirror:false}));
+ assert.equal((await getDoc(d(admin,'eventBookings/owner-credit'))).data().advance,0);
+ await assertSucceeds(getDoc(d(guest,'eventSlots/test_2029-07-01_morning')));
+ await assertFails(staffBook(admin,'owner-credit-conflict',credit,{mirror:false}));
+ await assertFails(staffBook(manager,'manager-credit',{...mb,date:'2029-07-02',advance:0}));
+ await assertSucceeds(staffBook(manager,'manager-zero-pending',{...mb,date:'2029-07-02',status:'pending',advance:0}));
+
  await assertFails(staffBook(manager,'missing-projection',mb,{mirror:false}));
  await assertFails(staffBook(manager,'missing-lock',mb,{lock:false}));
  await assertFails(staffBook(manager,'private-cost',mb,{projection:{...projected(mb),cost:0}}));

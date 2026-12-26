@@ -954,7 +954,7 @@ match /memberOffers/{id} {
      let m=eventTeamMember();
      return eventCreator(d) && d.createdByUid==request.auth.uid && d.createdByName==m.name && d.createdByRole==m.role
        && d.cost==0 && d.extras==0 && d.extraReason=='' && d.history.size()==0
-       && (d.status=='pending' || (d.status=='confirmed' && m.canConfirm==true))
+       && (d.status=='pending' || (d.status=='confirmed' && m.canConfirm==true && d.advance>0))
        && (d.venueId=='customer-location'?validOffsiteBooking(d):validConfiguredVenue(d))
        && eventProjectionSynced(id,d) && agentSlotsReady(id,d);
    }
@@ -974,7 +974,6 @@ match /memberOffers/{id} {
        && d.advance is int && d.advance>=0 && d.extras is int && d.extras>=0 && d.cost is int && d.cost>=0 && d.advance<=d.amount+d.extras
        && d.extraReason is string && d.extraReason.size()<=1000 && d.history is list && d.history.size()<=500
        && d.dueDate is string && d.dueDate.size()<=10 && d.status in ['pending','confirmed','completed','cancelled']
-       && (!(d.status in ['confirmed','completed']) || d.advance>0)
        && (!d.keys().hasAny(['createdByUid','createdByName','createdByRole']) || (d.keys().hasAll(['createdByUid','createdByName','createdByRole']) && d.createdByUid is string && d.createdByName is string && d.createdByName.size()>0 && d.createdByName.size()<=80 && d.createdByRole in ['owner','manager','staff']))
        && d.updatedAt==request.time && d.updatedBy==request.auth.uid;
    }
@@ -986,6 +985,131 @@ match /memberOffers/{id} {
      && request.resource.data.status=='whatsapp_opened'
      && request.resource.data.createdAt==request.time && request.resource.data.createdBy==request.auth.uid;
    allow update,delete: if false;
+ }
+ match /eventPrep/{bid} {
+  function activeBooking(){
+   return get(/databases/$(database)/documents/eventBookings/$(bid)).data.status!='cancelled';
+  }
+  function validPrep(d){
+   return d.keys().hasOnly(['members','date','place','kind','last','tasks'])
+    && d.members is list && d.members.size()<=100 && d.tasks is map && d.tasks.size()<=100
+    && d.last.matches('^t[a-f0-9]{32}$');
+  }
+  function validTask(t,k){
+   return t.keys().hasOnly(['key','title','uid','name','state','note','by','byName','at','rev'])
+    && t.key==k && t.title is string && t.title.size()>0 && t.title.size()<=80
+    && t.note is string && t.note.size()<=200 && t.at==request.time && t.by==request.auth.uid
+    && t.rev is int && t.state in ['pending','working','done']
+    && (eventAdmin()?t.byName=='Owner':t.byName==eventTeamMember().name);
+  }
+  function assigned(d){
+   let t=d.tasks[d.last];
+   let b=get(/databases/$(database)/documents/eventBookings/$(bid)).data;
+   return d.date==b.date && d.place==b.venueName && d.kind==b.event && t.uid in d.members
+    && t.rev==1 && t.state=='pending' && validTask(t,d.last)
+    && (t.uid==request.auth.uid?t.name=='Owner':
+     get(/databases/$(database)/documents/eventTeam/$(t.uid)).data.active==true
+     && get(/databases/$(database)/documents/eventTeam/$(t.uid)).data.name==t.name);
+  }
+  function transition(d,o){
+   let t=d.tasks[d.last];
+   let p=o.tasks[d.last];
+   return d.diff(o).affectedKeys().hasOnly(['tasks','last'])
+    && t.diff(p).affectedKeys().hasOnly(['state','note','by','byName','at','rev'])
+    && t.rev==p.rev+1 && validTask(t,d.last)
+    && (eventAdmin() || (isEventAgent() && p.uid==request.auth.uid && request.auth.uid in o.members))
+    && ((p.state=='pending' && t.state in ['working','done']) || (p.state=='working' && t.state=='done')
+     || (eventAdmin() && p.state=='done' && t.state=='pending'));
+  }
+  allow read: if eventAdmin() || (isEventAgent() && request.auth.uid in resource.data.members);
+  allow create: if eventAdmin() && activeBooking() && validPrep(request.resource.data)
+    && request.resource.data.tasks.size()==1 && assigned(request.resource.data);
+  allow update: if validPrep(request.resource.data) && activeBooking()
+    && request.resource.data.tasks.diff(resource.data.tasks).affectedKeys().hasOnly([request.resource.data.last])
+    && ((eventAdmin() && !(request.resource.data.last in resource.data.tasks) && assigned(request.resource.data))
+     || transition(request.resource.data,resource.data));
+ }
+ match /eventPrep/{bid}/receipts/{key} {
+  function permitted(){
+   return isEventAgent() && get(/databases/$(database)/documents/eventPrep/$(bid)).data.tasks[key].uid==request.auth.uid;
+  }
+  allow get: if eventAdmin() || (permitted() && (resource==null || resource.data.sender==request.auth.uid));
+  allow create: if (eventAdmin() || permitted())
+   && get(/databases/$(database)/documents/eventBookings/$(bid)).data.status!='cancelled'
+   && key in get(/databases/$(database)/documents/eventPrep/$(bid)).data.tasks
+   && request.resource.data.keys().hasOnly(['sender','image','at'])
+   && request.resource.data.sender==request.auth.uid && request.resource.data.at==request.time
+   && request.resource.data.image is bytes && request.resource.data.image.size()>0 && request.resource.data.image.size()<=300000;
+  allow delete: if eventAdmin();
+ }
+ function v18Open(bid){
+  return get(/databases/$(database)/documents/eventBookings/$(bid)).data.status!='cancelled'
+   && (!exists(/databases/$(database)/documents/eventClosing/$(bid)) || !get(/databases/$(database)/documents/eventClosing/$(bid)).data.closed);
+ }
+ match /eventBrief/{bid} {
+  function same(d){
+   let b=getAfter(/databases/$(database)/documents/eventBookings/$(bid)).data;
+   return (eventAdmin() || (isEventAgent() && b.createdByUid==request.auth.uid))
+    && d.keys().hasOnly(['date','venueName','event','guests','menu','status','time'])
+    && d.date==b.date && d.venueName==b.venueName && d.event==b.event && d.guests==b.guests
+    && d.status==b.status && d.time==b.get('time','') && d.menu is string && d.menu.size()<=20000
+    && !d.menu.matches('(?s).*₹.*') && !d.menu.matches('(?s).*[0-9]{10}.*');
+  }
+  allow read: if eventAdmin() || isEventAgent();
+  allow create,update: if same(request.resource.data);
+ }
+ match /eventPrep/{bid} {
+  allow read: if isEventAgent();
+  allow update: if eventAdmin() && v18Open(bid) && validSwap(request.resource.data,resource.data);
+  function validSwap(d,o){
+   let t=d.tasks[d.last];
+   let prev=o.tasks[d.last];
+   return d.diff(o).affectedKeys().hasOnly(['members','tasks','last']) && d.members is list && d.members.size()<=100
+   && d.tasks.diff(o.tasks).affectedKeys().hasOnly([d.last]) && t.uid in d.members
+   && t.diff(prev).affectedKeys().hasOnly(['uid','name','by','byName','rev','at'])
+   && t.at==request.time && t.rev==prev.rev+1 && t.by==request.auth.uid && t.byName=='Owner'
+   && (t.uid==request.auth.uid?t.name=='Owner':get(/databases/$(database)/documents/eventTeam/$(t.uid)).data.active==true && get(/databases/$(database)/documents/eventTeam/$(t.uid)).data.name==t.name);
+  }
+ }
+ match /eventClosing/{bid} {
+  allow read: if eventAdmin() || isEventAgent();
+  allow create,update: if eventAdmin() && request.resource.data.keys().hasOnly(['closed','at','by'])
+  && request.resource.data.closed is bool && request.resource.data.at==request.time && request.resource.data.by==request.auth.uid;
+ }
+ match /eventCatalog/{id} {
+  allow read,delete: if eventAdmin();
+  allow create,update: if eventAdmin() && request.resource.data.keys().hasOnly(['title']) && request.resource.data.title is string && request.resource.data.title.size()<=80;
+ }
+ match /eventLedger/{id} {
+  function validEntry(d){
+   return d.keys().hasOnly(['bid','key','title','who','name','actor','author','kind','mode','amount','note','at','photo','void'])
+   && d.bid is string && d.bid.matches('^[A-Za-z0-9_-]{1,140}$') && d.key is string && d.key.size()<=80
+   && d.actor==request.auth.uid && d.at==request.time && d.void==false && d.photo is bool
+   && d.amount is int && d.amount>0 && d.amount<=100000000 && d.note is string && d.note.size()<=200
+   && d.kind in ['खर्च','एडवांस','वापसी','उधार चुकाया','बजट'] && d.mode in ['कैश','ऑनलाइन','उधार','Owner']
+   && d.title is string && d.title.size()<=80 && d.who is string && d.name is string && d.name.size()<=100
+   && v18Open(d.bid);
+  }
+  function ownEntry(d){
+   let t=get(/databases/$(database)/documents/eventPrep/$(d.bid)).data.tasks[d.key];
+   return isEventAgent() && d.who==request.auth.uid && t.uid==d.who && d.title==t.title
+    && d.name==t.name && d.author==eventTeamMember().name && d.kind=='खर्च' && d.mode!='Owner';
+  }
+  allow read: if eventAdmin() || (isEventAgent() && resource.data.who==request.auth.uid);
+  allow create: if validEntry(request.resource.data) && ((eventAdmin() && request.resource.data.author=='Owner') || ownEntry(request.resource.data));
+  allow update: if eventAdmin() && v18Open(resource.data.bid) && resource.data.void==false && request.resource.data.void==true
+   && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['void','voidAt','voidBy'])
+   && request.resource.data.voidAt==request.time && request.resource.data.voidBy==request.auth.uid;
+ }
+ match /eventLedger/{id}/receipts/{key} {
+  function mine(){
+   let e=get(/databases/$(database)/documents/eventLedger/$(id)).data;
+   return (eventAdmin() || isEventAgent()) && e.actor==request.auth.uid && e.photo && !e.void;
+  }
+  allow get: if eventAdmin() || mine();
+  allow create: if key=='bill' && mine() && request.resource.data.keys().hasOnly(['image','at','sender'])
+    && request.resource.data.sender==request.auth.uid && request.resource.data.at==request.time
+    && request.resource.data.image is bytes && request.resource.data.image.size()>0 && request.resource.data.image.size()<=300000;
  }
  match /{document=**}{allow read,write: if false;}
  }

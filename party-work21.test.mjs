@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {partyList} from './party-work21.mjs';
+const brief=(id,date,status='confirmed')=>({id,date,status});
+const briefs=[brief('Mango','2026-12-31'),brief('Unassigned','2027-01-24'),brief('Sohan','2027-02-01'),brief('OldDone','2026-12-20'),brief('Cancelled','2027-01-01','cancelled')];
+const task=(uid,state='pending')=>({uid,state});
+const boards={Mango:{tasks:{a:task('ratan'),b:task('sohan')}},Sohan:{tasks:{c:task('sohan')}},OldDone:{tasks:{d:task('ratan','done')}},Cancelled:{tasks:{e:task('ratan')}}};
+const ids=(owner,uid)=>partyList({briefs,bookings:[],boards,uid,owner}).map(b=>b.id);
+assert.deepEqual(ids(false,'ratan'),['OldDone','Mango']);
+assert.deepEqual(ids(false,'sohan'),['Mango','Sohan']);
+assert.deepEqual(ids(false,'new'),[]);
+assert.deepEqual(ids(true,'owner'),['OldDone','Mango','Unassigned','Sohan']);
+boards.Mango.tasks.a.uid='sohan';
+assert.deepEqual(ids(false,'ratan'),['OldDone']);
+console.log('PASS only assigned parties, completed history, cancellation and reassignment');

@@ -108,10 +108,10 @@ export function readGenerator(text){
  const m=String(text).match(/^Generator: (?:(\d+(?:\.\d+)?) hours included|(Not included))(?:; extra ₹(\d+)\/hour)?$/);
  return m?{mode:m[2]?'excluded':'included',hours:m[1]||'',rate:m[3]||''}:null;
 }
-export function validateBooking(b){
+export function validateBooking(b,{owner=false}={}){
  if(!b.name.trim()||!/^([6-9]\d{9})$/.test(b.mobile)||!b.venueId||!b.event||!b.time.trim()||!b.date||!SLOTS.some(x=>x[0]===b.slot))throw Error('नाम, मोबाइल, तारीख और समय जाँचें।');
  if(![b.guests,b.original,b.amount,b.advance,b.cost,b.extras].every(n=>Number.isSafeInteger(n)&&n>=0)||b.guests<1||b.amount<1||b.advance>b.amount+b.extras)throw Error('मेहमान और रकम जाँचें।');
- if(['confirmed','completed'].includes(b.status) && b.advance===0)throw Error('कन्फर्म बुकिंग के लिए एडवांस दर्ज करें।');
+ if(!owner && ['confirmed','completed'].includes(b.status) && b.advance===0)throw Error('कन्फर्म बुकिंग के लिए एडवांस दर्ज करें।');
  return b;
 }
 // Preserve internal pricing snapshots in the booking record but exclude them from customer agreements.
