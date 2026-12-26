@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p out/{src,assets}
-cp PartyBoard.java Main.java Catalogue.java TeamActivity.java OwnerTools.java BookingOptions.java out/src/
+cp Desk.java Quotes.java Alerts.java PartyBoard.java Main.java Catalogue.java TeamActivity.java OwnerTools.java BookingOptions.java out/src/
 cp ../{banquet.webp,party-evening.webp,feast-mobile.webp,catering-mobile.webp,catering-model.mjs,events-model.mjs,meal-schedule.mjs,venue-packages.mjs,master-services.mjs,generator-policy.mjs,catering-customer-services.mjs} engine.mjs booking-rate.mjs out/assets/
 echo '<!doctype html><meta charset="utf-8"><script type="module" src="./engine.mjs"></script>' >out/assets/start.html
 gradle --no-daemon assembleRelease assembleDebug

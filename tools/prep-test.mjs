@@ -36,5 +36,18 @@ await assertSucceeds(change(agent,{}));
 assert.equal((await getDoc(ref(admin))).data().tasks[key].state,'done');
 await assertFails(change(agent,{state:'pending',rev:3}));
 await assertSucceeds(change(admin,{state:'pending',rev:3,by:'company',byName:'Owner'}));
+const receipt=db=>d(db,'eventPrep/sample/receipts/'+key);
+const photo=async uid=>({sender:uid,at:serverTimestamp(),image:(await import('firebase/firestore')).Bytes.fromUint8Array(new Uint8Array([1,2,3]))});
+await assertFails(setDoc(receipt(other),await photo('other')));
+await assertFails(setDoc(receipt(agent),await photo('other')));
+await assertSucceeds(setDoc(receipt(agent),await photo('ratan')));
+await assertFails(setDoc(receipt(agent),await photo('ratan')));
+await assertFails(getDoc(receipt(guest)));
+await assertFails(getDoc(receipt(other)));
+await assertSucceeds(getDoc(receipt(agent)));
+await assertSucceeds(getDoc(receipt(admin)));
+await assertFails(deleteDoc(receipt(agent)));
+await assertSucceeds(deleteDoc(receipt(admin)));
+console.log('PASS: private receipt ownership and deletion');
 console.log('PASS: assignment, shared readiness, privacy, own completion, admin read and reopening');
 }finally{await env.cleanup()}

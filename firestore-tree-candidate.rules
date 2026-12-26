@@ -1030,6 +1030,19 @@ match /memberOffers/{id} {
     && ((eventAdmin() && !(request.resource.data.last in resource.data.tasks) && assigned(request.resource.data))
      || transition(request.resource.data,resource.data));
  }
+ match /eventPrep/{bid}/receipts/{key} {
+  function permitted(){
+   return isEventAgent() && get(/databases/$(database)/documents/eventPrep/$(bid)).data.tasks[key].uid==request.auth.uid;
+  }
+  allow get: if eventAdmin() || (permitted() && (resource==null || resource.data.sender==request.auth.uid));
+  allow create: if (eventAdmin() || permitted())
+   && get(/databases/$(database)/documents/eventBookings/$(bid)).data.status!='cancelled'
+   && key in get(/databases/$(database)/documents/eventPrep/$(bid)).data.tasks
+   && request.resource.data.keys().hasOnly(['sender','image','at'])
+   && request.resource.data.sender==request.auth.uid && request.resource.data.at==request.time
+   && request.resource.data.image is bytes && request.resource.data.image.size()>0 && request.resource.data.image.size()<=300000;
+  allow delete: if eventAdmin();
+ }
  match /{document=**}{allow read,write: if false;}
  }
 }

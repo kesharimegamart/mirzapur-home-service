@@ -69,6 +69,7 @@ final class PartyBoard {
       if("pending".equals(t.get("state")))a.button(row,"काम शुरू करें",()->change(d,t,"working"),false);
       a.button(row,"✓ काम पूरा हुआ",()->change(d,t,"done"),true);
      }
+     if(a.owner||uid.equals(t.get("uid")))a.button(row,"बिल की फोटो • जोड़ें या देखें",()->a.desk.receipt(d,v(t,"key")),false);
      if(complete&&a.owner)a.button(row,"दोबारा खोलें",()->change(d,t,"pending"),false);
     }
    }
@@ -86,7 +87,7 @@ final class PartyBoard {
   LinearLayout box=new LinearLayout(a);box.setOrientation(1);c.addView(box);watch(box,null,true);
  }
  void open(DocumentSnapshot b){
-  a.page("पार्टी की तैयारी",true);
+  a.page("पार्टी की तैयारी",true);a.text(a.main,"बाकी काम पहले दिखेंगे • नाम पर अपनी ड्यूटी जाँचें",13,a.MUTE,false);
   if(a.owner){
    if(b==null)a.button(a.main,"＋ बुकिंग चुनकर काम सौंपें",a::records,true);
    else a.button(a.main,"＋ नया काम सौंपें",()->assign(b),true);
@@ -102,14 +103,20 @@ final class PartyBoard {
   new AlertDialog.Builder(a).setTitle(v(t,"title")+" • "+label(state)).setView(note).setNegativeButton("वापस",null)
    .setPositiveButton("सेव करें",(dialog,which)->save(d.getReference(),null,t,state,a.value(note))).show();
  }
- void assign(DocumentSnapshot b){
+ void duty(DocumentSnapshot b){
+  if(!a.owner){open(b);return;}
+  String[] roles={"हलवाई","वेटर","सफाई","राशन","डेकोरेशन","लाइट व जनरेटर","अन्य"};
+  new AlertDialog.Builder(a).setTitle("ड्यूटी चुनें").setItems(roles,(d,i)->{open(b);assign(b,roles[i]+" • ");}).show();
+ }
+ void assign(DocumentSnapshot b){assign(b,"");}
+ void assign(DocumentSnapshot b,String initial){
   a.run("टीम की सूची आ रही है…",()->a.await(a.db.collection("eventTeam").whereEqualTo("active",true).get(Source.SERVER)).getDocuments(),team->{
    a.status.setVisibility(View.GONE);
    List<String> ids=new ArrayList<>(),names=new ArrayList<>();ids.add(a.user.getUid());names.add("Owner");
    for(DocumentSnapshot m:team){ids.add(m.getId());names.add(a.str(m,"name"));}
    LinearLayout form=a.card(new LinearLayout(a));
    ((ViewGroup)form.getParent()).removeView(form);
-   EditText task=input("काम • जैसे राशन लाना",80);form.addView(task);
+   EditText task=input("काम • जैसे राशन लाना",80);form.addView(task);task.setText(initial);task.setSelection(task.length());task.setHint("काम, संख्या और समय");
    Spinner who=new Spinner(a);who.setAdapter(new ArrayAdapter<String>(a,android.R.layout.simple_spinner_dropdown_item,names));form.addView(who,-1,a.dp(52));
    a.text(form,"इस पार्टी की टीम को सभी काम और नोट दिखेंगे।",13,a.MUTE,false);
    AlertDialog box=new AlertDialog.Builder(a).setTitle("काम सौंपें").setView(form).setNegativeButton("वापस",null).setPositiveButton("सौंपें",null).show();
