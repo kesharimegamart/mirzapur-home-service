@@ -954,7 +954,7 @@ match /memberOffers/{id} {
      let m=eventTeamMember();
      return eventCreator(d) && d.createdByUid==request.auth.uid && d.createdByName==m.name && d.createdByRole==m.role
        && d.cost==0 && d.extras==0 && d.extraReason=='' && d.history.size()==0
-       && (d.status=='pending' || (d.status=='confirmed' && m.canConfirm==true))
+       && (d.status=='pending' || (d.status=='confirmed' && m.canConfirm==true && d.advance>0))
        && (d.venueId=='customer-location'?validOffsiteBooking(d):validConfiguredVenue(d))
        && eventProjectionSynced(id,d) && agentSlotsReady(id,d);
    }
@@ -974,7 +974,6 @@ match /memberOffers/{id} {
        && d.advance is int && d.advance>=0 && d.extras is int && d.extras>=0 && d.cost is int && d.cost>=0 && d.advance<=d.amount+d.extras
        && d.extraReason is string && d.extraReason.size()<=1000 && d.history is list && d.history.size()<=500
        && d.dueDate is string && d.dueDate.size()<=10 && d.status in ['pending','confirmed','completed','cancelled']
-       && (!(d.status in ['confirmed','completed']) || d.advance>0)
        && (!d.keys().hasAny(['createdByUid','createdByName','createdByRole']) || (d.keys().hasAll(['createdByUid','createdByName','createdByRole']) && d.createdByUid is string && d.createdByName is string && d.createdByName.size()>0 && d.createdByName.size()<=80 && d.createdByRole in ['owner','manager','staff']))
        && d.updatedAt==request.time && d.updatedBy==request.auth.uid;
    }

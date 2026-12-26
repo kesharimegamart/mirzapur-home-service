@@ -37,9 +37,10 @@ final class PartyBoard {
    int total=0,done=0,mine=0;String recent="";long latest=0;
    for(DocumentSnapshot d:docs){
     Map tasks=(Map)d.get("tasks");if(tasks==null)continue;
-    int count=0;
+    if(!a.owner){boolean found=false;for(Object x:tasks.values())if(uid.equals(((Map)x).get("uid"))){found=true;break;}if(!found)continue;}
+    int count=0,visible=0;
     for(Object x:tasks.values()){
-     Map t=(Map)x;if("done".equals(t.get("state")))count++;
+     Map t=(Map)x;if(summary&&!a.owner&&!uid.equals(t.get("uid")))continue;visible++;if("done".equals(t.get("state")))count++;
      else if(uid.equals(t.get("uid")))mine++;
      Object at=t.get("at");
      if(at instanceof com.google.firebase.Timestamp){
@@ -47,7 +48,7 @@ final class PartyBoard {
       if(time>latest){latest=time;recent=a.str(d,"place")+" • "+v(t,"title")+" • "+label(v(t,"state"))+" · "+v(t,"byName")+" · "+stamp(t);}
      }
     }
-    total+=tasks.size();done+=count;
+    total+=visible;done+=count;
     if(summary)continue;
     int finished=count;if(booking!=null)current=()->draw(host,d,booking,uid,tasks,finished);draw(host,d,booking,uid,tasks,count);
    }
@@ -55,7 +56,7 @@ final class PartyBoard {
     a.text(host,"इवेंट की तैयारी   •   "+done+"/"+total+" पूरे   ·   "+(total-done)+" बाकी",15,a.INK,true);
     if(!recent.isEmpty())a.text(host,recent,13,a.MUTE,false);
     if(!a.owner)a.text(host,"मेरे बचे काम • "+mine,14,a.RED,true);
-   }else if(docs.isEmpty())a.text(host,"अभी कोई काम नहीं सौंपा गया",14,a.MUTE,false);
+   }else if(total==0)a.text(host,"अभी कोई काम नहीं सौंपा गया",14,a.MUTE,false);
   });
  }
  String label(String s){return "done".equals(s)?"✓ पूरा":"working".equals(s)?"काम जारी":"बाकी";}
@@ -117,10 +118,11 @@ final class PartyBoard {
  }
  void home(){
   LinearLayout c=a.card(a.main);
-  a.button(c,a.owner?"पार्टी की तैयारी देखें  ›":"मेरे काम और पार्टी की तैयारी  ›",()->open(null),false);
+  a.button(c,a.owner?"पार्टी की तैयारी देखें  ›":"मेरे काम  ›",()->open(null),false);
   LinearLayout box=new LinearLayout(a);box.setOrientation(1);c.addView(box);watch(box,null,true);
  }
  void open(DocumentSnapshot b){
+  if(!a.owner&&b!=null&&!a.ops.hasMine(b)){a.line("इस पार्टी में आपको कोई काम नहीं सौंपा गया");return;}
   a.page("पार्टी की तैयारी",true);
   if(b==null){if(a.owner)a.button(a.main,"＋ बुकिंग चुनकर काम सौंपें",a::records,true);}
   else{
