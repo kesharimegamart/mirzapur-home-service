@@ -51,7 +51,7 @@ final class Ops {
  }
  void controls(LinearLayout c,DocumentSnapshot b){
   a.text(c,progress(b),13,a.MUTE,true);
-  LinearLayout r=a.band(c);a.quick(r,"तैयारी व काम",()->a.prep.open(b));a.quick(r,a.owner?"हिसाब":"मेरे खर्च",()->book(b,null));
+  LinearLayout r=a.band(c);a.quick(r,a.owner?"तैयारी व काम":"मेरे काम",()->a.prep.open(b));a.quick(r,a.owner?"हिसाब":"मेरे खर्च",()->book(b,null));
  }
  void byAgent(LinearLayout c,String period){
   Set<String> ids=new HashSet<>();for(DocumentSnapshot b:a.bookings)if(a.desk.active(b)&&s(b,"date").startsWith(period))ids.add(b.getId());
@@ -66,10 +66,10 @@ final class Ops {
  void home(){
   LinearLayout c=a.card(a.main);
   a.button(c,"सभी पार्टियाँ और काम  ›",this::parties,true);if(a.owner)a.button(c,"महीने और साल का हिसाब",a.desk::reports,false);
-  long bal=0;int pending=0;
+  long bal=0;int pending=0;Set<String> shown=new HashSet<>();
   for(DocumentSnapshot b:briefs)if(!"cancelled".equals(s(b,"status"))&&!closed.contains(b.getId())){
    for(Map t:tasks(b.getId()).values())if(uid().equals(t.get("uid"))&&!"done".equals(t.get("state"))){
-    if(++pending<=4)a.button(c,t.get("title")+" · "+s(b,"venueName")+" · "+a.indian(s(b,"date")),()->a.prep.open(b),false);
+    pending++;if(shown.add(b.getId())&&shown.size()<=4){a.text(c,s(b,"venueName")+" · "+a.indian(s(b,"date"))+" · "+n(b,"guests")+" मेहमान",14,a.INK,true);controls(c,b);}
    }
   }
   if(!a.owner){for(DocumentSnapshot d:rows)if(!Boolean.TRUE.equals(d.getBoolean("void")))bal+=balance(d);
@@ -90,6 +90,7 @@ final class Ops {
  Spinner spinner(LinearLayout l,List<String> data){Spinner p=new Spinner(a);p.setAdapter(new ArrayAdapter<String>(a,android.R.layout.simple_spinner_dropdown_item,data));l.addView(p,-1,a.dp(50));return p;}
  ScrollView scroll(LinearLayout l){ScrollView sv=new ScrollView(a);sv.addView(l);return sv;}
  List<DocumentSnapshot> team()throws Exception{return all(col("Team").whereEqualTo("active",true));}
+ String norm(String t){return java.text.Normalizer.normalize(t,java.text.Normalizer.Form.NFC).replaceAll("\\s+","").toLowerCase(Locale.ROOT);}
  void choose(DocumentSnapshot b,Map swap,List<String> copy,String note){
   a.run("टीम और काम…",()->{refresh();return Arrays.asList(team(),all(col("Catalog")));},lists->{
    a.status.setVisibility(8);LinearLayout l=stack();l.setPadding(32,10,32,16);
@@ -101,30 +102,44 @@ final class Ops {
     Map<String,DocumentSnapshot> custom=new HashMap<>();
     for(DocumentSnapshot d:lists.get(1)){titles.add(s(d,"title"));custom.put(s(d,"title"),d);}
     titles.addAll(Arrays.asList("किराना","सब्जी","पनीर","दूध और दही","मिठाई","आइसक्रीम","हलवाई","वेटर","लेडीज वेटर","सफाई","DJ","स्टेज","फूल","बैलून","टेंट","लाइट","जनरेटर","डीजल","गैस","तंदूर","बर्तन","कॉफी मशीन","कुर्सी","टेबल","सोफा","पानी","डिस्पोजल","गाड़ी","सामान वापसी"));
-    a.text(l,"एक या कई काम चुनें • अपने जोड़े काम को बदलने के लिए दबाकर रखें",14,a.RED,true);
+    TextView assigned=a.text(l,"",14,0xff17664a,true);
+    Set<String> used=new HashSet<>();for(Map t:tasks(b.getId()).values())used.add(norm(t.get("title").toString()));
+    who.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+     public void onNothingSelected(AdapterView<?> w){}
+     public void onItemSelected(AdapterView<?> w,View view,int i,long id){
+      List<String> old=new ArrayList<>();for(Map t:tasks(b.getId()).values())if(ids.get(i).equals(t.get("uid")))old.add(t.get("title").toString());
+      assigned.setText(old.isEmpty()?"अभी कोई काम नहीं":"पहले से सौंपे ("+old.size()+") · "+android.text.TextUtils.join(" • ",old));
+     }
+    });
+    a.text(l,"नए काम चुनें",14,a.RED,true);
     for(String title:titles){
+     if(!used.add(norm(title)))continue;
      CheckBox cb=new CheckBox(a);cb.setText(title);cb.setChecked(copy.contains(title));cb.setTextColor(a.INK);checks.add(cb);l.addView(cb);
      if(custom.containsKey(title))cb.setOnLongClickListener(v->{editTitle(custom.get(title));return true;});
     }
    }
+   if(swap!=null){int old=ids.indexOf(swap.get("uid"));if(old>=0){ids.remove(old);names.remove(old);((ArrayAdapter)who.getAdapter()).notifyDataSetChanged();}if(ids.isEmpty()){a.line("दूसरा एजेंट उपलब्ध नहीं");return;}}
    EditText extra=a.prep.input("अन्य काम • Catalogue में सहेजें",80);if(swap==null)l.addView(extra);
    AlertDialog box=new AlertDialog.Builder(a).setTitle(swap==null?"काम सौंपें":String.valueOf(swap.get("title"))).setView(scroll(l)).setPositiveButton("सौंपें",null).setNegativeButton("वापस",null).show();
    box.getButton(-1).setOnClickListener(v->{
     int i=who.getSelectedItemPosition();Set<String> picked=new LinkedHashSet<>();for(CheckBox cb:checks)if(cb.isChecked())picked.add(cb.getText().toString());
-    String more=a.value(extra);if(!more.isEmpty())picked.add(more);
+    String more=a.value(extra);if(!more.isEmpty()){
+     for(Map t:tasks(b.getId()).values())if(norm(more).equals(norm(t.get("title").toString()))){extra.setError("पहले से सौंपा गया");return;}
+     picked.add(more);
+    }
     if(swap==null&&picked.isEmpty()){extra.setError("काम चुनें");return;}
     box.dismiss();String me=uid(),person=ids.get(i),name=names.get(i);
     a.run("काम सौंप रहे हैं…",()->{
      a.requireSession();DocumentReference ref=col("Prep").document(b.getId());
      if(!more.isEmpty())a.await(col("Catalog").document(UUID.nameUUIDFromBytes(more.getBytes("UTF-8")).toString()).set(a.map("title",more)));
      if(swap!=null)picked.add(swap.get("title").toString());
-     for(String title:picked){
+     boolean skipped=false;for(String title:picked){
       String key=swap==null?"t"+UUID.randomUUID().toString().replace("-",""):swap.get("key").toString();
-      a.await(a.db.runTransaction(tx->{
+      boolean added=a.await(a.db.runTransaction(tx->{
        DocumentSnapshot board=tx.get(ref),fresh=tx.get(col("Bookings").document(b.getId())),lock=tx.get(col("Closing").document(b.getId()));
        if(Boolean.TRUE.equals(lock.getBoolean("closed")))throw new IllegalStateException();
        Map<String,Map> ts=board.exists()?new HashMap<>((Map)board.get("tasks")):new HashMap<>();
-       if(swap==null){for(Map t:ts.values())if(title.equals(t.get("title"))&&person.equals(t.get("uid")))return false;}
+       if(swap==null){for(Map t:ts.values())if(norm(title).equals(norm(t.get("title").toString())))return false;}
        else if(!swap.equals(ts.get(key)))throw new IllegalStateException();
        Map t=swap==null?a.map("key",key,"title",title,"state","pending","note",note):new HashMap(swap);
        t.putAll(a.map("uid",person,"name",name,"by",me,"byName","Owner","rev",swap==null?1L:((Number)swap.get("rev")).longValue()+1,"at",FieldValue.serverTimestamp()));ts.put(key,t);
@@ -132,9 +147,9 @@ final class Ops {
        if(swap!=null)tx.update(ref,"tasks."+key,t,"members",new ArrayList<>(members),"last",key);
        else tx.set(ref,a.map("tasks",ts,"last",key,"members",new ArrayList<>(members),"place",s(fresh,"venueName"),"kind",s(fresh,"event"),"date",s(fresh,"date")));
        return true;
-      }));
-     }refresh();return true;
-    },ok->a.prep.open(b));
+      }));if(!added)skipped=true;
+     }refresh();return skipped;
+    },skipped->{a.prep.open(b);if(skipped)Toast.makeText(a,"पहले से सौंपे काम दोबारा नहीं जुड़े",1).show();});
    });
   });
  }
@@ -226,7 +241,7 @@ final class Ops {
   new AlertDialog.Builder(a).setTitle("काम चुनें").setItems(names.toArray(new String[0]),(x,i)->entry(b,opts.get(i),"खर्च")).show();
  }
  void entry(DocumentSnapshot b,Map task,String kind){
-  a.run("नई एंट्री…",()->a.owner?team():Collections.<DocumentSnapshot>emptyList(),members->{
+  a.run("नई एंट्री…",()->a.owner&&task==null?team():Collections.<DocumentSnapshot>emptyList(),members->{
    a.status.setVisibility(8);LinearLayout l=stack();l.setPadding(32,6,32,12);
    EditText amt=a.input(l,"रकम ₹","",2);
    boolean expense=kind.equals("खर्च"),transfer=kind.equals("एडवांस")||kind.equals("वापसी");
@@ -240,6 +255,7 @@ final class Ops {
    if(!kind.equals("बजट"))a.text(l,transfer?"लेनदेन":a.owner?"Owner = मैंने दिया · कैश/ऑनलाइन = जिम्मेदार व्यक्ति ने दिया":"भुगतान",13,a.MUTE,false);
    Spinner mode=spinner(l,modes);if(kind.equals("बजट"))mode.setVisibility(8);
    EditText note=a.input(l,"विवरण (वैकल्पिक)","",1);
+   CheckBox finish=new CheckBox(a);finish.setText("काम भी पूरा हुआ");if(expense&&task!=null&&!"done".equals(task.get("state")))l.addView(finish);
    CheckBox photo=new CheckBox(a);photo.setText("सेव करके बिल फोटो चुनें");if(expense)l.addView(photo);
    AlertDialog box=new AlertDialog.Builder(a).setTitle(kind).setView(scroll(l)).setPositiveButton("सेव करें",null).setNegativeButton("वापस",null).show();
    DocumentReference ref=col("Ledger").document();int page=a.epoch;
@@ -250,7 +266,18 @@ final class Ops {
     if(note.length()>200){note.setError("200 अक्षर तक");return;}
     int i=person.getSelectedItemPosition();boolean attach=photo.isChecked();
     Map<String,Object> data=a.map("bid",b.getId(),"key",task==null?"":task.get("key"),"title",a.value(title),"who",ids.get(i),"name",names.get(i),"actor",uid(),"author",a.owner?"Owner":a.memberName,"mode",mode.getSelectedItem().toString(),"amount",amount,"kind",kind,"at",FieldValue.serverTimestamp(),"void",false,"note",a.value(note),"photo",attach);
-    box.dismiss();a.run("सेव हो रहा है…",()->{a.requireSession();a.await(ref.set(data));return true;},ok->{
+    boolean mark=finish.isChecked();
+    box.dismiss();a.run("सेव हो रहा है…",()->{a.requireSession();
+     if(task==null)a.await(ref.set(data));else a.await(a.db.runTransaction(tx->{
+      DocumentReference board=col("Prep").document(b.getId());String key=task.get("key").toString();
+      Map old=(Map)tx.get(board).get("tasks."+key);
+      if(old==null||!old.get("uid").equals(task.get("uid")))throw new IllegalStateException("Changed");
+      if(mark&&!"done".equals(old.get("state"))){
+       Map updated=new HashMap(old);updated.putAll(a.map("state","done","by",data.get("actor"),"byName",data.get("author"),"at",FieldValue.serverTimestamp(),"rev",((Number)old.get("rev")).longValue()+1));
+       tx.update(board,"tasks."+key,updated,"last",key);
+      }
+      tx.set(ref,data);return true;
+     }));return true;},ok->{
      a.status.setVisibility(8);Toast.makeText(a,"एंट्री सेव हुई",0).show();
      if(attach){a.desk.pending=ref.collection("receipts").document("bill");a.desk.token=a.epoch;try{a.startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE),823);}catch(Exception e){a.line("बिल फोटो से दोबारा चुनें");}}
     });
