@@ -64,7 +64,7 @@ public final class TeamActivity extends Activity {
   LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(14),dp(8),dp(14),dp(8));if(signed)top.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xff64142b,0xffa92040}));else top.setBackgroundColor(WHITE);root.addView(top,new LinearLayout.LayoutParams(-1,dp(55)));
   TextView back=text(top,"‹",30,signed?WHITE:RED,true);back.setContentDescription("वापस");back.setOnClickListener(v->onBackPressed());back.setPadding(dp(6),0,dp(14),0);
   TextView titleView=text(top,title,19,signed?WHITE:INK,true);titleView.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
-  if(signed){TextView logout=text(top,"लॉगआउट",12,WHITE,true);logout.setPadding(dp(8),dp(10),0,dp(10));logout.setOnClickListener(v->expire("लॉगआउट हो गया।"));}
+  if(signed){TextView logout=text(top,"लॉगआउट",12,WHITE,true);logout.setPadding(dp(8),dp(10),0,dp(10));logout.setOnClickListener(v->{expire("लॉगआउट हो गया।");startActivity(new Intent(this,Main.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));finish();});}
   scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));main=new LinearLayout(this);main.setOrientation(1);main.setPadding(dp(13),dp(6),dp(13),dp(20));scroll.addView(main);
   status=text(main,"",14,RED,false);status.setVisibility(View.GONE);
   if(signed){nav=new LinearLayout(this);nav.setBackgroundColor(WHITE);nav.setPadding(dp(4),dp(5),dp(4),dp(5));root.addView(nav,new LinearLayout.LayoutParams(-1,dp(61)));
@@ -108,12 +108,12 @@ public final class TeamActivity extends Activity {
  void watch(){if(deviceWatch!=null)deviceWatch.remove();if(roleWatch!=null)roleWatch.remove();String uid=user.getUid();deviceWatch=db.collection("eventSessions").document(uid).addSnapshotListener(MetadataChanges.INCLUDE,(s,e)->{if(e!=null||(s!=null&&!s.getMetadata().isFromCache()&&!s.getMetadata().hasPendingWrites()&&num(s,"login")!=login))expire("सेशन समाप्त हुआ। फिर लॉगिन करें।");});
   roleWatch=db.collection(owner?"admins":"eventTeam").document(uid).addSnapshotListener(MetadataChanges.INCLUDE,(s,e)->{if(e!=null||(s!=null&&!s.getMetadata().isFromCache()&&!Boolean.TRUE.equals(s.getBoolean("active"))))expire("खाता सक्रिय नहीं है।");else if(!owner&&s!=null&&!s.getMetadata().isFromCache())canConfirm=Boolean.TRUE.equals(s.getBoolean("canConfirm"));});
  }
- void expire(String message){repeat=null;if(user!=null)Alerts.cancel(this,user.getUid());if(deviceWatch!=null)deviceWatch.remove();if(roleWatch!=null)roleWatch.remove();deviceWatch=roleWatch=null;auth.signOut();user=null;owner=false;tools=null;bookings.clear();venues.clear();busy=false;loginPage(message);}
+ void expire(String message){lastDetail=null;detailOrigin="";repeat=null;if(user!=null)Alerts.cancel(this,user.getUid());if(deviceWatch!=null)deviceWatch.remove();if(roleWatch!=null)roleWatch.remove();deviceWatch=roleWatch=null;auth.signOut();user=null;owner=false;tools=null;bookings.clear();venues.clear();busy=false;loginPage(message);}
  void requireSession()throws Exception{FirebaseUser u=auth.getCurrentUser();if(u==null||user==null||!u.getUid().equals(user.getUid())||num(await(db.collection("eventSessions").document(u.getUid()).get(Source.SERVER)),"login")!=login)throw new IllegalArgumentException("सेशन समाप्त हुआ। फिर लॉगिन करें।");}
  void fetch()throws Exception{requireSession();Query q=owner?db.collection("eventBookings"):db.collection("eventStaffBookings").whereEqualTo("createdByUid",user.getUid());List<DocumentSnapshot> b=new ArrayList<>(await(q.get(Source.SERVER)).getDocuments());List<DocumentSnapshot> v=new ArrayList<>(await(db.collection("eventVenues").whereEqualTo("active",true).get(Source.SERVER)).getDocuments());bookings.clear();bookings.addAll(b);venues.clear();venues.addAll(v);try{ops.refresh();}catch(Exception opsError){android.util.Log.w("MHS","Party data refresh pending");}
  if(user!=null){String account=user.getUid();SharedPreferences.Editor debt=getSharedPreferences("debt-"+account,0).edit().clear();for(DocumentSnapshot item:b)if(desk.active(item)&&desk.debt(item)>0&&!str(item,"dueDate").isEmpty())debt.putString(item.getId(),str(item,"dueDate"));debt.apply();if(owner)desk.capture(account,b);}
  }
- void dashboard(){
+ void dashboard(){lastDetail=null;detailOrigin="";
   if(user==null){loginPage("");return;}page("टीम डैशबोर्ड",true);
   LinearLayout summary=card(main);summary.setPadding(dp(14),dp(8),dp(14),dp(8));GradientDrawable ribbon=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xff581429,0xff971b35});ribbon.setCornerRadius(dp(14));summary.setBackground(ribbon);
   LinearLayout greet=band(summary);greet.setGravity(Gravity.CENTER_VERTICAL);ImageView logo=new ImageView(this);logo.setImageResource(com.mirzapur.catering.nativeapp.R.drawable.logo);greet.addView(logo,dp(41),dp(41));LinearLayout words=new LinearLayout(this);words.setOrientation(1);words.setPadding(dp(10),0,0,0);greet.addView(words,new LinearLayout.LayoutParams(0,-2,1));text(words,memberName,20,WHITE,true);text(words,(owner?"Owner Admin · सभी बुकिंग":"आपकी बुकिंग")+"  ·  "+indian(today()),12,0xffffdb98,true);
@@ -260,7 +260,9 @@ if(existing==null&&dayCount==1&&!kind.equals("venue")&&foodRate[0]>=0){long rent
  void quick(LinearLayout r,String title,Runnable action){TextView x=button(r,title,action,title.contains("＋"));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(45),1);p.setMargins(dp(2),dp(5),dp(2),0);x.setLayoutParams(p);}
  String indian(String d){return d!=null&&d.length()==10?d.substring(8)+"-"+d.substring(5,7)+"-"+d.substring(0,4):d;}
  void fold(LinearLayout l,String title,String value){if(value==null||value.trim().isEmpty())return;LinearLayout c=card(l);TextView h=text(c,title+"   ＋",15,RED,true),body=text(c,value.trim().replace("Kitchen Utensil: ",""),14,INK,false);h.setMinHeight(dp(32));h.setGravity(16);body.setVisibility(8);c.setOnClickListener(x->{boolean open=body.getVisibility()!=0;body.setVisibility(open?0:8);h.setText(title+(open?"   −":"   ＋"));});}
+ String detailOrigin=""; DocumentSnapshot lastDetail;
  void detail(DocumentSnapshot b){
+  if(currentPage.equals("बुकिंग रिकॉर्ड")||currentPage.equals("उपलब्धता कैलेंडर")||currentPage.equals("टीम डैशबोर्ड"))detailOrigin=currentPage;lastDetail=b;
   page("बुकिंग विवरण",true);LinearLayout c=card(main);String state=str(b,"status");
   if(!state.equals("cancelled")&&(owner||ops.hasMine(b)))button(main,"पार्टी की तैयारी और काम  ›",()->prep.open(b),true);
   text(c,str(b,"venueName")+"  ·  "+str(b,"event"),18,INK,true);
@@ -320,7 +322,15 @@ if(existing==null&&dayCount==1&&!kind.equals("venue")&&foodRate[0]>=0){long rent
  }
  shortcut(main,"अपना पासवर्ड बदलें","खाता सुरक्षा",tools::ownPassword);}
  void shortcut(LinearLayout parent,String name,String sub,Runnable action){LinearLayout c=card(parent);c.setOrientation(0);c.setGravity(Gravity.CENTER_VERTICAL);LinearLayout icon=new LinearLayout(this);icon.setGravity(Gravity.CENTER);icon.setBackground(bg(0xfffae8ed,12));c.addView(icon,new LinearLayout.LayoutParams(dp(42),dp(42)));TextView mark=text(icon,"›",24,RED,true);LinearLayout words=new LinearLayout(this);words.setOrientation(1);words.setPadding(dp(13),0,dp(5),0);c.addView(words,new LinearLayout.LayoutParams(0,-2,1));text(words,name,17,INK,true);text(words,sub,12,MUTE,false);c.setOnClickListener(v->{if(!busy)action.run();});c.setContentDescription(name);}
- @Override public void onBackPressed(){if(user!=null&&!currentPage.equals("टीम डैशबोर्ड")){dashboard();}else finish();}
+ @Override public void onBackPressed(){if(user==null){if(auth.getCurrentUser()!=null||busy)moveTaskToBack(true);else finish();return;}
+ if(currentPage.equals("टीम डैशबोर्ड")){moveTaskToBack(true);return;}
+ if(busy)return;
+ if(currentPage.equals("बुकिंग विवरण")){
+  if(detailOrigin.equals("बुकिंग रिकॉर्ड")){records();return;}
+  if(detailOrigin.equals("उपलब्धता कैलेंडर")){calendar();return;}
+ }
+ if(lastDetail!=null&&Arrays.asList("खर्च और मुनाफा","रकम और खर्च","जमा रकम जोड़ें","बुकिंग संपादन").contains(currentPage)){detail(lastDetail);return;}
+ dashboard();}
  void advanced(){new AlertDialog.Builder(this).setTitle("Advanced टीम पैनल").setMessage("यह सुरक्षित मौजूदा वेबसाइट खोलेगा। अलग लॉगिन से वर्तमान ऐप सेशन समाप्त हो सकता है।").setPositiveButton("खोलें",(d,i)->launch(new Intent(Intent.ACTION_VIEW,Uri.parse("https://gomirzapurhomeservice.com/event-admin.html")))).setNegativeButton("वापस",null).show();}
  @Override protected void onDestroy(){prep.stop();ops.stop();epoch++;if(rateEngine!=null){rateEngine.destroy();rateEngine=null;}if(deviceWatch!=null)deviceWatch.remove();if(roleWatch!=null)roleWatch.remove();worker.shutdownNow();super.onDestroy();}
 }

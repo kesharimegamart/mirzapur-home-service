@@ -75,7 +75,7 @@ public class Main extends Activity {
   super.onCreate(b);Catalogue.init();root=new FrameLayout(this);root.setBackgroundColor(CREAM);
   root.setOnApplyWindowInsetsListener((view,w)->{view.setPadding(w.getSystemWindowInsetLeft(),w.getSystemWindowInsetTop(),w.getSystemWindowInsetRight(),w.getSystemWindowInsetBottom());return w;});
   getWindow().getDecorView().setSystemUiVisibility(8192);getWindow().setStatusBarColor(CREAM);getWindow().setSoftInputMode(16);setContentView(root);
-  load();if("team".equals(getIntent().getAction()))staff();
+  load();if(b==null&&!getIntent().getBooleanExtra("team_quote",false)&&("team".equals(getIntent().getAction())||com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser()!=null))staff();
  }
  void query(String code,Result r){
   int token=epoch;engine.evaluateJavascript("(()=>{try{return ("+code+")}catch(e){return {error:String(e)}}})()",s->{
