@@ -36,7 +36,7 @@ final class PartyBoard {
    docs.sort((x,y)->a.str(x,"date").compareTo(a.str(y,"date")));
    int total=0,done=0,mine=0;String recent="";long latest=0;
    for(DocumentSnapshot d:docs){
-    Map tasks=(Map)d.get("tasks");if(tasks==null)continue;
+    Map tasks=(Map)d.get("tasks");if(tasks==null||tasks.isEmpty())continue;
     if(!a.owner){boolean found=false;for(Object x:tasks.values())if(uid.equals(((Map)x).get("uid"))){found=true;break;}if(!found)continue;}
     int count=0,visible=0;
     for(Object x:tasks.values()){

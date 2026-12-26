@@ -68,10 +68,10 @@ final class Ops {
  }
  void home(){
   LinearLayout c=a.card(a.main);
-  a.button(c,a.owner?"सभी पार्टियाँ और काम  ›":"मेरे काम  ›",()->parties(false),true);if(a.owner)a.button(c,"महीने और साल का हिसाब",a.desk::reports,false);
+  a.button(c,a.owner?"पार्टी की तैयारी  ›":"मेरे काम  ›",()->parties(false),true);if(a.owner)a.button(c,"महीने और साल का हिसाब",a.desk::reports,false);
   long bal=0;int pending=0;Set<String> shown=new HashSet<>();
   for(DocumentSnapshot b:briefs)if(!"cancelled".equals(s(b,"status"))&&!closed.contains(b.getId())){
-   for(Map t:tasks(b.getId()).values())if(uid().equals(t.get("uid"))&&!"done".equals(t.get("state"))){
+   for(Map t:tasks(b.getId()).values())if((a.owner||uid().equals(t.get("uid")))&&!"done".equals(t.get("state"))){
     pending++;if(shown.add(b.getId())&&shown.size()<=4){a.text(c,s(b,"venueName")+" · "+a.indian(s(b,"date"))+" · "+n(b,"guests")+" मेहमान",14,a.INK,true);controls(c,b);}
    }
   }
@@ -80,14 +80,14 @@ final class Ops {
  }
  void parties(){parties(false);}
  void parties(boolean readOnly){
-  a.page(a.owner||readOnly?"सभी पार्टियाँ":"मेरे काम",true);a.run("बुकिंग देख रहे हैं…",()->{a.fetch();return true;},ok->{
-   a.status.setVisibility(8);EditText find=a.input(a.main,"जगह या तारीख खोजें","",1);LinearLayout list=stack();a.main.addView(list);
+  a.page(readOnly?"सभी पार्टियाँ":a.owner?"पार्टी की तैयारी":"मेरे काम",true);a.run("बुकिंग देख रहे हैं…",()->{a.fetch();return true;},ok->{
+   a.status.setVisibility(8);if(a.owner&&!readOnly)a.button(a.main,"＋ पार्टी चुनें",a::records,false);EditText find=a.input(a.main,"जगह या तारीख खोजें","",1);LinearLayout list=stack();a.main.addView(list);
    Runnable render=()->{list.removeAllViews();for(int phase=0;phase<2;phase++)for(DocumentSnapshot b:briefs){
-    if("cancelled".equals(s(b,"status"))||(!a.owner&&!readOnly&&!hasMine(b))||((s(b,"date").compareTo(a.today())<0||(!a.owner&&!readOnly&&mineCount(b,false)==0))?1:0)!=phase||!(s(b,"venueName")+" "+s(b,"date")+" "+s(b,"event")).toLowerCase().contains(a.value(find).toLowerCase()))continue;
+    if("cancelled".equals(s(b,"status"))||(!readOnly&&(a.owner?tasks(b.getId()).isEmpty():!hasMine(b)))||((s(b,"date").compareTo(a.today())<0||(!a.owner&&!readOnly&&mineCount(b,false)==0))?1:0)!=phase||!(s(b,"venueName")+" "+s(b,"date")+" "+s(b,"event")).toLowerCase().contains(a.value(find).toLowerCase()))continue;
     LinearLayout c=a.card(list);a.text(c,s(b,"venueName")+" · "+a.indian(s(b,"date")),17,a.INK,true);
     a.text(c,s(b,"event")+" · "+n(b,"guests")+" मेहमान · "+s(b,"time"),14,a.MUTE,false);
     a.fold(c,"मेन्यू",a.publicMenu(b));if(!readOnly||a.owner||hasMine(b))controls(c,b);
-   }if(list.getChildCount()==0)a.text(list,a.owner||readOnly?"कोई पार्टी नहीं मिली":"अभी कोई काम नहीं सौंपा गया",14,a.MUTE,false);};a.changes(find,render);render.run();
+   }if(list.getChildCount()==0)a.text(list,readOnly?"कोई पार्टी नहीं मिली":"अभी कोई काम नहीं सौंपा गया",14,a.MUTE,false);};a.changes(find,render);render.run();
   });
  }
  LinearLayout stack(){LinearLayout l=new LinearLayout(a);l.setOrientation(1);return l;}
