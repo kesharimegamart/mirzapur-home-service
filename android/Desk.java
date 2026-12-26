@@ -99,11 +99,16 @@ final class Desk {
   a.button(a.main,"बुकिंग चुनकर फॉलो-अप लगाएँ",a::records,false);
  }
  void reports(){
-  if(!a.owner)return;a.page("महीने की रिपोर्ट",true);
+  if(!a.owner)return;a.page("कारोबार की रिपोर्ट",true);
+  a.run("ताज़ा हिसाब…",()->{a.fetch();return true;},ok->{a.status.setVisibility(8);renderReports(false);});
+ }
+ void renderReports(boolean year){
+  a.main.removeAllViews();a.main.addView(a.status);
+  LinearLayout tabs=a.band(a.main);a.quick(tabs,"माह",()->renderReports(false));a.quick(tabs,"साल",()->renderReports(true));
   a.text(a.main,"कार्यक्रम की तारीख से • रद्द बुकिंग बाहर • बिल में से दर्ज खर्च घटाया गया है।",13,a.MUTE,false);
   TreeMap<String,long[]> months=new TreeMap<>(Collections.reverseOrder());
   for(DocumentSnapshot b:a.bookings)if(active(b)&&s(b,"date").length()>=7){
-   long[] x=months.computeIfAbsent(s(b,"date").substring(0,7),k->new long[5]);x[0]++;x[1]+=a.num(b,"amount")+a.num(b,"extras");x[2]+=a.num(b,"advance");x[3]+=a.ops.cost(b);if(a.ops.cost(b)==0)x[4]++;
+   long[] x=months.computeIfAbsent(s(b,"date").substring(0,year?4:7),k->new long[5]);x[0]++;x[1]+=a.num(b,"amount")+a.num(b,"extras");x[2]+=a.num(b,"advance");x[3]+=a.ops.cost(b);if(a.ops.cost(b)==0)x[4]++;
   }
   if(months.isEmpty())a.text(a.main,"कोई बुकिंग नहीं",15,a.MUTE,false);
   months.forEach((k,x)->{
@@ -111,6 +116,7 @@ final class Desk {
    a.text(c,"बिल "+a.money(x[1])+"   ·   जमा "+a.money(x[2]),14,a.INK,false);
    a.text(c,"खर्च "+a.money(x[3])+"   ·   बाकी "+a.money(x[1]-x[2]),14,a.INK,false);
    a.text(c,"अनुमानित मुनाफा  "+a.money(x[1]-x[3]),18,x[1]>=x[3]?0xff17664a:a.RED,true);
+   a.ops.byAgent(c,k);
    if(x[4]>0)a.text(c,x[4]+" बुकिंग में खर्च शून्य है।",13,a.RED,false);
   });
  }

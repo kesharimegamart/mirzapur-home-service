@@ -1,5 +1,6 @@
 package com.mirzapur.catering;
 import android.app.*;
+import java.util.HashMap;
 import android.content.*;
 import android.os.Build;
 import androidx.work.*;
@@ -46,6 +47,16 @@ public final class Alerts extends Worker {
      if(!"done".equals(task.get("state")))pending++;
      latest=Math.max(latest,((com.google.firebase.Timestamp)task.get("at")).toDate().getTime());
     }
+   }
+   if(owner){
+    Map<String,Long> budgets=new HashMap<>(),costs=new HashMap<>(),when=new HashMap<>();
+    for(DocumentSnapshot d:Tasks.await(db.collection("eventLedger").get(Source.SERVER),25,TimeUnit.SECONDS)){
+     if(Boolean.TRUE.equals(d.getBoolean("void")))continue;
+     String k=d.getString("bid")+":"+d.getString("key");long t=d.getTimestamp("at").toDate().getTime();
+     if("बजट".equals(d.getString("kind"))&&when.getOrDefault(k,0L)<t){when.put(k,t);budgets.put(k,d.getLong("amount"));}
+     if("खर्च".equals(d.getString("kind")))costs.put(k,costs.getOrDefault(k,0L)+d.getLong("amount"));
+    }
+    for(String k:budgets.keySet())if(costs.getOrDefault(k,0L)>budgets.get(k))notifyOnce(c,uid,"budget"+k,""+costs.get(k),"एक काम का खर्च बजट से ज्यादा है। हिसाब देखें।");
    }
    if(latest>0)notifyOnce(c,uid,"prep",""+latest,"तैयारी अपडेट हुई • "+pending+" काम बाकी");
    SimpleDateFormat df=new SimpleDateFormat("yyyy-MM-dd",Locale.US);df.setTimeZone(TimeZone.getTimeZone("Asia/Kolkata"));String day=df.format(new Date());

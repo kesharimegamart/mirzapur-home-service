@@ -65,7 +65,7 @@ final class PartyBoard {
      a.text(row,v(t,"name")+"  ·  "+label(v(t,"state")),14,complete?green:a.RED,true);
      if(!v(t,"note").isEmpty())a.text(row,v(t,"note"),14,a.INK,false);
      a.text(row,"अपडेट • "+v(t,"byName")+" · "+stamp(t),12,a.MUTE,false);
-     if(!complete&&(a.owner||uid.equals(t.get("uid")))){
+     if(!complete&&!a.ops.closed.contains(d.getId())&&(a.owner||uid.equals(t.get("uid")))){
       if("pending".equals(t.get("state")))a.button(row,"काम शुरू करें",()->change(d,t,"working"),false);
       a.button(row,"✓ काम पूरा हुआ",()->change(d,t,"done"),true);
      }
@@ -74,10 +74,10 @@ final class PartyBoard {
      final DocumentSnapshot party=target;
      if(party!=null&&(a.owner||uid.equals(t.get("uid")))){
       a.button(row,"खर्च और बिल",()->a.ops.book(party,t),false);
-      if(a.owner&&!complete)a.button(row,"जिम्मेदारी बदलें",()->a.ops.choose(party,t,Collections.emptyList(),""),false);
+      if(a.owner&&!complete&&!a.ops.closed.contains(d.getId()))a.button(row,"जिम्मेदारी बदलें",()->a.ops.choose(party,t,Collections.emptyList(),""),false);
       a.text(row,"पुरानी बिल फोटो",12,a.MUTE,false).setOnClickListener(qv->a.desk.receipt(d,v(t,"key")));
      }
-     if(complete&&a.owner)a.button(row,"दोबारा खोलें",()->change(d,t,"pending"),false);
+     if(complete&&a.owner&&!a.ops.closed.contains(d.getId()))a.button(row,"दोबारा खोलें",()->change(d,t,"pending"),false);
     }
    }
    if(summary){

@@ -52,9 +52,19 @@ final class Ops {
   a.text(c,progress(b),13,a.MUTE,true);
   LinearLayout r=a.band(c);a.quick(r,"तैयारी व काम",()->a.prep.open(b));a.quick(r,a.owner?"हिसाब":"मेरे खर्च",()->book(b,null));
  }
+ void byAgent(LinearLayout c,String period){
+  Set<String> ids=new HashSet<>();for(DocumentSnapshot b:a.bookings)if(a.desk.active(b)&&s(b,"date").startsWith(period))ids.add(b.getId());
+  Map<String,long[]> totals=new LinkedHashMap<>();Map<String,String> names=new HashMap<>();
+  for(DocumentSnapshot r:rows)if(ids.contains(s(r,"bid"))&&!Boolean.TRUE.equals(r.getBoolean("void"))){
+   String id=s(r,"who");names.put(id,s(r,"name"));long[] values=totals.computeIfAbsent(id,k->new long[2]);values[0]+=balance(r);if("खर्च".equals(s(r,"kind")))values[1]+=n(r,"amount");
+  }
+  StringBuilder summary=new StringBuilder();
+  totals.forEach((id,t)->summary.append(names.get(id)).append(" · काम का खर्च ").append(money(t[1])).append("Owner".equals(names.get(id))?"":" · "+balanceLabel(t[0])).append("\n"));
+  if(summary.length()>0)a.fold(c,"नाम के अनुसार",summary.toString());
+ }
  void home(){
   LinearLayout c=a.card(a.main);
-  a.button(c,"सभी पार्टियाँ और काम  ›",this::parties,true);
+  a.button(c,"सभी पार्टियाँ और काम  ›",this::parties,true);if(a.owner)a.button(c,"महीने और साल का हिसाब",a.desk::reports,false);
   long bal=0;int pending=0;
   for(DocumentSnapshot b:briefs)if(!"cancelled".equals(s(b,"status"))&&!closed.contains(b.getId())){
    for(Map t:tasks(b.getId()).values())if(uid().equals(t.get("uid"))&&!"done".equals(t.get("state"))){
@@ -90,7 +100,7 @@ final class Ops {
     Map<String,DocumentSnapshot> custom=new HashMap<>();
     for(DocumentSnapshot d:lists.get(1)){titles.add(s(d,"title"));custom.put(s(d,"title"),d);}
     titles.addAll(Arrays.asList("किराना","सब्जी","पनीर","दूध और दही","मिठाई","आइसक्रीम","हलवाई","वेटर","लेडीज वेटर","सफाई","DJ","स्टेज","फूल","बैलून","टेंट","लाइट","जनरेटर","डीजल","गैस","तंदूर","बर्तन","कॉफी मशीन","कुर्सी","टेबल","सोफा","पानी","डिस्पोजल","गाड़ी","सामान वापसी"));
-    a.text(l,"एक या कई काम चुनें",14,a.RED,true);
+    a.text(l,"एक या कई काम चुनें • अपने जोड़े काम को बदलने के लिए दबाकर रखें",14,a.RED,true);
     for(String title:titles){
      CheckBox cb=new CheckBox(a);cb.setText(title);cb.setChecked(copy.contains(title));cb.setTextColor(a.INK);checks.add(cb);l.addView(cb);
      if(custom.containsKey(title))cb.setOnLongClickListener(v->{editTitle(custom.get(title));return true;});
@@ -180,7 +190,7 @@ final class Ops {
    a.text(c,"खर्च "+money(cost)+"  ·  जमा "+money(n(b,"advance")),15,a.INK,true);
    a.text(c,(lock?"अंतिम":"अभी तक")+" मुनाफा "+money(profit)+(sales>0?"  ·  "+String.format(Locale.US,"%.1f%%",100.0*profit/sales):""),19,profit<0?a.RED:0xff17664a,true);
    if(sales>0&&profit*100<40*sales)a.text(c,"मार्जिन 40% से कम",14,a.RED,true);
-   if(n(b,"cost")>0)a.button(c,"पुराने खर्च शामिल हैं · "+money(n(b,"cost")),()->a.expenses(b),false);
+   if(!lock&&n(b,"cost")>0)a.button(c,"पुराने खर्च शामिल हैं · "+money(n(b,"cost")),()->a.expenses(b),false);
    for(String t:groups.keySet())a.text(c,t+"    "+money(groups.get(t)),14,a.INK,false);
   }else a.text(c,"दर्ज खर्च  "+money(spent),19,a.INK,true);
   if(debt!=0)a.text(c,"उधार शेष  "+money(debt),15,a.RED,true);
@@ -199,7 +209,7 @@ final class Ops {
    if(task!=null&&!s(d,"key").equals(task.get("key")))continue;
    boolean voided=Boolean.TRUE.equals(d.getBoolean("void"));LinearLayout r=a.card(a.main);
    a.text(r,(voided?"रद्द · ":"")+s(d,"title")+" · "+s(d,"kind")+"  "+money(n(d,"amount")),16,voided?a.MUTE:a.INK,true);
-   a.text(r,"जिम्मेदारी "+s(d,"name")+" · "+s(d,"mode")+" · दर्ज "+s(d,"author"),13,a.MUTE,false);
+   a.text(r,"जिम्मेदारी "+s(d,"name")+" · "+("Owner".equals(s(d,"mode"))?"भुगतान Owner":s(d,"mode"))+" · दर्ज "+s(d,"author"),13,a.MUTE,false);
    a.text(r,a.prep.stamp(d.getData())+"  "+s(d,"note"),13,a.MUTE,false);
    if(Boolean.TRUE.equals(d.getBoolean("photo"))&&(a.owner||uid().equals(s(d,"actor"))))a.button(r,"बिल फोटो",()->a.desk.receipt(d,"bill"),false);
    if(!voided&&a.owner&&!lock)a.text(r,"गलत एंट्री रद्द करें",14,a.RED,true).setOnClickListener(v->new AlertDialog.Builder(a).setMessage("यह एंट्री हिसाब से हटेगी। रिकॉर्ड रहेगा।").setNegativeButton("वापस",null).setPositiveButton("रद्द करें",(x,i)->a.run("सेव…",()->a.await(d.getReference().update("void",true,"voidBy",uid(),"voidAt",FieldValue.serverTimestamp())),ok->a.status.setVisibility(8))).show());
@@ -226,7 +236,7 @@ final class Ops {
    Spinner person=spinner(l,names);person.setVisibility(task==null?0:8);
    EditText title=a.input(l,"काम",task==null?(transfer?kind:""):task.get("title").toString(),1);title.setEnabled(task==null&&!transfer);
    List<String> modes=new ArrayList<>(Arrays.asList("कैश","ऑनलाइन"));if(expense)modes.add("उधार");if(a.owner&&!transfer)modes.add(0,"Owner");
-   a.text(l,transfer?"लेनदेन":"भुगतान • Owner या चुने एजेंट का माध्यम",13,a.MUTE,false);
+   if(!kind.equals("बजट"))a.text(l,transfer?"लेनदेन":a.owner?"Owner = मैंने दिया · कैश/ऑनलाइन = जिम्मेदार व्यक्ति ने दिया":"भुगतान",13,a.MUTE,false);
    Spinner mode=spinner(l,modes);if(kind.equals("बजट"))mode.setVisibility(8);
    EditText note=a.input(l,"विवरण (वैकल्पिक)","",1);
    CheckBox photo=new CheckBox(a);photo.setText("सेव करके बिल फोटो चुनें");if(expense)l.addView(photo);
