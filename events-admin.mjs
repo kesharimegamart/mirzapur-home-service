@@ -488,7 +488,7 @@ function renderTeam(){
 }
 const teamFeedback=(message='',bad=false)=>{$('teamFeedback').textContent=message;$('teamFeedback').classList.toggle('error',bad)};
 function openTeam(member){
- if(!owner)return;activeTeamId=member?.id||'';$('teamTitle').textContent=member?'Manage Team Member':'Add Team Member';set('teamName',member?.name||'');set('teamMobile',member?.mobile||'');set('teamEmail',member?.contactEmail||(!member?.mobile?member?.email:'')||'');$('teamMobile').required=!member;$('teamMobile').readOnly=!!member;$('resetTeamPassword').hidden=!member;set('teamPassword','');set('teamRole',member?.role||'staff');$('teamConfirm').checked=member?.canConfirm??true;$('teamActive').checked=member?.active??true;$('teamEmail').readOnly=!!member&&!member.mobile;$('teamPasswordWrap').hidden=!!member;$('teamPassword').required=!member;teamFeedback();$('teamModal').showModal()
+ if(!owner)return;activeTeamId=member?.id||'';$('teamTitle').textContent=member?'Manage Team Member':'Add Team Member';set('teamName',member?.name||'');set('teamMobile',member?.mobile||'');set('teamEmail',member?.contactEmail||(!member?.mobile?member?.email:'')||'');$('teamMobile').required=!member;$('teamMobile').readOnly=false;$('resetTeamPassword').hidden=!member;set('teamPassword','');set('teamRole',member?.role||'staff');$('teamConfirm').checked=member?.canConfirm??true;$('teamActive').checked=member?.active??true;$('teamEmail').readOnly=false;$('teamPasswordWrap').hidden=!!member;$('teamPassword').required=!member;teamFeedback();$('teamModal').showModal()
 }
 $('copyAgentLink').onclick=async()=>{try{await navigator.clipboard.writeText(new URL('event-admin.html',location.href).href);status('Team Login Link copied.')}catch{status('Long press the Team Login Link to copy it.')}};
 $('newTeam').onclick=()=>openTeam();$('teamList').onclick=e=>{const x=e.target.closest('[data-team-id]');if(x)openTeam(teamRows.find(r=>r.id===x.dataset.teamId))};
@@ -500,11 +500,15 @@ $('teamForm').onsubmit=async e=>{
  let provisionApp,provisionAuth,provisioned,registered=false;
  try{
   const existing=teamRows.find(m=>m.id===activeTeamId),mobile=V('teamMobile').trim(),contactEmail=V('teamEmail').trim().toLowerCase(),email=existing?.email||phoneEmail(mobile),name=V('teamName').trim(),role=V('teamRole'),active=$('teamActive').checked,canConfirm=$('teamConfirm').checked;
-  if(!existing&&!/^[6-9]\d{9}$/.test(mobile))throw Error('Enter a valid 10-digit mobile number.');
+  if((!existing||mobile!==(existing.mobile||''))&&!/^[6-9]\d{9}$/.test(mobile))throw Error('Enter a valid 10-digit mobile number.');
   if(!name)throw Error('Enter team member name.');
-  const values={name,email,role,active,canConfirm,...(mobile?{mobile,contactEmail}:{}),updatedAt:f.serverTimestamp(),updatedBy:user.uid};
+  const values={name,email,role,active,canConfirm,contactEmail,...(mobile?{mobile}:{}),updatedAt:f.serverTimestamp(),updatedBy:user.uid};
   if(activeTeamId){
-   await f.updateDoc(f.doc(db,'eventTeam',activeTeamId),values);registered=true;
+   if(mobile!==(existing.mobile||'')){
+    const {getFunctions,httpsCallable}=await import('https://www.gstatic.com/firebasejs/12.6.0/firebase-functions.js');
+    try{await httpsCallable(getFunctions(auth.app,'asia-south1'),'updateEventAgentMobile')({uid:activeTeamId,mobile,previous:existing.mobile||'',name,contactEmail,active,canConfirm})}
+    catch(e){throw Error(e.code==='functions/already-exists'?'यह नंबर पहले से इस्तेमाल में है।':'नंबर सेव नहीं हुआ। टीम दोबारा खोलकर जाँचें।')}
+   }else await f.updateDoc(f.doc(db,'eventTeam',activeTeamId),values);registered=true;
   }else{
    if(V('teamPassword').length<8)throw Error('Use a temporary password with 8 or more characters.');
    // Provision with a secondary, memory-only Auth app so Owner remains signed in.
@@ -683,21 +687,21 @@ picker.onclick=e=>{
 
 async function companyQR(){
  const dlg=$('qrCompany'),ref=f.doc(db,'eventConfig','upi'),who=user.uid;
- $('qrOutput').replaceChildren();$('qrEdit').hidden=!owner;$('qrEdit').style.display=owner?'block':'none';$('qrNotice').textContent='…';$('qrVpa').value='';dlg.showModal();
+ $('qrOutput').replaceChildren();$('qrEdit').hidden=!owner;$('qrEdit').style.display=owner?'block':'none';$('qrNotice').textContent='…';$('qrName').value='';$('qrHeading').textContent='';$('qrVpa').value='';dlg.showModal();
  try{
- const vpa=(await f.getDocFromServer(ref)).data()?.vpa||'';
+ const cfg=(await f.getDocFromServer(ref)).data()||{},vpa=cfg.vpa||'',label=cfg.payee||'Mirzapur Catering';
  if(user?.uid!==who||!dlg.open)return;
- $('qrVpa').value=vpa;
+ $('qrName').value=cfg.payee||'';$('qrHeading').textContent=vpa?label:'';$('qrVpa').value=vpa;
  $('qrNotice').textContent=vpa?vpa+' • भुगतान से पहले नाम जाँचें':'कंपनी UPI ID सेट नहीं है';
- if(vpa){const qr=window.qrcode(0,'M');qr.addData('upi://pay?pa='+encodeURIComponent(vpa)+'&pn=Mirzapur%20Catering&cu=INR');qr.make();$('qrOutput').innerHTML=qr.createSvgTag({scalable:true});}
+ if(vpa){const qr=window.qrcode(0,'M');qr.addData('upi://pay?pa='+encodeURIComponent(vpa)+'&pn='+encodeURIComponent(label)+'&cu=INR');qr.make();$('qrOutput').innerHTML=qr.createSvgTag({scalable:true});}
  }catch{$('qrNotice').textContent='QR लोड नहीं हुआ। फिर कोशिश करें।'}
 }
 $('qrShow').onclick=$('qrHome').onclick=companyQR;
 $('qrSave').onclick=async()=>{
- const vpa=V('qrVpa').trim();if(!owner)return;
+ const vpa=V('qrVpa').trim(),payee=V('qrName').trim();if(!owner)return;if(!payee||payee.length>80)return $('qrNotice').textContent='भुगतान पाने वाले का नाम डालें';
  if(!/^[A-Za-z0-9._-]{2,80}@[A-Za-z0-9.-]{2,40}$/.test(vpa))return $('qrNotice').textContent='सही UPI ID डालें';
- if(!confirm('कंपनी की UPI ID जाँचें • '+vpa))return;
- try{await f.setDoc(f.doc(db,'eventConfig','upi'),{vpa});$('qrCompany').close();await companyQR()}catch{$('qrNotice').textContent='सेव नहीं हुआ'}
+ if(!confirm(payee+' • '+vpa+' सही है?'))return;
+ try{await f.setDoc(f.doc(db,'eventConfig','upi'),{vpa,payee});$('qrCompany').close();await companyQR()}catch{$('qrNotice').textContent='सेव नहीं हुआ'}
 };
 $('qrClose').onclick=()=>$('qrCompany').close();
 

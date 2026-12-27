@@ -34,3 +34,5 @@ export {mhsAiAdmin} from './ai-admin.js';
 export {publishCatering} from './catering.js';
 
 export {resetEventAgentPassword} from './event-team.js';
+
+export {updateEventAgentMobile} from './event-mobile.js';
