@@ -71,6 +71,7 @@ public class Main extends Activity {
   scroll=new ScrollView(this);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));body=new LinearLayout(this);body.setOrientation(1);body.setPadding(dp(14),dp(6),dp(14),dp(20));scroll.addView(body);body.setFocusableInTouchMode(true);body.requestFocus();scroll.setAlpha(.3f);scroll.animate().alpha(1).setDuration(190);
  }
  void foot(String s,Runnable r){LinearLayout l=box(shell,WHITE,8,0);l.setElevation(dp(7));action(l,s,true,r);}
+ @Override public void onResume(){super.onResume();AppUpdates.check(this,false);}
  @Override public void onCreate(Bundle b){
   super.onCreate(b);Catalogue.init();root=new FrameLayout(this);root.setBackgroundColor(CREAM);
   root.setOnApplyWindowInsetsListener((view,w)->{view.setPadding(w.getSystemWindowInsetLeft(),w.getSystemWindowInsetTop(),w.getSystemWindowInsetRight(),w.getSystemWindowInsetBottom());return w;});
@@ -276,7 +277,7 @@ public class Main extends Activity {
  }
  void saveEstimate(String total){try{SharedPreferences p=getSharedPreferences("estimates",0);JSONArray old=new JSONArray(p.getString("items","[]")),a=new JSONArray();for(int i=Math.max(0,old.length()-29);i<old.length();i++)a.put(old.get(i));a.put(new JSONObject().put("event",event).put("venue",v==null?"आपकी जगह":v.optString("name")).put("date",day).put("guests",guests).put("total",total));p.edit().putString("items",a.toString()).apply();toast("अनुमान इस फोन पर सेव हुआ");}catch(Exception e){toast("सेव नहीं हुआ");}}
  void profile(){
-  txt(body,"मेरा प्रोफाइल",25,INK,8);LinearLayout help=box(body,WHITE,18,14);txt(help,"ग्राहक सहायता",19,INK,0);action(help,"कॉल करें",true,this::dial);action(help,"मेरी पसंद",false,()->{tabIndex=3;home();});
+  txt(body,"मेरा प्रोफाइल",25,INK,8);LinearLayout help=box(body,WHITE,18,14);txt(help,"ग्राहक सहायता",19,INK,0);action(help,"ऐप अपडेट जाँचें • "+AppUpdates.version(this),false,()->AppUpdates.check(this,true));action(help,"कॉल करें",true,this::dial);action(help,"मेरी पसंद",false,()->{tabIndex=3;home();});
 
  }
  void home(){
