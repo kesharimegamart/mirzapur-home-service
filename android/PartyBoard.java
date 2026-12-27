@@ -122,7 +122,7 @@ final class PartyBoard {
     else cell(row,doneNow?"✓":"•",36,doneNow?green:a.RED,null);
     cell(row,v(t,"title")+("working".equals(t.get("state"))?" · स्वीकार":doneNow?"":" · बाकी"),0,doneNow?green:a.INK,null);
     if(allowed&&party!=null){
-     long sum=0;for(DocumentSnapshot r:a.ops.rows)if(d.getId().equals(r.get("bid"))&&v(t,"key").equals(r.get("key"))&&"खर्च".equals(r.get("kind"))&&!Boolean.TRUE.equals(r.get("void")))sum+=a.num(r,"amount");
+     long sum=0;for(DocumentSnapshot r:a.ops.rows)if(!a.ops.extra(r)&&d.getId().equals(r.get("bid"))&&v(t,"key").equals(r.get("key"))&&"खर्च".equals(r.get("kind"))&&!Boolean.TRUE.equals(r.get("void")))sum+=a.num(r,"amount");
      if(sum>0)cell(row,a.money(sum),75,green,()->a.ops.book(party,t));
      if(unlocked)cell(row,"＋ ₹",50,a.RED,()->a.ops.entry(party,t,"खर्च")).setContentDescription(v(t,"title")+" खर्च जोड़ें");
      cell(row,"⋮",38,a.INK,()->{
@@ -152,7 +152,7 @@ final class PartyBoard {
    a.text(a.main,a.str(b,"venueName")+" · "+a.indian(a.str(b,"date")),17,a.INK,true);
    LinearLayout r=a.band(a.main);
    if(a.owner&&!a.ops.closed.contains(b.getId())){a.quick(r,"＋ काम सौंपें",()->a.ops.choose(b,null,Collections.emptyList(),""));a.quick(r,"पुराने काम",()->a.ops.repeat(b));}
-   a.quick(r,a.owner?"हिसाब":"मेरे खर्च",()->a.ops.book(b,null));
+   if(!a.owner&&!a.ops.closed.contains(b.getId()))a.quick(r,"＋ अन्य खर्च",()->a.ops.other(b));a.quick(r,a.owner?"हिसाब":"मेरे खर्च",()->a.ops.book(b,null));
    if(!a.owner)a.fold(a.main,"मेन्यू",a.publicMenu(b));
   }
   LinearLayout host=new LinearLayout(a);host.setOrientation(1);a.main.addView(host);watch(host,b,false);
@@ -207,3 +207,4 @@ final class PartyBoard {
   },ok->{a.status.setVisibility(View.GONE);Toast.makeText(a,"अपडेट सेव हुआ",Toast.LENGTH_SHORT).show();});
  }
 }
+

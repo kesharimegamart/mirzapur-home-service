@@ -14,13 +14,13 @@ import java.util.concurrent.TimeUnit;
 
 final class Duty {
  final TeamActivity a; Duty(TeamActivity a){this.a=a;}
- LinearLayout banner;
+ LinearLayout banner; final Set<String> expanded=new HashSet<>(); TextView delivery; String state="सूचना जाँच रहे हैं…"; void report(String id,String label){if(id.equals(uid)){state=label;if(delivery!=null)delivery.setText(label);}}
  final Handler handler=new Handler(Looper.getMainLooper());
  ListenerRegistration listener; List<DocumentSnapshot> docs=new ArrayList<>();
  String uid; boolean binding=false;
  final Runnable tick=new Runnable(){public void run(){if(uid==null)return;paint();handler.postDelayed(this,15000);}};
  static boolean enabled(Context c,String u){return c.getSharedPreferences("prefs17",0).getBoolean("notify-"+u,false);}
- void stop(){binding=false;handler.removeCallbacks(tick);if(listener!=null)listener.remove();uid=null;docs.clear();banner=null;}
+ void stop(){expanded.clear();delivery=null;state="सूचना जाँच रहे हैं…";binding=false;handler.removeCallbacks(tick);if(listener!=null)listener.remove();uid=null;docs.clear();banner=null;}
  void start(){
   stop();uid=a.user.getUid();String id=uid;
   Query q=a.db.collection("eventPrep");if(!a.owner)q=q.whereArrayContains("members",uid);
@@ -35,8 +35,8 @@ final class Duty {
   if(on&&binding)return;binding=on;
   if(!on){WorkManager.getInstance(a).cancelUniqueWork("duty-"+id);((NotificationManager)a.getSystemService(Context.NOTIFICATION_SERVICE)).cancelAll();}
   FirebaseMessaging.getInstance().getToken().addOnSuccessListener(t->{
-   if(id.equals(uid)&&on==enabled(a,id))FirebaseFunctions.getInstance("asia-south1").getHttpsCallable("eventDutyDevice").call(a.map("token",t,"enabled",on,"platform","android")).addOnFailureListener(e->{binding=false;});
-  });
+   if(id.equals(uid)&&on==enabled(a,id))FirebaseFunctions.getInstance("asia-south1").getHttpsCallable("eventDutyDevice").call(a.map("token",t,"enabled",on,"platform","android")).addOnSuccessListener(v->{if(on)report(id,((NotificationManager)a.getSystemService(Context.NOTIFICATION_SERVICE)).areNotificationsEnabled()?"✓ सर्वर से जुड़ा · सूचनाएँ चालू":"फोन सेटिंग में सूचना की अनुमति दें");}).addOnFailureListener(e->{binding=false;report(id,"सर्वर से संपर्क नहीं हुआ · फिर जाँचें");});
+  }).addOnFailureListener(e->{binding=false;report(id,"फोन पंजीकरण विफल · फिर जाँचें");});
   if(on)paint();
  }
  static boolean pending(Map t,String uid,boolean owner){
@@ -62,7 +62,18 @@ final class Duty {
    }
    if(show&&!group.isEmpty()){
     banner.setVisibility(0);a.text(banner,(a.owner?"15 मिनट से स्वीकार नहीं हुआ • ":"नया काम • ")+a.str(event,"venueName")+" · "+a.indian(a.str(event,"date")),15,a.RED,true);
-    a.text(banner,android.text.TextUtils.join(" · ",titles),14,a.INK,false);
+    if(a.owner){
+     Map<String,List<String>> people=new LinkedHashMap<>();
+     for(Map t:group)people.computeIfAbsent(String.valueOf(t.get("uid")),k->new ArrayList<>()).add(String.valueOf(t.get("title")));
+     Set<String> seen=new HashSet<>();
+     for(Map t:group){String who=String.valueOf(t.get("uid"));if(!seen.add(who))continue;
+      List<String> names=people.get(who);String label=t.get("name")+"  ·  "+names.size()+" काम";
+      TextView line=a.text(banner,label+"   ＋",15,a.INK,true);line.setMinHeight(a.dp(44));line.setGravity(16);
+      TextView body=a.text(banner,android.text.TextUtils.join(" · ",names),14,a.MUTE,false);
+      String key=d.getId()+who;body.setVisibility(expanded.contains(key)?0:8);if(expanded.contains(key))line.setText(label+"   −");
+      line.setOnClickListener(v->{if(!expanded.add(key))expanded.remove(key);paint();});
+     }
+    }else a.text(banner,android.text.TextUtils.join(" · ",titles),14,a.INK,false);
     if(!a.owner){String who=uid;a.button(banner,"✓ स्वीकार करें ("+group.size()+")",()->a.prep.accept(d,group,who),true);}
    }
    long delay=remind(a,d,uid,a.owner,true);if(a.owner&&delay>0)later(a,uid,Math.min(300,(int)(delay/1000)+1));
