@@ -38,13 +38,15 @@ const label=v=>(v<0?'देना है ':'शेष ')+rupees(Math.abs(v));
 export function partyList({briefs,bookings,boards,uid,owner,allBookings=false}){
  return [...new Map([...briefs,...bookings].map(b=>[b.id,b])).values()].filter(b=>b.status!=='cancelled'&&(allBookings||Object.values(boards[b.id]?.tasks||{}).some(t=>owner||t.uid===uid))).sort((a,b)=>a.date.localeCompare(b.date));
 }
-export function startWork({db,f,uid,owner,name,home,records,bookings,today}){
+export function startWork({db,f,uid,owner,name,home,records,bookings,today,metrics,walletRoot,toolsRoot,expenseButton}){
  let alive=true,briefs=[],boards={},stops=[],closeBoard=()=>{};
  const col=n=>f.collection(db,'event'+n),ref=(n,id)=>f.doc(col(n),id),stamp=f.serverTimestamp;
  const tasks=b=>Object.values(boards[b.id]?.tasks||{});
  const read=async q=>(await f.getDocsFromServer(q)).docs.map(d=>({...d.data(),id:d.id}));
- const watch=(q,fn)=>f.onSnapshot(q,{includeMetadataChanges:true},s=>{if(alive&&!s.metadata.fromCache&&!s.metadata.hasPendingWrites)fn(s)},()=>{if(alive)home.textContent='तैयारी उपलब्ध नहीं। लॉगिन जाँचें।'});
- let accounts=[],expanded=new Set();
+ const watch=(q,fn,failed)=>f.onSnapshot(q,{includeMetadataChanges:true},s=>{if(alive&&!s.metadata.fromCache&&!s.metadata.hasPendingWrites)fn(s)},()=>{if(alive){if(failed)failed();else home.textContent='तैयारी उपलब्ध नहीं। लॉगिन जाँचें।'}});
+ let accounts=[],expanded=new Set(),ledgerReady=false,prepReady=false,ledgerError=false,prepError=false;
+ const lastDay=b=>b.endDate||b.days?.at?.(-1)||b.date;
+ const active=b=>b.status!=='completed'&&!closedIds.has(b.id)&&lastDay(b)>=today();
  let closedIds=new Set(),accepting=false;
  const clock=at=>at?.toDate?.().toLocaleString('hi-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
  const age=t=>Math.max(0,Date.now()-(t.at?.toMillis?.()||Date.now()));
@@ -64,11 +66,11 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today}){
    }
   }finally{accepting=false}
  }
- function ready(parent,b,list){
+ function ready(parent,b,list,compact=false){
   const pending=list.filter(t=>t.state==='pending'&&t.uid===uid);
-  if(!pending.length||closedIds.has(b.id)||b.date<today()||b.status==='completed')return;
-  add(parent,'small',pending.map(t=>t.title).join(' · '));
-  btn(parent,'✓ स्वीकार करें ('+pending.length+')',()=>accept(b,pending));
+  if(!pending.length||closedIds.has(b.id)||!active(b))return;
+  if(!compact)add(parent,'small',pending.map(t=>t.title).join(' · '));
+  const button=btn(parent,'✓ स्वीकार करें ('+pending.length+')',()=>accept(b,pending));if(compact)button.className='accept29';
  }
  const quoteKey='team-quotes28-'+uid;
  function saved(){try{return JSON.parse(localStorage.getItem(quoteKey)||'[]')}catch{return []}}
@@ -92,9 +94,9 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today}){
   }
  }
  function cards(){
-  home.replaceChildren();const heading=add(home,'div','','taskline');add(heading,'strong',owner?'पार्टी की तैयारी':'मेरे काम');
+  home.replaceChildren();walletRoot?.replaceChildren();toolsRoot?.replaceChildren();const heading=add(home,'div','','section29');add(heading,'strong',owner?'पार्टी की तैयारी':'मेरे काम');
   if(owner){const shortcut=add(heading,'button','＋ पार्टी चुनें');shortcut.type='button';shortcut.dataset.page='records';}
-  const tools=add(home,'div','','taskline');
+  if(toolsRoot)add(toolsRoot,'strong','रिपोर्ट और फॉलो-अप');const tools=add(toolsRoot||home,'div','','taskline');
   const follow=saved().filter(x=>x.date&&x.date<=today()).length;
   btn(tools,'कोटेशन व फॉलो-अप'+(follow?' · '+follow+' बाकी':''),()=>quotes());
   if(owner)btn(tools,'महीने का हिसाब',()=>{
@@ -114,17 +116,18 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today}){
     if(x.sales&&net<.4*x.sales)add(el,'small','मार्जिन 40% से कम');
    }
   });
-  const members=new Map();
+  const members=new Map(),memberNames=new Map();
+  if(prepReady&&ledgerReady)for(const board of Object.values(boards))for(const task of Object.values(board.tasks||{}))if(task.uid!==uid&&owner||!owner&&task.uid===uid){members.set(task.uid,[]);memberNames.set(task.uid,task.name)}
   for(const r of accounts)if(!r.void&&r.name!=='Owner'&&(owner||r.who===uid)){
-   if(!members.has(r.who))members.set(r.who,[]);members.get(r.who).push(r);
+   if(!members.has(r.who))members.set(r.who,[]);members.get(r.who).push(r);memberNames.set(r.who,r.name);
   }
-  if(members.size){
-   const wallet=add(home,'div','','wallet28');let held=0,due=0;
+  if(walletRoot||members.size){
+   const wallet=add(walletRoot||home,'div','','wallet28');let held=0,due=0;
    const title=add(wallet,'strong');
    for(const [person,entries] of members){
     const x=cash(entries);held+=Math.max(0,x.left);due+=Math.max(0,-x.left);
     const row=add(wallet,'details');row.open=expanded.has(person);row.ontoggle=()=>row.open?expanded.add(person):expanded.delete(person);
-    add(row,'summary',(owner?entries[0].name:'मेरा हिसाब')+' · '+label(x.left));
+    add(row,'summary',(owner?memberNames.get(person):'मेरा हिसाब')+' · '+label(x.left));
     add(row,'small','मिले '+rupees(x.given)+' · खर्च '+rupees(x.spent)+' · वापसी '+rupees(x.returned));
     for(const id of new Set(entries.map(r=>r.bid))){
      const b=[...bookings(),...briefs].find(b=>b.id===id);if(!b)continue;
@@ -135,30 +138,60 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today}){
      }});
     }
    }
-   title.textContent=owner?'टीम के पास '+rupees(held)+' · देना है '+rupees(due):'सभी पार्टियों का हिसाब';
+   title.textContent=!ledgerReady?(ledgerError?'हिसाब उपलब्ध नहीं':'हिसाब लोड हो रहा है…'):owner?'टीम के पास '+rupees(held)+' · देना है '+rupees(due):'मेरा नकद हिसाब';if(ledgerReady&&!members.size)add(wallet,'small','अभी कोई लेनदेन दर्ज नहीं है।');
   }
   const all=partyList({briefs,bookings:bookings(),boards,uid,owner:true,allBookings:true});
   const list=partyList({briefs,bookings:bookings(),boards,uid,owner});
-  const past=document.createElement('details');add(past,'summary',owner?'पुरानी पार्टियाँ':'पूरे काम और पुरानी पार्टियाँ');
+  const current=list.filter(active),pendingCount=current.reduce((n,b)=>n+tasks(b).filter(t=>(owner||t.uid===uid)&&t.state!=='done').length,0);
+  if(metrics){
+   const bs=bookings().filter(b=>b.status!=='cancelled'),num=(b,k)=>Number(b[k]||0),sum=k=>bs.reduce((n,b)=>n+num(b,k),0),mine=cash(accounts.filter(r=>r.who===uid));
+   const todayN=bs.filter(b=>b.status==='confirmed'&&b.date<=today()&&lastDay(b)>=today()).length;
+   const data=owner?[
+    ['जमा रकम',rupees(sum('advance'))],['बकाया',rupees(sum('amount')+sum('extras')-sum('advance'))],['कुल बुकिंग',bs.length],['दर्ज खर्च',ledgerReady?rupees(sum('cost')+cash(accounts).spent):'—']
+   ]:[ [mine.left<0?'मुझे मिलना है':'मेरे पास शेष',ledgerReady?rupees(Math.abs(mine.left)):'—'],['मेरे बाकी काम',prepReady?pendingCount:'—'],['मेरा दर्ज खर्च',ledgerReady?rupees(mine.spent):'—'],['आज की बुकिंग',todayN]];
+   metrics.replaceChildren();
+   for(const [t,v] of data){const el=add(metrics,'div','','metric');add(el,'span',t);add(el,'strong',String(v))}
+  }
+  const past=document.createElement('details');add(past,'summary',owner?'पूरी / पुरानी पार्टियाँ':'पूरे काम और पुरानी पार्टियाँ');
+  const more=document.createElement('details');add(more,'summary','और पार्टियाँ');
+  let visible=0;
   for(const b of list){
    const ts=tasks(b).filter(t=>owner||t.uid===uid),remaining=ts.filter(t=>t.state!=='done');
-   const done=ts.length-remaining.length;
-   const row=add(b.date<today()||(!owner&&!remaining.length)?past:home,'div','','taskline');
-   const info=add(row,'div',b.venueName+' · '+b.date.split('-').reverse().join('-'));
+   const done=ts.length-remaining.length,old=!active(b)||!remaining.length;
+   const row=add(old?past:visible++<3?home:more,'div','','job29');
+   const header=add(row,'div','','job29-head');
+   const info=add(header,'div',b.venueName+' · '+b.date.split('-').reverse().join('-'));
    add(info,'small',b.guests+' मेहमान · '+done+' पूरे · '+remaining.length+' बाकी');
-   if(!closedIds.has(b.id)&&b.date>=today()){
-    ready(info,b,ts);
-    if(owner){const late=ts.filter(t=>t.uid!==uid&&t.state==='pending'&&age(t)>=900000);
-     if(late.length){add(info,'small','15 मिनट से स्वीकार नहीं हुआ','late28');
-     for(const id of new Set(late.map(t=>t.uid))){
-      const jobs=late.filter(t=>t.uid===id),g=add(info,'details'),k=b.id+id;g.open=expanded.has(k);g.ontoggle=()=>g.open?expanded.add(k):expanded.delete(k);
-      add(g,'summary',jobs[0].name+' · '+jobs.length+' काम');add(g,'small',jobs.map(t=>t.title).join(' · '));
-     }}}
+   btn(header,owner?'तैयारी ›':'मेरे काम ›',()=>open(b));
+   const bar=add(row,'progress');bar.max=ts.length||1;bar.value=done;bar.setAttribute?.('aria-label','तैयारी');
+   if(!old){
+    if(!owner)add(row,'small',remaining.map(t=>t.title).join(' · '),'tasknames29');
+    ready(row,b,ts,true);
+    if(owner){
+     const grouped=new Map();
+     for(const t of remaining){if(!grouped.has(t.uid))grouped.set(t.uid,[]);grouped.get(t.uid).push(t)}
+     const delayed=remaining.filter(t=>t.uid!==uid&&t.state==='pending'&&age(t)>=900000);
+     if(delayed.length)add(row,'small',delayed.length+' काम · 15 मिनट से स्वीकृति बाकी','late28');
+     for(const [id,jobs] of grouped){
+      const g=add(row,'details'),k=b.id+id;g.open=expanded.has(k);g.ontoggle=()=>g.open?expanded.add(k):expanded.delete(k);
+      const n=jobs.filter(t=>t.state==='pending').length;
+      add(g,'summary',jobs[0].name+' · '+jobs.length+' बाकी'+(n?' · '+n+' स्वीकार बाकी':''));
+      add(g,'small',jobs.map(t=>t.title).join(' · '));
+     }
+    }
    }
-   btn(row,owner?'तैयारी':'मेरे काम',()=>open(b));
   }
-  if(!list.length)add(home,'p',owner?'अभी किसी पार्टी में काम नहीं सौंपे गए। पार्टी चुनकर काम सौंपें।':'अभी आपको कोई काम नहीं सौंपा गया।');
+  if(!prepReady)add(home,'p',prepError?'तैयारी उपलब्ध नहीं। दोबारा लॉगिन करके देखें।':'तैयारी लोड हो रही है…');
+  else if(!visible)add(home,'p',owner?'अभी कोई बाकी तैयारी नहीं है।':'अभी आपका कोई बाकी काम नहीं है।','sub');
+  if(more.children.length>1)home.append(more);
   if(past.children.length>1)home.append(past);
+  if(expenseButton)expenseButton.onclick=()=>{
+   const eligible=(owner?all:list).filter(b=>!closedIds.has(b.id)&&b.status!=='cancelled');
+   if(eligible.length===1){open(eligible[0]);return}
+   const w=box('खर्च के लिए पार्टी चुनें');
+   if(!eligible.length)add(w,'p','अभी कोई खुली पार्टी नहीं है।');
+   for(const b of eligible)btn(w,b.venueName+' · '+b.date,()=>{w.close();open(b)});
+  };
   if(records){
    records.replaceChildren();
    if(!owner&&all.length){
@@ -331,12 +364,12 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today}){
  const reminders=new Map();
  function remind(){
   if(!alive)return;
-  const active=new Set();
+  const notifying=new Set();
   for(const b of partyList({briefs,bookings:bookings(),boards,uid,owner})){
-   if(closedIds.has(b.id)||b.date<today()||b.status==='completed')continue;
+   if(closedIds.has(b.id)||!active(b))continue;
    const pending=tasks(b).filter(t=>t.state==='pending'&&(owner?t.uid!==uid&&age(t)>=900000:t.uid===uid));
    if(!pending.length)continue;
-   active.add(b.id);
+   notifying.add(b.id);
    const version=pending.map(t=>t.key+'-'+t.rev).sort().join(','),previous=reminders.get(b.id);
    if(version===previous?.version&&(owner||Date.now()-previous.sent<300000))continue;
    previous?.notice?.close();
@@ -347,17 +380,17 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today}){
     n.onclick=()=>{window.focus();if(alive)open(b);n.close()};data.notice=n;
    }catch{}
   }
-  for(const [id,val] of reminders)if(!active.has(id)){val.notice?.close();reminders.delete(id)}
+  for(const [id,val] of reminders)if(!notifying.has(id)){val.notice?.close();reminders.delete(id)}
  }
  stops.push(()=>{for(const v of reminders.values())v.notice?.close()});
  let lastMinute=Math.floor(Date.now()/60000);
  const ticker=setInterval(()=>{remind();const now=Math.floor(Date.now()/60000);if(alive&&now!==lastMinute){lastMinute=now;if(owner&&Object.values(boards).some(b=>Object.values(b.tasks||{}).some(t=>t.state==='pending')))cards()}},15000);
  stops.push(()=>clearInterval(ticker),watch(col('Closing'),s=>{closedIds=new Set(s.docs.filter(d=>d.data().closed).map(d=>d.id));cards()}));
  stops.push(watch(col('Brief'),s=>{briefs=s.docs.map(d=>({...d.data(),id:d.id}));cards()}));
- stops.push(watch(col('Prep'),s=>{boards=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));cards();remind()}));cards();
- if(f.where)stops.push(watch(owner?col('Ledger'):f.query(col('Ledger'),f.where('who','==',uid)),s=>{accounts=s.docs.map(d=>d.data());cards()}));
+ stops.push(watch(col('Prep'),s=>{boards=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));prepReady=true;prepError=false;cards();remind()},()=>{prepReady=false;prepError=true;cards()}));cards();
+ if(f.where)stops.push(watch(owner?col('Ledger'):f.query(col('Ledger'),f.where('who','==',uid)),s=>{accounts=s.docs.map(d=>d.data());ledgerReady=true;ledgerError=false;cards()},()=>{ledgerReady=false;ledgerError=true;accounts=[];cards()}));
  const click=e=>{const id=e.target.closest('[data-work]')?.dataset.work,b=bookings().find(x=>x.id===id);if(b&&alive)open(b)};
  document.addEventListener('click',click);
- return ()=>{alive=false;document.removeEventListener('click',click);stops.forEach(stop=>stop());closeBoard();document.querySelectorAll('dialog.work20').forEach(w=>w.remove());home.replaceChildren();records?.replaceChildren()};
+ const cleanup=()=>{alive=false;document.removeEventListener('click',click);stops.forEach(stop=>stop());closeBoard();document.querySelectorAll('dialog.work20').forEach(w=>w.remove());home.replaceChildren();records?.replaceChildren();metrics?.replaceChildren();walletRoot?.replaceChildren();toolsRoot?.replaceChildren();if(expenseButton)expenseButton.onclick=null};cleanup.refresh=cards;return cleanup;
 }
 
