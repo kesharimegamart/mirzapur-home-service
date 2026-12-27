@@ -259,7 +259,7 @@ final class Ops {
    if(!kind.equals("बजट"))a.text(l,transfer?"लेनदेन":a.owner?"Owner = मैंने दिया · कैश/ऑनलाइन = जिम्मेदार व्यक्ति ने दिया":"भुगतान",13,a.MUTE,false);
    Spinner mode=spinner(l,modes);if(kind.equals("बजट"))mode.setVisibility(8);
    EditText note=a.input(l,"विवरण (वैकल्पिक)","",1);
-   CheckBox finish=new CheckBox(a);finish.setText("काम भी पूरा हुआ");if(expense&&task!=null&&!"done".equals(task.get("state")))l.addView(finish);
+   CheckBox finish=new CheckBox(a);finish.setText("काम भी पूरा हुआ");if(expense&&task!=null&&(a.owner||"working".equals(task.get("state")))&&!"done".equals(task.get("state")))l.addView(finish);
    CheckBox photo=new CheckBox(a);photo.setText("सेव करके बिल फोटो चुनें");if(expense)l.addView(photo);
    AlertDialog box=new AlertDialog.Builder(a).setTitle(kind).setView(scroll(l)).setPositiveButton("सेव करें",null).setNegativeButton("वापस",null).show();
    DocumentReference ref=col("Ledger").document();int page=a.epoch;

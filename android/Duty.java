@@ -17,10 +17,10 @@ final class Duty {
  LinearLayout banner;
  final Handler handler=new Handler(Looper.getMainLooper());
  ListenerRegistration listener; List<DocumentSnapshot> docs=new ArrayList<>();
- String uid;
+ String uid; boolean binding=false;
  final Runnable tick=new Runnable(){public void run(){if(uid==null)return;paint();handler.postDelayed(this,15000);}};
  static boolean enabled(Context c,String u){return c.getSharedPreferences("prefs17",0).getBoolean("notify-"+u,false);}
- void stop(){handler.removeCallbacks(tick);if(listener!=null)listener.remove();uid=null;docs.clear();banner=null;}
+ void stop(){binding=false;handler.removeCallbacks(tick);if(listener!=null)listener.remove();uid=null;docs.clear();banner=null;}
  void start(){
   stop();uid=a.user.getUid();String id=uid;
   Query q=a.db.collection("eventPrep");if(!a.owner)q=q.whereArrayContains("members",uid);
@@ -32,9 +32,10 @@ final class Duty {
  }
  void opt(boolean on){
   String id=uid;if(id==null)return;
+  if(on&&binding)return;binding=on;
   if(!on){WorkManager.getInstance(a).cancelUniqueWork("duty-"+id);((NotificationManager)a.getSystemService(Context.NOTIFICATION_SERVICE)).cancelAll();}
   FirebaseMessaging.getInstance().getToken().addOnSuccessListener(t->{
-   if(id.equals(uid)&&on==enabled(a,id))FirebaseFunctions.getInstance("asia-south1").getHttpsCallable("eventDutyDevice").call(a.map("token",t,"enabled",on,"platform","android"));
+   if(id.equals(uid)&&on==enabled(a,id))FirebaseFunctions.getInstance("asia-south1").getHttpsCallable("eventDutyDevice").call(a.map("token",t,"enabled",on,"platform","android")).addOnFailureListener(e->{binding=false;});
   });
   if(on)paint();
  }
@@ -51,7 +52,8 @@ final class Duty {
   boolean wait=false;
   for(DocumentSnapshot d:docs){
    DocumentSnapshot event=null;for(DocumentSnapshot b:a.bookings)if(b.getId().equals(d.getId()))event=b;
-   if(event==null||a.ops.closed.contains(d.getId())||a.str(event,"date").compareTo(a.today())<0||"cancelled".equals(event.getString("status")))continue;
+   if(event==null)continue;
+   if(a.ops.closed.contains(d.getId())||a.str(event,"date").compareTo(a.today())<0||"cancelled".equals(event.getString("status"))||"completed".equals(event.getString("status"))){remind(a,d,uid,a.owner,false);continue;}
    Map tasks=(Map)d.get("tasks");if(tasks==null)continue;
    List<Map> group=new ArrayList<>();List<String> titles=new ArrayList<>();
    for(Object x:tasks.values()){Map t=(Map)x;if(!pending(t,uid,a.owner))continue;wait=true;
@@ -63,7 +65,7 @@ final class Duty {
     a.text(banner,android.text.TextUtils.join(" · ",titles),14,a.INK,false);
     if(!a.owner){String who=uid;a.button(banner,"✓ स्वीकार करें ("+group.size()+")",()->a.prep.accept(d,group,who),true);}
    }
-   long delay=remind(a,d,uid,a.owner,true);if(a.owner&&delay>0)later(a,uid,(int)(delay/1000)+1);
+   long delay=remind(a,d,uid,a.owner,true);if(a.owner&&delay>0)later(a,uid,Math.min(300,(int)(delay/1000)+1));
   }
   if(wait&&enabled(a,uid)&&!a.owner)later(a,uid,300);
  }

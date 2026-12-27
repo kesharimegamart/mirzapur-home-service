@@ -38,9 +38,9 @@ public final class TeamPush extends FirebaseMessagingService {
     boolean owner=Boolean.TRUE.equals(get(db,"admins",uid).getBoolean("active"));
     DocumentSnapshot member=owner?null:get(db,"eventTeam",uid);
     if(!owner&&!Boolean.TRUE.equals(member.getBoolean("active")))return Result.success();
-    if(bid!=null&&!owner){
-     for(String item:data.getString("tasks").split(",")){String[] pair=item.split(":");Duty.accept(db,uid,member.getString("name"),bid,pair[0],Long.parseLong(pair[1]));}
-     ((NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel((uid+"duty"+bid).hashCode());
+    if(bid!=null&&!owner){if(c.getSharedPreferences("prefs17",0).getBoolean("lock-"+uid,false))return Result.success();
+     int accepted=0;for(String item:data.getString("tasks").split(",")){String[] pair=item.split(":");if(Duty.accept(db,uid,member.getString("name"),bid,pair[0],Long.parseLong(pair[1])))accepted++;}
+     ((NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel((uid+"duty"+bid).hashCode());final int count=accepted;new android.os.Handler(android.os.Looper.getMainLooper()).post(()->android.widget.Toast.makeText(c,count>0?count+" काम स्वीकार हुए":"काम बदल गया है। सूची जाँचें।",android.widget.Toast.LENGTH_LONG).show());
     }
     String msg=data.getString("text");
     if(msg!=null&&!msg.isEmpty()&&!"duty".equals(data.getString("kind")))Alerts.notifyOnce(c,uid,"push"+data.getString("kind"),data.getString("id"),msg);
@@ -50,7 +50,7 @@ public final class TeamPush extends FirebaseMessagingService {
      String id=d.getId();if(!owner&&!((List)d.get("members")).contains(uid))continue;
      Map tasks=(Map)d.get("tasks");boolean active=false;
      for(Object t:tasks.values())if(Duty.pending((Map)t,uid,owner)){active=true;break;}
-     if(active){DocumentSnapshot ev=get(db,"eventBrief",id);active=ev.exists()&&!"cancelled".equals(ev.getString("status"))&&!Boolean.TRUE.equals(get(db,"eventClosing",id).getBoolean("closed"));}
+     if(active){DocumentSnapshot ev=get(db,owner?"eventBookings":"eventStaffBookings",id);active=ev.exists()&&!"cancelled".equals(ev.getString("status"))&&!Boolean.TRUE.equals(get(db,"eventClosing",id).getBoolean("closed"));}
      long delay=Duty.remind(c,d,uid,owner,active);if(delay>0)next=Math.min(next,delay);
     }
     if(next!=Long.MAX_VALUE){

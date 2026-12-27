@@ -32,12 +32,12 @@ final class Desk {
    if(today(b))count++;
    if(debt(b)>0&&!s(b,"dueDate").isEmpty()&&s(b,"dueDate").compareTo(a.today())<=0){late++;due+=debt(b);}
   }
-  a.text(c,count+" कार्यक्रम   ·   "+late+" भुगतान बाकी   ·   "+a.money(due),14,a.RED,true);
+  a.text(c,count+" कार्यक्रम"+(a.owner?"   ·   "+late+" भुगतान बाकी   ·   "+a.money(due):""),14,a.RED,true);
   LinearLayout r=a.band(c);a.quick(r,"आज और बकाया",this::agenda);a.quick(r,"रिमाइंडर",this::reminders);
   LinearLayout b=a.band(c);a.quick(b,"सहायक",this::assistant);if(a.owner)a.quick(b,"महीने की रिपोर्ट",this::reports);
   
   String key="notify-"+uid();
-  if(!a.getSharedPreferences("prefs17",0).getBoolean(key,false))a.button(c,"काम और भुगतान की सूचना चालू करें",()->{
+  if(!a.getSharedPreferences("prefs17",0).getBoolean(key,false))a.button(c,"🔔 काम और भुगतान की सूचना चालू करें",()->{
    if(Build.VERSION.SDK_INT>=33&&a.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){a.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},824);return;}
    enable();
   },false);

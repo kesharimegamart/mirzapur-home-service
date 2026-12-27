@@ -95,8 +95,9 @@ final class PartyBoard {
   final DocumentSnapshot party=target;
   boolean unlocked=!a.ops.closed.contains(d.getId());
   if(unlocked&&!a.owner)awaiting(c,d,uid,tasks);
-  int pct=100*count/Math.max(1,tasks.size());
-  a.text(c,pct+"% तैयार   ·   "+count+" पूरे   ·   "+(tasks.size()-count)+" बाकी",14,green,true);
+  int visibleSize=0;for(Object task:tasks.values())if(a.owner||uid.equals(((Map)task).get("uid")))visibleSize++;
+  int pct=100*count/Math.max(1,visibleSize);
+  a.text(c,pct+"% तैयार   ·   "+count+" पूरे   ·   "+(visibleSize-count)+" बाकी",14,green,true);
   ProgressBar bar=new ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);bar.setProgressTintList(ColorStateList.valueOf(green));bar.setProgress(pct);c.addView(bar);
   List<Map> sorted=new ArrayList<>();for(Object t:tasks.values())if(a.owner||uid.equals(((Map)t).get("uid")))sorted.add((Map)t);
   sorted.sort(Comparator.comparingInt((Map t)->uid.equals(t.get("uid"))?0:1).thenComparing(t->v(t,"name")).thenComparingInt(t->"done".equals(t.get("state"))?1:0).thenComparing(t->v(t,"title")));
