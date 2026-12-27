@@ -1,4 +1,4 @@
-import {startWork} from './party-work21.mjs?v=22assigned';
+import {startWork} from './party-work21.mjs?v=27accept';
 let endWork=null;
 import {serviceDays,datesOf,spanTime,rangeLabel,splitMenus,joinMenus} from './event-days.mjs?v=1';
 import {GENERATOR_RATE,generatorRateLabel} from './generator-policy.mjs?v=1';
@@ -373,7 +373,7 @@ async function reload(){
  const live=vs.docs.map(d=>({...d.data(),id:d.id}));
  venues=isOwner?[...live,...VENUES.filter(v=>!live.some(x=>x.id===v.id))]:live.filter(v=>v.ready);
  rows=bs.docs.map(d=>({...d.data(),id:d.id}));settings=cfg.data();
- watchDesk(uid,isOwner,session);endWork?.();endWork=startWork({db,f,uid,owner:isOwner,name:isOwner?'Owner':teamRole.name,home:$('workHome'),records:$('workRecords'),bookings:()=>rows,today});
+ watchDesk(uid,isOwner,session);setupDuty(uid,session);endWork?.();endWork=startWork({db,f,uid,owner:isOwner,name:isOwner?'Owner':teamRole.name,home:$('workHome'),records:$('workRecords'),bookings:()=>rows,today});
  set('waNumber',settings?.serviceWhatsApp||'');$('waEnabled').checked=settings?.whatsappEnabled===true;
  setSelectors();
  // Render only the visible view; the hidden panels are rendered when opened.
@@ -448,7 +448,7 @@ auth.onAuthStateChanged(async u=>{
  }
  // A different account on this device must never inherit another role's form or dialog.
  if(user&&user.uid!==u?.uid){$('admin').hidden=true;location.reload();return}
- const session=++epoch;stopDesk();endWork?.();endWork=null;
+ const session=++epoch;clearDuty();stopDesk();endWork?.();endWork=null;
  unsubSlots?.();unsubTeam?.();unsubSlots=unsubTeam=null;
  agentQuote=null;masterEditor?.dispose();masterEditor=null;$('masterServicesRoot').replaceChildren();$('agentQuoteRoot').replaceChildren();owner=false;teamRole=null;user=null;rows=[];slots={};venues=[];teamRows=[];settings=null;catalogue=null;menuLoadedAt=0;menuPending=null;dataReady=false;slotsReady=false;loadingCore=false;currentPage='home';activeAgreement=null;
  for(const d of document.querySelectorAll('dialog[open]'))d.close();
@@ -732,6 +732,7 @@ function watchDesk(uid,isOwner,session){
  if(!isOwner&&t.uid!==uid)continue;
  const id=doc.id+'/'+k,prev=tasks.get(id);
  if(!initial&&!isOwner&&!prev)show('नया काम मिला है • मेरे काम देखें');
+ if(isOwner&&prev==='pending'&&t.state==='working')show(t.name+' ने '+t.title+' स्वीकार किया');
  if(isOwner&&prev&&prev!=='done'&&t.state==='done')show('टीम ने काम पूरा किया • पार्टी की तैयारी देखें');
  tasks.set(id,t.state);
  const b=due.find(x=>x.id===doc.id);
@@ -741,4 +742,38 @@ function watchDesk(uid,isOwner,session){
  initial=false;
  },()=>{});
  stopDesk=()=>{off();offPrep();desk.remove()};
+}
+
+let clearDuty=()=>{};
+function setupDuty(uid,session){
+ clearDuty();
+ const button=$('dutyBell'),note=$('bellState');if(!button)return;
+ const key='duty-27-'+uid,local='duty-local-'+uid;
+ let stop,active=true;
+ const refresh=()=>button.textContent=(localStorage.getItem(key)||localStorage.getItem(local))?'🔕 काम की सूचनाएँ बंद करें':'🔔 काम की सूचनाएँ चालू करें';
+ async function set(enabled,auto=false){
+  button.disabled=true;
+  try{
+   if(!('Notification'in window)||!('serviceWorker'in navigator))throw Error();
+   if(enabled&&Notification.permission!=='granted'&&(auto||await Notification.requestPermission()!=='granted'))throw Error();
+   if(enabled)localStorage.setItem(local,'1');else localStorage.removeItem(local);
+   const sdk=await import('https://www.gstatic.com/firebasejs/12.6.0/firebase-messaging.js');
+   const fn=await import('https://www.gstatic.com/firebasejs/12.6.0/firebase-functions.js');
+   const sw=await navigator.serviceWorker.register('/team-notify.js',{scope:'/team-notices/'});
+   const m=sdk.getMessaging(auth.app);
+   const token=await sdk.getToken(m,{serviceWorkerRegistration:sw,vapidKey:'BF-pdxjWaJkFR7EU5tLTJAYIxa57_4lzE8p_aZm3mhAvxNjIuYP99jmW3_0CLc8QYgbaAntduFLXsCBi9L37BII'});
+   if(!active||session!==epoch)return;
+   await fn.httpsCallable(fn.getFunctions(auth.app,'asia-south1'),'eventDutyDevice')({token,platform:'web',enabled});
+   if(!active)return;
+   stop?.();
+   if(enabled){
+    localStorage.removeItem(local);localStorage.setItem(key,'1');
+    stop=sdk.onMessage(m,p=>{if(p.data?.uid===uid&&active)note.textContent=p.data.text});
+   }else localStorage.removeItem(key);
+   note.textContent=enabled?'सूचनाएँ चालू हैं':'सूचनाएँ बंद हैं';refresh();
+  }catch{if(active)note.textContent='फोन की पुश सूचना चालू नहीं हो सकी। डैशबोर्ड पर काम देखें।'}
+  finally{button.disabled=false}
+ }
+ refresh();button.onclick=()=>set(!localStorage.getItem(key)&&!localStorage.getItem(local));if(localStorage.getItem(key)||localStorage.getItem(local))set(true,true);
+ clearDuty=()=>{active=false;stop?.();note.textContent='';button.onclick=null};
 }

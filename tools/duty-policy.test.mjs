@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {dutyPlan} from '../mhs-functions/duty-policy.js';
+const tasks=Array.from({length:4},(_,i)=>({key:'t'+i,rev:1,uid:'ratan',name:'Ratan',state:'pending',at:{toMillis:()=>0}}));
+let p=dutyPlan(tasks,299999);assert.deepEqual(p.repeat,[]);assert.equal(p.next,300000);
+p=dutyPlan(tasks,300000,p);assert.deepEqual(p.repeat,['ratan']);assert.equal(p.escalate.length,0);
+p=dutyPlan(tasks,600000,p);assert.equal(p.repeat.length,1);
+p=dutyPlan(tasks,900000,p);assert.equal(p.escalate.length,4);
+p=dutyPlan(tasks,901000,p);assert.equal(p.escalate.length,0);assert.equal(p.repeat.length,0);
+tasks.forEach(t=>t.state='working');p=dutyPlan(tasks,1200000,p);assert.equal(p.next,Infinity);
+tasks[0]={...tasks[0],state:'pending',rev:3,uid:'other',at:{toMillis:()=>1200000}};
+p=dutyPlan(tasks,1500000,p);assert.deepEqual(p.repeat,['other']);assert.deepEqual(p.escalate,[]);
+console.log('PASS duty grouping, 5/10/15, duplicate, acceptance, reassignment');

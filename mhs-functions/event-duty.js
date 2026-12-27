@@ -1,0 +1,85 @@
+import {onCall,HttpsError} from 'firebase-functions/v2/https';
+import {getFirestore} from 'firebase-admin/firestore';
+import {getMessaging} from 'firebase-admin/messaging';
+import {onDocumentWritten,onDocumentCreated} from 'firebase-functions/v2/firestore';
+import {onSchedule} from 'firebase-functions/v2/scheduler';
+import {dutyPlan} from './duty-policy.js';
+const region='asia-south1',opts={region,maxInstances:3};
+const day=t=>new Date(t+19800000).toISOString().slice(0,10);
+const ref=(c,id)=>getFirestore().collection(c).doc(id);
+async function role(uid,login){
+ const [session,admin,member]=await Promise.all(['eventSessions','admins','eventTeam'].map(c=>ref(c,uid).get()));
+ if(!Number.isInteger(login)||session.data()?.login!==login)return '';
+ return admin.data()?.active===true?'owner':member.data()?.active===true?'agent':'';
+}
+export const eventDutyDevice=onCall({...opts,enforceAppCheck:true},async req=>{
+ const uid=req.auth?.uid,login=req.auth?.token?.auth_time,{token,enabled,platform}=req.data||{};
+ if(!uid||!await role(uid,login))throw new HttpsError('permission-denied','Active team login required');
+ if(!['web','android'].includes(platform)||typeof token!=='string'||token.length<32||token.length>4096||typeof enabled!=='boolean')throw new HttpsError('invalid-argument','Invalid device');
+ const d=ref('eventDutyDevices',uid+'-'+platform);
+ if(enabled)await d.set({uid,login,platform,token});
+ else await getFirestore().runTransaction(async tx=>{if((await tx.get(d)).data()?.token===token)tx.delete(d)});
+ return {ok:true};
+});
+async function push(target,kind,text,id){
+ const devices=await getFirestore().collection('eventDutyDevices').get();
+ await Promise.all(devices.docs.map(async snap=>{
+  const {uid,login,token,platform}=snap.data();
+  if(Array.isArray(target)&&!target.includes(uid))return;
+  const r=await role(uid,login);
+  if(!r||target==='owners'&&r!=='owner')return;
+  const data={kind,text,id:String(id),uid,login:String(login)};
+  try{await getMessaging().send({token,data,...(platform==='web'?{webpush:{headers:{TTL:'120',Urgency:'high'}}}:{android:{priority:'high',ttl:120000}})})}
+  catch(e){if(e.code==='messaging/registration-token-not-registered')await snap.ref.delete({lastUpdateTime:snap.updateTime}).catch(()=>{});else console.warn('Duty delivery',e.code)}
+ }));
+}
+const trigger=document=>({...opts,document});
+async function readState(tx,bid){
+ const [prep,booking,closing]=await Promise.all(['eventPrep','eventBookings','eventClosing'].map(c=>tx.get(ref(c,bid))));
+ const b=booking.data();
+ if(!prep.exists||!b||['completed','cancelled'].includes(b.status)||closing.data()?.closed||(b.days?.at(-1)||b.date)<day(Date.now()))return null;
+ return prep.data().tasks;
+}
+async function refresh(bid,id){
+ const due=ref('eventDutyQueue',bid);
+ const plan=await getFirestore().runTransaction(async tx=>{
+  const tasks=await readState(tx,bid),old=(await tx.get(due)).data()||{},p=dutyPlan(tasks,Date.now(),old);
+  if(Number.isFinite(p.next))tx.set(due,{next:p.next,buckets:p.buckets,notified:p.notified});
+  else tx.delete(due);
+  return p;
+ });
+ if(plan.repeat.length)await push(plan.repeat,'duty','काम स्वीकार करना बाकी है।',id);
+ if(plan.escalate.length)await push('owners','duty','15 मिनट से काम की स्वीकृति बाकी है।',id);
+}
+export const eventDutyChange=onDocumentWritten(trigger('eventPrep/{bid}'),async e=>{
+ const before=e.data.before.data()?.tasks||{},after=e.data.after.data(),bid=e.params.bid;
+ await refresh(bid,e.id);
+ const key=after?.last,t=after?.tasks[key];if(!t)return;
+ const fresh=await getFirestore().runTransaction(tx=>readState(tx,bid));
+ if(fresh?.[key]?.rev!==t.rev)return;
+ if(t.state==='pending'&&t.name!=='Owner')await push([t.uid],'duty','नया काम मिला है। स्वीकार करें।',e.id);
+ if(t.state==='working'&&before[key]?.state==='pending')await push('owners','accepted','एजेंट ने काम स्वीकार किया।',e.id);
+ if(t.state==='done'&&before[key]?.state!=='done')await push('owners','complete','टीम ने काम पूरा किया।',e.id);
+});
+export const eventDutyClock=onSchedule({...opts,schedule:'* * * * *',timeZone:'Asia/Kolkata',maxInstances:1},async e=>{
+ const q=await getFirestore().collection('eventDutyQueue').where('next','<=',Date.now()).orderBy('next').limit(80).get();
+ for(const doc of q.docs)await refresh(doc.id,doc.id+'-'+e.scheduleTime);
+});
+export const eventDutyBooking=onDocumentWritten(trigger('eventBookings/{bid}'),async e=>{
+ const a=e.data.before.data(),b=e.data.after.data();
+ if(!b||b.status==='cancelled'||b.status==='completed'){await ref('eventDutyQueue',e.params.bid).delete();return}
+ if(!a||a.status!==b.status&&b.status==='confirmed')await push('all','booking','नई बुकिंग आई है। रिकॉर्ड देखें।',e.id);
+ if(b.advance>(a?.advance||0))await push('owners','payment','बुकिंग में भुगतान जुड़ा है।',e.id);
+});
+export const eventDutyExpense=onDocumentCreated(trigger('eventLedger/{entry}'),async e=>{
+ if(e.data.data().kind==='खर्च')await push('owners','expense','नया खर्च दर्ज हुआ। पार्टी का हिसाब देखें।',e.id);
+});
+export const eventDutyReceipt=onDocumentCreated(trigger('eventLedger/{entry}/receipts/{key}'),async e=>push('owners','receipt','नया बिल अपलोड हुआ।',e.id));
+export const eventDutyNear=onSchedule({...opts,schedule:'0 9 * * *',timeZone:'Asia/Kolkata'},async e=>{
+ const q=await getFirestore().collection('eventPrep').where('date','in',[day(Date.now()),day(Date.now()+86400000)]).get();
+ for(const doc of q.docs){
+  const tasks=await getFirestore().runTransaction(tx=>readState(tx,doc.id));
+  const ids=[...new Set(Object.values(tasks||{}).filter(t=>t.state!=='done').map(t=>t.uid))];
+  if(ids.length){await push(ids,'near','पार्टी नजदीक है। बाकी काम देखें।',doc.id+e.scheduleTime);await push('owners','near','आगामी पार्टी की तैयारी बाकी है।',doc.id+e.scheduleTime)}
+ }
+});

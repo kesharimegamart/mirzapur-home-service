@@ -36,3 +36,5 @@ export {publishCatering} from './catering.js';
 export {resetEventAgentPassword} from './event-team.js';
 
 export {updateEventAgentMobile} from './event-mobile.js';
+
+export {eventDutyDevice,eventDutyChange,eventDutyClock,eventDutyBooking,eventDutyExpense,eventDutyReceipt,eventDutyNear} from './event-duty.js';

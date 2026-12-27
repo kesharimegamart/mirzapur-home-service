@@ -997,7 +997,7 @@ match /memberOffers/{id} {
     && d.last.matches('^t[a-f0-9]{32}$');
   }
   function validTask(t,k){
-   return t.keys().hasOnly(['key','title','uid','name','state','note','by','byName','at','rev'])
+   return t.keys().hasOnly(['key','title','uid','name','state','note','by','byName','at','rev','assignedAt','acceptedAt'])
     && t.key==k && t.title is string && t.title.size()>0 && t.title.size()<=80
     && t.note is string && t.note.size()<=200 && t.at==request.time && t.by==request.auth.uid
     && t.rev is int && t.state in ['pending','working','done']
@@ -1007,7 +1007,7 @@ match /memberOffers/{id} {
    let t=d.tasks[d.last];
    let b=get(/databases/$(database)/documents/eventBookings/$(bid)).data;
    return d.date==b.date && d.place==b.venueName && d.kind==b.event && t.uid in d.members
-    && t.rev==1 && t.state=='pending' && validTask(t,d.last)
+    && t.get('assignedAt',request.time)==request.time && t.get('acceptedAt',null)==null && t.rev==1 && t.state=='pending' && validTask(t,d.last)
     && (t.uid==request.auth.uid?t.name=='Owner':
      get(/databases/$(database)/documents/eventTeam/$(t.uid)).data.active==true
      && get(/databases/$(database)/documents/eventTeam/$(t.uid)).data.name==t.name);
@@ -1016,7 +1016,9 @@ match /memberOffers/{id} {
    let t=d.tasks[d.last];
    let p=o.tasks[d.last];
    return d.diff(o).affectedKeys().hasOnly(['tasks','last'])
-    && t.diff(p).affectedKeys().hasOnly(['state','note','by','byName','at','rev'])
+    && t.diff(p).affectedKeys().hasOnly(['state','note','by','byName','at','rev','assignedAt','acceptedAt'])
+    && (t.state=='pending' ? (t.get('assignedAt',request.time)==request.time && t.get('acceptedAt',null)==null)
+      : (t.get('assignedAt',p.at)==p.get('assignedAt',p.at) && (t.state=='working' ? (t.uid==request.auth.uid && t.get('acceptedAt',request.time)==request.time) : t.get('acceptedAt',null)==p.get('acceptedAt',null))))
     && t.rev==p.rev+1 && validTask(t,d.last)
     && (eventAdmin() || (isEventAgent() && p.uid==request.auth.uid && request.auth.uid in o.members))
     && ((p.state=='pending' && t.state in ['working','done']) || (p.state=='working' && t.state=='done')
@@ -1025,7 +1027,7 @@ match /memberOffers/{id} {
   allow read: if eventAdmin() || (isEventAgent() && request.auth.uid in resource.data.members);
   allow create: if eventAdmin() && activeBooking() && validPrep(request.resource.data)
     && request.resource.data.tasks.size()==1 && assigned(request.resource.data);
-  allow update: if validPrep(request.resource.data) && activeBooking()
+  allow update: if validPrep(request.resource.data) && v18Open(bid)
     && request.resource.data.tasks.diff(resource.data.tasks).affectedKeys().hasOnly([request.resource.data.last])
     && ((eventAdmin() && !(request.resource.data.last in resource.data.tasks) && assigned(request.resource.data))
      || transition(request.resource.data,resource.data));
@@ -1067,7 +1069,8 @@ match /memberOffers/{id} {
    let prev=o.tasks[d.last];
    return d.diff(o).affectedKeys().hasOnly(['members','tasks','last']) && d.members is list && d.members.size()<=100
    && d.tasks.diff(o.tasks).affectedKeys().hasOnly([d.last]) && t.uid in d.members
-   && t.diff(prev).affectedKeys().hasOnly(['uid','name','by','byName','rev','at'])
+   && t.diff(prev).affectedKeys().hasOnly(['uid','name','by','byName','rev','at','state','assignedAt','acceptedAt'])
+   && prev.state!='done' && t.state=='pending' && t.get('assignedAt',request.time)==request.time && t.get('acceptedAt',null)==null
    && t.at==request.time && t.rev==prev.rev+1 && t.by==request.auth.uid && t.byName=='Owner'
    && (t.uid==request.auth.uid?t.name=='Owner':get(/databases/$(database)/documents/eventTeam/$(t.uid)).data.active==true && get(/databases/$(database)/documents/eventTeam/$(t.uid)).data.name==t.name);
   }
