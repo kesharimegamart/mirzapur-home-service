@@ -1,4 +1,4 @@
-import {startWork} from './party-work21.mjs?v=27accept';
+import {startWork} from './party-work21.mjs?v=28wallet';
 let endWork=null;
 import {serviceDays,datesOf,spanTime,rangeLabel,splitMenus,joinMenus} from './event-days.mjs?v=1';
 import {GENERATOR_RATE,generatorRateLabel} from './generator-policy.mjs?v=1';
@@ -750,20 +750,24 @@ function setupDuty(uid,session){
  const button=$('dutyBell'),note=$('bellState');if(!button)return;
  const key='duty-27-'+uid,local='duty-local-'+uid;
  let stop,active=true;
- const refresh=()=>button.textContent=(localStorage.getItem(key)||localStorage.getItem(local))?'🔕 काम की सूचनाएँ बंद करें':'🔔 काम की सूचनाएँ चालू करें';
+ const refresh=()=>button.textContent=(localStorage.getItem(key))?'🔕 काम की सूचनाएँ बंद करें':'🔔 काम की सूचनाएँ चालू करें';
  async function set(enabled,auto=false){
-  button.disabled=true;
+  button.disabled=true;let stage='अनुमति';note.textContent='सूचना की जाँच हो रही है…';
   try{
    if(!('Notification'in window)||!('serviceWorker'in navigator))throw Error();
    if(enabled&&Notification.permission!=='granted'&&(auto||await Notification.requestPermission()!=='granted'))throw Error();
    if(enabled)localStorage.setItem(local,'1');else localStorage.removeItem(local);
-   const sdk=await import('https://www.gstatic.com/firebasejs/12.6.0/firebase-messaging.js');
+   stage='ब्राउज़र';const sdk=await import('https://www.gstatic.com/firebasejs/12.6.0/firebase-messaging.js');
    const fn=await import('https://www.gstatic.com/firebasejs/12.6.0/firebase-functions.js');
    const sw=await navigator.serviceWorker.register('/team-notify.js',{scope:'/team-notices/'});
-   const m=sdk.getMessaging(auth.app);
+   if(!sw.active){
+    const worker=sw.installing||sw.waiting;
+    if(worker)await new Promise((ok,fail)=>{const timer=setTimeout(fail,12000);function check(){if(worker.state==='activated'){clearTimeout(timer);ok()}}worker.addEventListener('statechange',check);check()});
+   }
+   stage='फोन पंजीकरण';const m=sdk.getMessaging(auth.app);
    const token=await sdk.getToken(m,{serviceWorkerRegistration:sw,vapidKey:'BF-pdxjWaJkFR7EU5tLTJAYIxa57_4lzE8p_aZm3mhAvxNjIuYP99jmW3_0CLc8QYgbaAntduFLXsCBi9L37BII'});
    if(!active||session!==epoch)return;
-   await fn.httpsCallable(fn.getFunctions(auth.app,'asia-south1'),'eventDutyDevice')({token,platform:'web',enabled});
+   stage='सर्वर';await fn.httpsCallable(fn.getFunctions(auth.app,'asia-south1'),'eventDutyDevice')({token,platform:'web',enabled});
    if(!active)return;
    stop?.();
    if(enabled){
@@ -771,9 +775,13 @@ function setupDuty(uid,session){
     stop=sdk.onMessage(m,p=>{if(p.data?.uid===uid&&active)note.textContent=p.data.text});
    }else localStorage.removeItem(key);
    note.textContent=enabled?'सूचनाएँ चालू हैं':'सूचनाएँ बंद हैं';refresh();
-  }catch{if(active)note.textContent='फोन की पुश सूचना चालू नहीं हो सकी। डैशबोर्ड पर काम देखें।'}
+  }catch(e){if(active){
+    if(enabled){localStorage.removeItem(key);refresh();button.textContent='🔔 फिर कोशिश करें'}
+    note.textContent=window.Notification?.permission==='denied'?'ब्राउज़र की साइट सेटिंग में सूचनाएँ चालू करें।':stage==='अनुमति'?'इस लिंक को Chrome में खोलकर सूचना की अनुमति दें।':stage+' में दिक्कत · '+(e?.code||e?.name||'नेटवर्क जाँचें')+' · '+(enabled?'पुश चालू नहीं हुआ':'बंद होने की पुष्टि बाकी है');
+   }}
   finally{button.disabled=false}
  }
- refresh();button.onclick=()=>set(!localStorage.getItem(key)&&!localStorage.getItem(local));if(localStorage.getItem(key)||localStorage.getItem(local))set(true,true);
+ refresh();button.onclick=()=>set(!localStorage.getItem(key));if(localStorage.getItem(key)||localStorage.getItem(local))set(true,true);
  clearDuty=()=>{active=false;stop?.();note.textContent='';button.onclick=null};
 }
+
