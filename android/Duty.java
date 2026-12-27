@@ -17,16 +17,16 @@ final class Duty {
  LinearLayout banner; final Set<String> expanded=new HashSet<>(); TextView delivery; String state="सूचना जाँच रहे हैं…"; void report(String id,String label){if(id.equals(uid)){state=label;if(delivery!=null)delivery.setText(label);}}
  final Handler handler=new Handler(Looper.getMainLooper());
  ListenerRegistration listener; List<DocumentSnapshot> docs=new ArrayList<>();
- String uid; boolean binding=false;
+ String uid; boolean binding=false,loaded=false;
  final Runnable tick=new Runnable(){public void run(){if(uid==null)return;paint();handler.postDelayed(this,15000);}};
  static boolean enabled(Context c,String u){return c.getSharedPreferences("prefs17",0).getBoolean("notify-"+u,false);}
- void stop(){expanded.clear();delivery=null;state="सूचना जाँच रहे हैं…";binding=false;handler.removeCallbacks(tick);if(listener!=null)listener.remove();uid=null;docs.clear();banner=null;}
+ void stop(){loaded=false;expanded.clear();delivery=null;state="सूचना जाँच रहे हैं…";binding=false;handler.removeCallbacks(tick);if(listener!=null)listener.remove();uid=null;docs.clear();banner=null;}
  void start(){
   stop();uid=a.user.getUid();String id=uid;
   Query q=a.db.collection("eventPrep");if(!a.owner)q=q.whereArrayContains("members",uid);
   listener=q.addSnapshotListener(MetadataChanges.INCLUDE,(s,e)->{
    if(!id.equals(uid)||s==null||s.getMetadata().isFromCache()||s.getMetadata().hasPendingWrites())return;
-   docs=new ArrayList<>(s.getDocuments());paint();
+   docs=new ArrayList<>(s.getDocuments());loaded=true;paint();a.renderDashboard29();
   });
   handler.post(tick);if(enabled(a,id))opt(true);
  }

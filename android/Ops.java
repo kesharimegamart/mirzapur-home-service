@@ -17,7 +17,7 @@ final class Ops {
  CollectionReference col(String name){return a.db.collection("event"+name);}
  List<DocumentSnapshot> all(Query q)throws Exception{return a.await(q.get(Source.SERVER)).getDocuments();}
  List<DocumentSnapshot> rows=new ArrayList<>(),briefs=new ArrayList<>(),boards=new ArrayList<>();
- Set<String> closed=new HashSet<>();
+ Set<String> closed=new HashSet<>(); boolean ready=false,ledgerReady=false;
  Map<String,Object> brief(Map<String,Object> b){
   Map<String,Object> x=new HashMap<>();
   for(String k:new String[]{"date","event","guests","venueName","status","time"})x.put(k,b.containsKey(k)?b.get(k):"");
@@ -26,7 +26,7 @@ final class Ops {
  }
  void syncBrief(String id,Map<String,Object> data)throws Exception{a.await(col("Brief").document(id).set(brief(data)));}
  void refresh()throws Exception{
-  rows=all(a.owner?col("Ledger"):col("Ledger").whereEqualTo("who",uid()));boards=all(col("Prep"));
+  ready=false;ledgerReady=false;rows=all(a.owner?col("Ledger"):col("Ledger").whereEqualTo("who",uid()));ledgerReady=true;boards=all(col("Prep"));
   closed=new HashSet<>();for(DocumentSnapshot d:all(col("Closing")))if(Boolean.TRUE.equals(d.getBoolean("closed")))closed.add(d.getId());
   briefs=all(col("Brief"));
   {
@@ -36,10 +36,10 @@ final class Ops {
    }
    if(a.owner)briefs=new ArrayList<>(a.bookings);else briefs=all(col("Brief"));
   }
-  briefs.sort(Comparator.comparing(b->s(b,"date")));
+  briefs.sort(Comparator.comparing(b->s(b,"date")));ready=true;
  }
  Map<String,Map> tasks(String id){
-  for(DocumentSnapshot b:boards)if(id.equals(b.getId()))return (Map)b.get("tasks");return Collections.emptyMap();
+  for(DocumentSnapshot b:(a.duty.loaded?a.duty.docs:boards))if(id.equals(b.getId())&&b.get("tasks") instanceof Map)return (Map)b.get("tasks");return Collections.emptyMap();
  }
  boolean hasMine(DocumentSnapshot b){for(Map t:tasks(b.getId()).values())if(uid().equals(t.get("uid")))return true;return false;}
  int mineCount(DocumentSnapshot b,boolean done){int n=0;for(Map t:tasks(b.getId()).values())if(uid().equals(t.get("uid"))&&(done=="done".equals(t.get("state"))))n++;return n;}

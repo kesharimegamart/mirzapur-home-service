@@ -61,12 +61,15 @@ public final class TeamActivity extends Activity {
  Map<String,Object> map(Object... a){Map<String,Object> m=new HashMap<>();for(int i=0;i<a.length;i+=2)m.put((String)a[i],a[i+1]);return m;}
  @Override public void onResume(){super.onResume();AppUpdates.check(this,false);}
  @Override public void onCreate(Bundle b){super.onCreate(b);Catalogue.init();auth=FirebaseAuth.getInstance();db=FirebaseFirestore.getInstance();getWindow().setStatusBarColor(BG);getWindow().getDecorView().setSystemUiVisibility(8192);loginPage("");if(auth.getCurrentUser()!=null){if(getSharedPreferences("prefs17",0).getBoolean("lock-"+auth.getCurrentUser().getUid(),false))unlock();else connect(null,null,false);}}
- void page(String title,boolean signed){prep.stop();ops.stop();
+ void page(String title,boolean signed){prep.stop();ops.stop();homeMetrics=homeWork=homeWallet=null;duty.banner=null;
   applyQuote=null;currentPage=title;epoch++;root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(BG);root.setOnApplyWindowInsetsListener((v,w)->{v.setPadding(w.getSystemWindowInsetLeft(),w.getSystemWindowInsetTop(),w.getSystemWindowInsetRight(),w.getSystemWindowInsetBottom());return w;});setContentView(root);
   LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(14),dp(8),dp(14),dp(8));if(signed)top.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xff64142b,0xffa92040}));else top.setBackgroundColor(WHITE);root.addView(top,new LinearLayout.LayoutParams(-1,dp(55)));
   TextView back=text(top,"‹",30,signed?WHITE:RED,true);back.setContentDescription("वापस");back.setOnClickListener(v->onBackPressed());back.setPadding(dp(6),0,dp(14),0);
   TextView titleView=text(top,title,19,signed?WHITE:INK,true);titleView.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
-  if(signed){TextView logout=text(top,"लॉगआउट",12,WHITE,true);logout.setPadding(dp(8),dp(10),0,dp(10));logout.setOnClickListener(v->{expire("लॉगआउट हो गया।");startActivity(new Intent(this,Main.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));finish();});}
+  if(signed){
+   TextView bell=text(top,"🔔",20,WHITE,true);bell.setContentDescription("सूचनाएँ");bell.setGravity(17);bell.setLayoutParams(new LinearLayout.LayoutParams(dp(42),dp(44)));bell.setOnClickListener(v->{if(!busy)notifications();});
+   TextView profile=text(top,"प्रोफाइल",12,WHITE,true);profile.setPadding(dp(8),dp(10),dp(4),dp(10));profile.setOnClickListener(v->{if(!busy)more();});
+  }
   scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));main=new LinearLayout(this);main.setOrientation(1);main.setPadding(dp(13),dp(6),dp(13),dp(20));scroll.addView(main);
   status=text(main,"",14,RED,false);status.setVisibility(View.GONE);
   if(signed){nav=new LinearLayout(this);nav.setBackgroundColor(WHITE);nav.setPadding(dp(4),dp(5),dp(4),dp(5));root.addView(nav,new LinearLayout.LayoutParams(-1,dp(61)));
@@ -110,27 +113,110 @@ public final class TeamActivity extends Activity {
  void watch(){duty.start();if(deviceWatch!=null)deviceWatch.remove();if(roleWatch!=null)roleWatch.remove();String uid=user.getUid();deviceWatch=db.collection("eventSessions").document(uid).addSnapshotListener(MetadataChanges.INCLUDE,(s,e)->{if(e!=null||(s!=null&&!s.getMetadata().isFromCache()&&!s.getMetadata().hasPendingWrites()&&num(s,"login")!=login))expire("सेशन समाप्त हुआ। फिर लॉगिन करें।");});
   roleWatch=db.collection(owner?"admins":"eventTeam").document(uid).addSnapshotListener(MetadataChanges.INCLUDE,(s,e)->{if(e!=null||(s!=null&&!s.getMetadata().isFromCache()&&!Boolean.TRUE.equals(s.getBoolean("active"))))expire("खाता सक्रिय नहीं है।");else if(!owner&&s!=null&&!s.getMetadata().isFromCache())canConfirm=Boolean.TRUE.equals(s.getBoolean("canConfirm"));});
  }
- void expire(String message){duty.stop();lastDetail=null;detailOrigin="";repeat=null;if(user!=null)Alerts.cancel(this,user.getUid());if(deviceWatch!=null)deviceWatch.remove();if(roleWatch!=null)roleWatch.remove();deviceWatch=roleWatch=null;auth.signOut();user=null;owner=false;tools=null;bookings.clear();venues.clear();busy=false;loginPage(message);}
+ void expire(String message){duty.stop();lastDetail=null;detailOrigin="";repeat=null;if(user!=null)Alerts.cancel(this,user.getUid());if(deviceWatch!=null)deviceWatch.remove();if(roleWatch!=null)roleWatch.remove();deviceWatch=roleWatch=null;auth.signOut();user=null;owner=false;tools=null;bookings.clear();venues.clear();ops.rows.clear();ops.boards.clear();ops.briefs.clear();ops.closed.clear();ops.ready=false;busy=false;loginPage(message);}
  void requireSession()throws Exception{FirebaseUser u=auth.getCurrentUser();if(u==null||user==null||!u.getUid().equals(user.getUid())||num(await(db.collection("eventSessions").document(u.getUid()).get(Source.SERVER)),"login")!=login)throw new IllegalArgumentException("सेशन समाप्त हुआ। फिर लॉगिन करें।");}
  void fetch()throws Exception{requireSession();Query q=owner?db.collection("eventBookings"):db.collection("eventStaffBookings");List<DocumentSnapshot> b=new ArrayList<>(await(q.get(Source.SERVER)).getDocuments());List<DocumentSnapshot> v=new ArrayList<>(await(db.collection("eventVenues").whereEqualTo("active",true).get(Source.SERVER)).getDocuments());if(owner){Map<String,DocumentSnapshot> copies=new HashMap<>();for(DocumentSnapshot c:await(db.collection("eventStaffBookings").get(Source.SERVER)).getDocuments())copies.put(c.getId(),c);for(DocumentSnapshot row:b){DocumentSnapshot c=copies.get(row.getId());if(c!=null&&java.util.Objects.equals(c.get("updatedAt"),row.get("updatedAt"))&&num(c,"advance")==num(row,"advance"))continue;Map<String,Object> clean=new HashMap<>(row.getData());for(String k:new String[]{"cost","history","original"})clean.remove(k);await(db.collection("eventStaffBookings").document(row.getId()).set(clean));}}bookings.clear();bookings.addAll(b);venues.clear();venues.addAll(v);try{ops.refresh();}catch(Exception opsError){android.util.Log.w("MHS","Party data refresh pending");}
  if(user!=null){String account=user.getUid();SharedPreferences.Editor debt=getSharedPreferences("debt-"+account,0).edit().clear();for(DocumentSnapshot item:b)if(desk.active(item)&&desk.debt(item)>0&&!str(item,"dueDate").isEmpty())debt.putString(item.getId(),str(item,"dueDate"));debt.apply();if(owner)desk.capture(account,b);}
  }
+ LinearLayout homeMetrics,homeWork,homeWallet;
+ void logoutTeam(){expire("लॉगआउट हो गया।");startActivity(new Intent(this,Main.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));finish();}
+ void notifications(){
+  String id=user.getUid(),key="notify-"+id;
+  boolean on=Duty.enabled(this,id);
+  String label=on?duty.state:"सूचनाएँ बंद हैं";
+  AlertDialog.Builder dlg=new AlertDialog.Builder(this).setTitle("काम की सूचनाएँ").setMessage(label).setNegativeButton("बंद करें",null);
+  if(on)dlg.setPositiveButton("बंद करें",(d,i)->{getSharedPreferences("prefs17",0).edit().remove(key).apply();Alerts.cancel(this,id);duty.opt(false);duty.state="सूचनाएँ बंद हैं";})
+    .setNeutralButton("फिर जाँचें",(d,i)->{duty.binding=false;duty.opt(true);Toast.makeText(this,"सूचना की अनुमति जाँच रहे हैं…",Toast.LENGTH_SHORT).show();});
+  else dlg.setPositiveButton("चालू करें",(d,i)->{if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},824);else desk.enable();});
+  dlg.show();
+ }
+ boolean currentParty(DocumentSnapshot b){
+  String st=str(b,"status");if("cancelled".equals(st)||"completed".equals(st)||ops.closed.contains(b.getId()))return false;
+  Object days=b.get("days");String end=days instanceof List&&!((List<?>)days).isEmpty()?String.valueOf(((List<?>)days).get(((List<?>)days).size()-1)):str(b,"date");return end.compareTo(today())>=0;
+ }
+ void spendingShortcut(){
+  ArrayList<DocumentSnapshot> candidates=new ArrayList<>();
+  for(DocumentSnapshot b:bookings)if(!"cancelled".equals(str(b,"status"))&&!ops.closed.contains(b.getId())&&(owner||ops.hasMine(b)))candidates.add(b);
+  if(candidates.isEmpty()){line("अभी खर्च जोड़ने के लिए कोई संबंधित पार्टी नहीं है।");return;}
+  candidates.sort(Comparator.comparing(b->str(b,"date")));
+  java.util.function.Consumer<DocumentSnapshot> pick=b->{if(owner)ops.entry(b,null,"खर्च");else ops.book(b,null);};
+  if(candidates.size()==1){pick.accept(candidates.get(0));return;}
+  String[] labels=new String[candidates.size()];for(int i=0;i<labels.length;i++)labels[i]=str(candidates.get(i),"venueName")+" · "+indian(str(candidates.get(i),"date"));
+  new AlertDialog.Builder(this).setTitle("पार्टी चुनें").setItems(labels,(d,i)->pick.accept(candidates.get(i))).show();
+ }
  void dashboard(){lastDetail=null;detailOrigin="";
   if(user==null){loginPage("");return;}page("टीम डैशबोर्ड",true);
-  duty.banner=card(main);duty.banner.setVisibility(8);duty.paint();LinearLayout summary=card(main);summary.setPadding(dp(14),dp(8),dp(14),dp(8));GradientDrawable ribbon=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xff581429,0xff971b35});ribbon.setCornerRadius(dp(14));summary.setBackground(ribbon);
-  LinearLayout greet=band(summary);greet.setGravity(Gravity.CENTER_VERTICAL);ImageView logo=new ImageView(this);logo.setImageResource(com.mirzapur.catering.nativeapp.R.drawable.logo);greet.addView(logo,dp(41),dp(41));LinearLayout words=new LinearLayout(this);words.setOrientation(1);words.setPadding(dp(10),0,0,0);greet.addView(words,new LinearLayout.LayoutParams(0,-2,1));text(words,memberName,20,WHITE,true);text(words,(owner?"Owner Admin · सभी बुकिंग":"आपकी बुकिंग")+"  ·  "+indian(today()),12,0xffffdb98,true);
+  LinearLayout greet=card(main);greet.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xff641429,0xff971b35}));greet.setPadding(dp(14),dp(10),dp(14),dp(10));
+  LinearLayout line=band(greet);line.setGravity(Gravity.CENTER_VERTICAL);ImageView logo=new ImageView(this);logo.setImageResource(com.mirzapur.catering.nativeapp.R.drawable.logo);line.addView(logo,dp(38),dp(38));LinearLayout words=new LinearLayout(this);words.setOrientation(1);words.setPadding(dp(10),0,0,0);line.addView(words,new LinearLayout.LayoutParams(0,-2,1));text(words,"नमस्ते, "+memberName,19,WHITE,true);text(words,(owner?"संचालक":"एजेंट")+" · "+indian(today()),12,0xffffdf9c,false);
   run("लाइव बुकिंग ला रहे हैं…",()->{fetch();return true;},x->{
-   status.setVisibility(View.GONE);long total=0,paid=0,cost=0;int count=0;
-   for(DocumentSnapshot b:bookings)if(!str(b,"status").equals("cancelled")){count++;total+=num(b,"amount")+num(b,"extras");paid+=num(b,"advance");if(owner)cost+=ops.cost(b);}
-   LinearLayout m1=band(main);metric(m1,"कुल बुकिंग",""+count,0xfffce1e9,RED);if(owner)metric(m1,"जमा रकम",money(paid),0xffd9f2e5,0xff146343);
-   button(main,"कंपनी UPI QR",this::companyQR,false);if(owner){LinearLayout m2=band(main);metric(m2,"बकाया",money(total-paid),0xffffedca,0xff875109);metric(m2,owner?"दर्ज खर्च":"कुल बिल",money(owner?cost:total),0xffe6edfb,0xff2d4d8a);}
-   if(owner){LinearLayout m3=band(main);metric(m3,"कुल बिल",money(total),0xfff4e6d8,0xff774a26);metric(m3,"बिल − दर्ज खर्च",money(total-cost),0xffdcefeb,0xff17645c);}
-   ops.home();desk.home();prep.home();duty.paint();
-   LinearLayout actions=band(main);TextView add=button(actions,"＋ नई बुकिंग",this::newBooking,true);add.setBackground(bg(0xff17664a,12));add.setLayoutParams(weighted(1,dp(43),3));TextView cal=button(actions,"▦ कैलेंडर",this::calendar,false);cal.setBackground(bg(0xffffe3a6,12));cal.setLayoutParams(weighted(1,dp(43),3));
-   LinearLayout heading=band(main);heading.setGravity(Gravity.CENTER_VERTICAL);TextView h=text(heading,"आने वाले कार्यक्रम",18,INK,true);h.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));TextView all=text(heading,"सभी देखें ›",13,RED,true);all.setPadding(dp(7),dp(10),0,dp(10));all.setOnClickListener(v->records());
-   bookings.sort((a,b)->str(a,"date").compareTo(str(b,"date")));int shown=0;for(DocumentSnapshot b:bookings){if(str(b,"date").compareTo(today())<0||str(b,"status").equals("cancelled"))continue;bookingCard(main,b,false);if(++shown==4)break;}
-   if(shown==0)text(card(main),"कोई आगामी कार्यक्रम नहीं",14,MUTE,false);weeklyChart();
+   status.setVisibility(View.GONE);
+   homeMetrics=ops.stack();main.addView(homeMetrics);
+   homeWork=ops.stack();main.addView(homeWork);
+   LinearLayout quickCard=card(main);text(quickCard,"जल्दी करें",17,INK,true);
+   LinearLayout r=band(quickCard);quick(r,"＋ नई बुकिंग",this::newBooking);quick(r,owner?"＋ काम सौंपें":"＋ खर्च जोड़ें",owner?this::records:this::spendingShortcut);
+   LinearLayout r2=band(quickCard);quick(r2,"कंपनी QR",this::companyQR);quick(r2,"कैटरिंग कोटेशन",this::startQuote);
+   if(owner){LinearLayout r3=band(quickCard);quick(r3,"＋ खर्च जोड़ें",this::spendingShortcut);quick(r3,"बिजनेस रिपोर्ट",desk::reports);}
+   homeWallet=ops.stack();main.addView(homeWallet);
+   LinearLayout list=card(main);LinearLayout heading=band(list);heading.setGravity(Gravity.CENTER_VERTICAL);TextView h=text(heading,"आने वाली बुकिंग",17,INK,true);h.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));TextView all=text(heading,"सभी देखें ›",13,RED,true);all.setPadding(dp(6),dp(10),0,dp(10));all.setOnClickListener(v->records());
+   bookings.sort(Comparator.comparing(b->str(b,"date")));int shown=0;for(DocumentSnapshot b:bookings){if(!"confirmed".equals(str(b,"status"))||(!desk.today(b)&&str(b,"date").compareTo(today())<0))continue;compactBooking(list,b);if(++shown==5)break;}
+   if(shown==0)text(list,"कोई आगामी कन्फर्म बुकिंग नहीं",14,MUTE,false);
+   renderDashboard29();
+   int token=epoch;String id=user.getUid();Query q=ops.col("Ledger");if(!owner)q=q.whereEqualTo("who",id);
+   ops.live=q.addSnapshotListener(MetadataChanges.INCLUDE,(snap,err)->{
+    if(token!=epoch||user==null||!id.equals(user.getUid()))return;
+    if(err!=null){ops.ledgerReady=false;renderDashboard29();return;}
+    if(snap==null||snap.getMetadata().isFromCache()||snap.getMetadata().hasPendingWrites())return;
+    ops.rows=new ArrayList<>(snap.getDocuments());ops.ledgerReady=true;renderDashboard29();
+   });
   });
+ }
+ void renderDashboard29(){
+  if(homeMetrics==null||homeWork==null||homeWallet==null||user==null)return;
+  homeMetrics.removeAllViews();homeWork.removeAllViews();homeWallet.removeAllViews();
+  List<DocumentSnapshot> boards=duty.loaded?duty.docs:ops.boards;
+  long paid=0,total=0,cost=0,bal=0,spent=0;int count=0,todayCount=0,pending=0;
+  for(DocumentSnapshot b:bookings)if(!"cancelled".equals(str(b,"status"))){count++;if(desk.today(b)&&"confirmed".equals(str(b,"status")))todayCount++;paid+=num(b,"advance");total+=num(b,"amount")+num(b,"extras");if(owner)cost+=ops.cost(b);}
+  for(DocumentSnapshot r:ops.rows)if(!Boolean.TRUE.equals(r.getBoolean("void"))&&user.getUid().equals(str(r,"who"))){bal+=ops.balance(r);if("खर्च".equals(str(r,"kind")))spent+=num(r,"amount");}
+  Map<String,DocumentSnapshot> byId=new HashMap<>();for(DocumentSnapshot b:bookings)byId.put(b.getId(),b);
+  for(DocumentSnapshot d:boards){DocumentSnapshot b=byId.get(d.getId());if(b==null||!currentParty(b))continue;Map tasks=(Map)d.get("tasks");if(tasks==null)continue;for(Object raw:tasks.values()){Map t=(Map)raw;if((owner||user.getUid().equals(t.get("uid")))&&!"done".equals(t.get("state")))pending++;}}
+  LinearLayout m1=band(homeMetrics),m2=band(homeMetrics);
+  if(owner){
+   metric(m1,"जमा रकम",money(paid),0xffe4f4e9,0xff146343);metric(m1,"बकाया",money(total-paid),0xffffefd1,0xff875109);
+   metric(m2,"कुल बुकिंग",""+count,0xfffce1e9,RED);metric(m2,"दर्ज खर्च",ops.ledgerReady?money(cost):"—",0xffe8eef9,0xff2d4d8a);
+  }else{
+   metric(m1,bal<0?"मुझे मिलना है":"मेरे पास रकम",ops.ledgerReady?money(Math.abs(bal)):"—",0xffe4f4e9,0xff146343);
+   metric(m1,"बाकी काम",ops.ready||duty.loaded?""+pending:"—",0xffffefd1,0xff875109);
+   metric(m2,"दर्ज खर्च",ops.ledgerReady?money(spent):"—",0xfff5e4e9,RED);metric(m2,"आज की पार्टी",""+todayCount,0xffe8eef9,0xff2d4d8a);
+  }
+  LinearLayout c=card(homeWork);LinearLayout title=band(c);title.setGravity(Gravity.CENTER_VERTICAL);TextView h=text(title,owner?"पार्टी की तैयारी":"मेरे काम",17,INK,true);h.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));TextView more=text(title,"सभी ›",13,RED,true);more.setPadding(dp(7),dp(10),0,dp(10));more.setOnClickListener(v->ops.parties(false));
+  List<DocumentSnapshot> sorted=new ArrayList<>(boards);sorted.sort(Comparator.comparing(d->str(d,"date")));int shown=0;
+  for(DocumentSnapshot d:sorted){
+   DocumentSnapshot b=byId.get(d.getId());if(b==null||!currentParty(b))continue;Map tasks=(Map)d.get("tasks");if(tasks==null)continue;
+   int done=0,rest=0,late=0;List<Map> accept=new ArrayList<>();List<String> names=new ArrayList<>();Map<String,List<String>> delayed=new LinkedHashMap<>();
+   for(Object raw:tasks.values()){Map t=(Map)raw;if(!owner&&!user.getUid().equals(t.get("uid")))continue;if("done".equals(t.get("state")))done++;else{rest++;names.add(String.valueOf(t.get("title")));if("pending".equals(t.get("state"))&&user.getUid().equals(t.get("uid")))accept.add(t);if(owner&&Duty.pending(t,user.getUid(),true)&&Duty.age(t)>=900000){late++;delayed.computeIfAbsent(String.valueOf(t.get("name")),k->new ArrayList<>()).add(String.valueOf(t.get("title")));}}}
+   if(rest==0&&(!owner||done==0))continue;
+   LinearLayout item=ops.stack();item.setPadding(0,dp(9),0,dp(7));c.addView(item);
+   TextView location=text(item,str(b,"venueName")+" · "+indian(str(b,"date")),16,INK,true);location.setOnClickListener(v->prep.open(b));
+   text(item,num(b,"guests")+" मेहमान · "+done+" पूरे · "+rest+" बाकी",13,MUTE,false);
+   if(late>0){text(item,late+" काम 15 मिनट से स्वीकार नहीं हुए",13,0xffa35d21,true);for(Map.Entry<String,List<String>> g:delayed.entrySet())text(item,g.getKey()+" · "+g.getValue().size()+" काम",13,INK,false);}
+   else if(!owner&&!names.isEmpty()){TextView jobs=text(item,android.text.TextUtils.join(" · ",names),13,MUTE,false);jobs.setMaxLines(2);}
+   LinearLayout acts=band(item);if(!accept.isEmpty())quick(acts,"✓ स्वीकार करें ("+accept.size()+")",()->prep.accept(d,accept,user.getUid()));quick(acts,owner?"तैयारी देखें":"काम देखें",()->prep.open(b));
+   View border=new View(this);border.setBackgroundColor(0xffefe4dd);c.addView(border,-1,dp(1));
+   if(++shown==3)break;
+  }
+  if(shown==0)text(c,ops.ready||duty.loaded?"अभी कोई आगामी काम बाकी नहीं":"तैयारी की पुष्टि बाकी है",14,MUTE,false);
+  LinearLayout wallet=card(homeWallet);text(wallet,owner?"टीम का हिसाब":"मेरा हिसाब",17,INK,true);
+  if(ops.ledgerReady){ops.wallet(wallet);if(ops.rows.isEmpty())text(wallet,"अभी कोई लेनदेन दर्ज नहीं है।",13,MUTE,false);}else text(wallet,"सर्वर से हिसाब की पुष्टि बाकी है",13,MUTE,false);
+  if(!owner)quick(band(wallet),"लेनदेन देखें ›",this::spendingShortcut);
+ }
+ void compactBooking(LinearLayout parent,DocumentSnapshot b){
+  LinearLayout row=band(parent);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(0,dp(10),0,dp(10));row.setMinimumHeight(dp(60));
+  LinearLayout day=ops.stack();day.setGravity(17);day.setBackground(bg(0xfff9e9eb,10));row.addView(day,dp(47),dp(49));String d=str(b,"date"),month="";try{month=new SimpleDateFormat("MMM",Locale.ENGLISH).format(new SimpleDateFormat("yyyy-MM-dd",Locale.US).parse(d));}catch(Exception ignored){}
+  text(day,d.length()==10?d.substring(8):"–",18,RED,true).setGravity(17);text(day,month,10,RED,false).setGravity(17);
+  LinearLayout name=ops.stack();name.setPadding(dp(9),0,dp(4),0);row.addView(name,new LinearLayout.LayoutParams(0,-2,1));text(name,str(b,"name"),15,INK,true).setMaxLines(2);text(name,str(b,"venueName")+" · "+num(b,"guests")+" मेहमान",12,MUTE,false).setMaxLines(2);
+  LinearLayout right=ops.stack();right.setGravity(Gravity.END);row.addView(right);long due=num(b,"amount")+num(b,"extras")-num(b,"advance");text(right,due>0?money(due):"पूरा जमा",14,due>0?0xff875109:0xff146343,true);text(right,due>0?"बकाया ›":"विवरण ›",11,MUTE,false);
+  row.setFocusable(true);row.setContentDescription(str(b,"name")+" बुकिंग विवरण");row.setOnClickListener(v->detail(b));
+  View border=new View(this);border.setBackgroundColor(0xffefe4dd);parent.addView(border,-1,dp(1));
  }
  LinearLayout.LayoutParams weighted(float weight,int height,int margin){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,height,weight);p.setMargins(dp(margin),dp(4),dp(margin),0);return p;}
  void metric(LinearLayout parent,String title,String amount,int color,int ink){
@@ -162,7 +248,9 @@ public final class TeamActivity extends Activity {
  void pickDate(EditText f){Calendar c=Calendar.getInstance(TimeZone.getTimeZone("Asia/Kolkata"));DatePickerDialog d=new DatePickerDialog(this,(v,y,m,day)->f.setText(String.format(Locale.US,"%04d-%02d-%02d",y,m+1,day)),c.get(1),c.get(2),c.get(5));d.show();}
  boolean confirmOnOpen=false;
  void newBooking(){confirmOnOpen=false;openBooking(null);}
- void openBooking(DocumentSnapshot existing){if(existing!=null&&!owner)return;page(existing==null?"नई बुकिंग":"बुकिंग संपादन",true);run("वेन्यू और रेट ला रहे हैं…",()->{fetch();if(existing!=null&&owner){List<DocumentSnapshot> all=await(db.collection("eventVenues").get(Source.SERVER)).getDocuments();venues.clear();venues.addAll(all);}try{DocumentSnapshot pub=await(db.collection("cateringConfig").document("public").get(Source.SERVER));String raw=pub.getString("config.json");bookingCatalogue=raw==null?null:new JSONObject(raw);}catch(Exception ex){bookingCatalogue=null;}return true;},x->{status.setVisibility(View.GONE);bookingForm(existing);});}
+ void startQuote(){confirmOnOpen=false;openBooking(null,true);}
+ void openBooking(DocumentSnapshot existing){openBooking(existing,false);}
+ void openBooking(DocumentSnapshot existing,boolean startEstimate){if(existing!=null&&!owner)return;page(existing==null?"नई बुकिंग":"बुकिंग संपादन",true);run("वेन्यू और रेट ला रहे हैं…",()->{fetch();if(existing!=null&&owner){List<DocumentSnapshot> all=await(db.collection("eventVenues").get(Source.SERVER)).getDocuments();venues.clear();venues.addAll(all);}try{DocumentSnapshot pub=await(db.collection("cateringConfig").document("public").get(Source.SERVER));String raw=pub.getString("config.json");bookingCatalogue=raw==null?null:new JSONObject(raw);}catch(Exception ex){bookingCatalogue=null;}return true;},x->{status.setVisibility(View.GONE);bookingForm(existing,startEstimate);});}
  String dueFor(String day){try{SimpleDateFormat f=new SimpleDateFormat("yyyy-MM-dd",Locale.US);f.setTimeZone(TimeZone.getTimeZone("Asia/Kolkata"));Calendar c=Calendar.getInstance(f.getTimeZone());c.setTime(f.parse(day));c.add(Calendar.DATE,-7);return f.format(c.getTime()).compareTo(today())<0?today():f.format(c.getTime());}catch(Exception e){return today();}}
  String bstr(DocumentSnapshot b,String k,String fallback){return b==null?fallback:str(b,k);}
  long bnum(DocumentSnapshot b,String k,long fallback){return b==null?fallback:num(b,k);}
@@ -179,7 +267,7 @@ public final class TeamActivity extends Activity {
  void waitRate(WebView w,int token,JSONObject config,long guests,List<String> items,Done<Long> done,int step){
   if(token!=epoch||isDestroyed()||rateEngine!=w)return;w.evaluateJavascript("typeof window.bookingRate === 'function' ? window.bookingRate(JSON.parse("+JSONObject.quote(config.toString())+"),"+guests+","+new JSONArray(items).toString()+") : null",result->{if(token!=epoch||isDestroyed()||rateEngine!=w)return;if(result==null||result.equals("null")){if(step<25)main.postDelayed(()->waitRate(w,token,config,guests,items,done,step+1),200);else{line("मेन्यू रेट की गणना नहीं हुई। फिर कोशिश करें।");rateEngine=null;w.destroy();}return;}rateEngine=null;w.destroy();try{JSONObject x=new JSONObject(result);if(x.has("error")){line(x.optString("error"));return;}done.run(x.getLong("total"));}catch(Exception e){line("मेन्यू रेट की गणना नहीं हुई।");}});
  }
- void bookingForm(DocumentSnapshot existing){DocumentSnapshot source=existing==null?repeat:null;repeat=null;if(tools==null)tools=new OwnerTools(this);OwnerTools o=tools;
+ void bookingForm(DocumentSnapshot existing,boolean startEstimate){DocumentSnapshot source=existing==null?repeat:null;repeat=null;if(tools==null)tools=new OwnerTools(this);OwnerTools o=tools;
   ArrayList<DocumentSnapshot> available=new ArrayList<>();for(DocumentSnapshot d:venues)if(Boolean.TRUE.equals(d.getBoolean("ready"))&&Boolean.TRUE.equals(d.getBoolean("active"))||existing!=null&&d.getId().equals(str(existing,"venueId")))available.add(d);String[] venueNames=new String[available.size()+1];venueNames[0]="ग्राहक की जगह / कैटरिंग";for(int i=0;i<available.size();i++)venueNames[i+1]=str(available.get(i),"name");
   LinearLayout intro=card(main);intro.setBackground(bg(RED,16));text(intro,existing==null?"नई पार्टी बुकिंग":str(existing,"name"),23,WHITE,true);text(intro,existing==null?"कार्यक्रम, पैकेज और भुगतान की जानकारी भरें।":span(existing)+" · "+str(existing,"status"),13,0xffffdee2,false);
   LinearLayout c=card(main);text(c,"कार्यक्रम",18,INK,true);Spinner venue=select(c,"वेन्यू",venueNames),type=select(c,"पैकेज",new String[]{"Venue + Catering","Venue Only","Custom"});int vsi=0;if(existing!=null&&!str(existing,"venueId").equals("customer-location")){vsi=-1;for(int i=0;i<available.size();i++)if(available.get(i).getId().equals(str(existing,"venueId")))vsi=i+1;if(vsi<0){line("मूल वेन्यू नहीं मिला। रिकॉर्ड बदलने से पहले वेन्यू जाँचें।");return;}}venue.setSelection(vsi);type.setSelection(existing!=null&&str(existing,"type").equals("venue")?1:existing!=null&&str(existing,"type").equals("custom")?2:0);
@@ -218,7 +306,7 @@ public final class TeamActivity extends Activity {
   Runnable calculate=()->{if(existing!=null){line("पुरानी बुकिंग का तय रेट सुरक्षित है।");return;}long g=parse(guests);List<String> items=o.lines(menu);String basis=value(guests)+"|"+value(menu)+"|"+value(event)+"|"+venue.getSelectedItemPosition()+"|"+value(date);websiteMenuRate(bookingCatalogue,g,items,n->{String now=value(guests)+"|"+value(menu)+"|"+value(event)+"|"+venue.getSelectedItemPosition()+"|"+value(date);if(!basis.equals(now))return;foodRate[0]=n;quoteBasis[0]=null;updating[0]=true;catering.setText(""+n);updating[0]=false;recalc.run();line("लाइव मेन्यू के रेट से अनुमान तैयार है।");});};
   options.onChange=()->{quoteBasis[0]=null;recalc.run();};options.menuChanged=()->{invalidate.run();if(existing==null&&days.getSelectedItemPosition()==0&&type.getSelectedItemPosition()!=1)calculate.run();};
   button(payment,"चुने मेन्यू से अनुमान निकालें",calculate,false);
-  button(packageCard,"विस्तृत कैटरिंग अनुमान  ›",()->{int i=venue.getSelectedItemPosition();DocumentSnapshot selected=i<=0?null:available.get(i-1);Intent q=new Intent(this,Main.class).putExtra("team_quote",true).putExtra("prefill",true).putExtra("venueId",selected==null?"":selected.getId()).putExtra("event",value(event)).putExtra("date",value(date)).putExtra("guests",Math.max(1,(int)parse(guests))).putExtra("name",value(name)).putExtra("mobile",value(mobile)).putExtra("address",value(address)).putExtra("food",selected==null||type.getSelectedItemPosition()!=1).putExtra("menu",value(menu));startActivityForResult(q,701);},false);
+  TextView quoteShortcut=button(packageCard,"विस्तृत कैटरिंग अनुमान  ›",()->{int i=venue.getSelectedItemPosition();DocumentSnapshot selected=i<=0?null:available.get(i-1);Intent q=new Intent(this,Main.class).putExtra("team_quote",true).putExtra("prefill",true).putExtra("venueId",selected==null?"":selected.getId()).putExtra("event",value(event)).putExtra("date",value(date)).putExtra("guests",Math.max(1,(int)parse(guests))).putExtra("name",value(name)).putExtra("mobile",value(mobile)).putExtra("address",value(address)).putExtra("food",selected==null||type.getSelectedItemPosition()!=1).putExtra("menu",value(menu));startActivityForResult(q,701);},false);
   button(packageCard,"हर दिन का अलग मेन्यू",()->{try{List<String> dates=daysOf(value(date),days.getSelectedItemPosition()+1);if(dates.size()<2){line("पहले कार्यक्रम के दिन बढ़ाएँ।");return;}String[] labels=dates.toArray(new String[0]);new AlertDialog.Builder(this).setTitle("दिन का मेन्यू चुनें").setItems(labels,(dialog,which)->{String original=value(menu);String[] parts=original.split("\\n--- [0-9]{4}-[0-9]{2}-[0-9]{2} ---\\n",-1);ArrayList<String> daily=new ArrayList<>();for(int j=0;j<dates.size();j++)daily.add(j<parts.length?parts[j]:"");EditText dayMenu=new EditText(this);dayMenu.setText(daily.get(which));options.editDayMenu(dayMenu,()->{daily.set(which,value(dayMenu));StringBuilder all=new StringBuilder();for(int j=0;j<daily.size();j++){if(j>0)all.append("\n--- ").append(dates.get(j)).append(" ---\n");all.append(daily.get(j));}menu.setText(all.toString());options.refresh();invalidate.run();});}).show();}catch(Exception e){line("तारीख जाँचें।");}},false);
   event.setFocusable(false);event.setOnClickListener(z->{int i=venue.getSelectedItemPosition();DocumentSnapshot v=i<=0?null:available.get(i-1);String[] choices=options.events(v,existing==null?"":value(event));new AlertDialog.Builder(this).setTitle("कार्यक्रम चुनें").setItems(choices,(d,j)->event.setText(choices[j])).show();});
   time.setFocusable(false);time.setOnClickListener(z->{String[] times={"6 AM – 6 PM","6 PM – 6 AM","6 AM – next day 6 AM","Custom Time"};new AlertDialog.Builder(this).setTitle("समय चुनें").setItems(times,(d,j)->{if(j<3)time.setText(times[j]);else new TimePickerDialog(this,(picker,sh,sm)->new TimePickerDialog(this,(picker2,eh,em)->time.setText(String.format(Locale.US,"Custom: %02d:%02d – %02d:%02d",sh,sm,eh,em)),18,0,false).show(),11,0,false).show();}).show();});
@@ -250,6 +338,7 @@ if(existing==null&&v!=null&&g>num(v,"capacity"))missing.add("इस वेन्
 if(existing==null&&v!=null&&!kind.equals("venue")&&g<num(v,"minGuests"))missing.add("इस वेन्यू में न्यूनतम "+num(v,"minGuests")+" मेहमान चाहिए।");
 if(!missing.isEmpty()){bookingProblem(android.text.TextUtils.join("\n\n• ",missing));return;}
 if(existing==null&&dayCount==1&&!kind.equals("venue")&&foodRate[0]>=0){long rent=v==null?0:g*num(v,"platePrice"),extraTotal=0;for(Map<String,Object> service:selectedServices)extraTotal+=o.n(service,"price",0);menuText="Pricing: Catering INR "+foodRate[0]+" | Venue INR "+rent+" | Add-ons INR "+extraTotal+"\n"+menuText;if(menuText.length()>7000)throw new IllegalArgumentException("मेन्यू बहुत लंबा है।");}if(t.startsWith("Custom: ")){String[] tm=t.substring(8).split(" – ");if(tm.length!=2||tm[0].equals(tm[1]))throw new IllegalArgumentException("शुरू और समाप्त समय जाँचें।");int start=(Integer.parseInt(tm[0].substring(0,2))*60+Integer.parseInt(tm[0].substring(3))-360+1440)%1440;int end=tm[1].equals("06:00")?1440:(Integer.parseInt(tm[1].substring(0,2))*60+Integer.parseInt(tm[1].substring(3))-360+1440)%1440;if(end<=start)throw new IllegalArgumentException("समय सुबह 6 से अगले दिन सुबह 6 के बीच रखें।");}String slot=existing!=null&&str(existing,"venueId").equals(id)&&str(existing,"date").equals(d)&&span.size()==1?str(existing,"slot"):"full";Map<String,Object> data=map("venueId",id,"venueName",vName,"type",kind,"name",n,"mobile",m,"address",a,"event",e,"date",d,"slot",slot,"time",t,"guests",g,"facilities",fx,"terms",tx,"services",selectedServices,"menu",menuText,"notes",value(notes),"original",original,"amount",sum,"advance",received,"dueDate",paymentDate,"status",state);if(span.size()>1)data.put("days",span);else if(existing!=null&&existing.get("days") instanceof List)data.put("singleDayEdit",true);new AlertDialog.Builder(this).setTitle("बुकिंग सेव करें?").setMessage(n+" · "+d+(span.size()>1?" से "+span.get(span.size()-1):"")+"\n"+vName+"\n"+money(sum+extras)+" · जमा "+money(received)).setPositiveButton("सेव करें",(dialog,w)->saveRecord(existing,data)).setNegativeButton("वापस",null).show();}catch(Exception ex){bookingProblem(ex.getMessage()==null?"जानकारी जाँचें।":ex.getMessage());}},true);
+  if(startEstimate&&existing==null){int token=epoch;main.post(()->{if(epoch==token&&!busy)quoteShortcut.performClick();});}
  }
  List<String> mergeTerms(List<String> old){LinkedHashSet<String> out=new LinkedHashSet<>(old);Collections.addAll(out,"तय समय तक ही Venue का उपयोग होगा।","पूरा बकाया भुगतान कार्यक्रम से 7 दिन पहले करना होगा; कम समय में हुई बुकिंग के लिए दर्ज भुगतान तारीख मान्य होगी।","बुकिंग में दर्ज बर्तन, स्टाफ, कुर्सी, टेबल और सुविधाओं की सूची व संख्या ही मान्य होगी।","अतिरिक्त बर्तन, स्टाफ, मेहमान, समय और सुविधाओं के लिए सहमति से अतिरिक्त शुल्क लगेगा।","सामान की टूट-फूट, गुम होने या संपत्ति को नुकसान की भरपाई ग्राहक करेगा।","Generator और DJ की सुविधा बुकिंग में लिखी शर्तों के अनुसार होगी।","कैंसिलेशन और रिफंड की शर्तें बुकिंग में स्पष्ट दर्ज होंगी।","₹5,000 Security Deposit अलग से देना अनिवार्य है। कार्यक्रम पूरा होने और सामान की जाँच के बाद जमा राशि वापस की जाएगी।","कार्यक्रम से एक दिन पहले Kitchen लेने पर अतिरिक्त ₹2,000 शुल्क लगेगा।");return new ArrayList<>(out);}
  Set<String> slotKeys(Map<String,Object> b){Set<String> keys=new LinkedHashSet<>();if(b==null||"customer-location".equals(b.get("venueId"))||!Arrays.asList("confirmed","completed").contains(b.get("status")))return keys;Object raw=b.get("days");List<?> dates=raw instanceof List?(List<?>)raw:Collections.singletonList(b.get("date"));for(Object day:dates){String prefix=b.get("venueId")+"_"+day+"_";if(!"evening".equals(b.get("slot")))keys.add(prefix+"morning");if(!"morning".equals(b.get("slot")))keys.add(prefix+"evening");}return keys;}
@@ -334,13 +423,13 @@ if(existing==null&&dayCount==1&&!kind.equals("venue")&&foodRate[0]>=0){long rent
   },null);
  }
  @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==826){if(result==RESULT_OK)connect(null,null,false);else expire("सुरक्षा जाँच रद्द हुई।");return;}if(request==825&&result==RESULT_OK)desk.speech(data);if(request==823&&result==RESULT_OK&&data!=null&&user!=null)desk.photo(data.getData());if(request==701&&result==RESULT_OK&&data!=null&&user!=null&&applyQuote!=null)applyQuote.accept(data);if(request==702&&result==RESULT_OK&&tools!=null)tools.imageResult(data);}
- void more(){page("प्रबंधन",true);if(tools==null)tools=new OwnerTools(this);text(main,"कार्यक्रम प्रबंधन",20,INK,true);shortcut(main,"ऐप अपडेट जाँचें",AppUpdates.version(this),()->AppUpdates.check(this,true));shortcut(main,"कैलेंडर","बुकिंग की तारीखें",this::calendar);shortcut(main,"कैटरिंग कोटेशन","मेन्यू से अनुमान बनाएं",this::newBooking);if(owner){text(main,"Owner नियंत्रण",17,INK,true);shortcut(main,"वेन्यू","पैकेज, फोटो, नियम और रेट",tools::venueList);shortcut(main,"मेन्यू और कैटरिंग","आइटम, श्रेणी और लागत",tools::catalogue);shortcut(main,"अतिरिक्त सेवाएँ","डीजे, कुर्सी और अन्य रेट",tools::services);shortcut(main,"कैटरिंग पूछताछ","सभी अनुरोध और भुगतान",tools::requests);shortcut(main,"टीम और अनुमतियाँ","Agent",tools::team);shortcut(main,"बिजनेस सेटिंग","WhatsApp और संपर्क",tools::settings);}if(owner)shortcut(main,"सुरक्षित बैकअप","इस फोन की पिछली कॉपियाँ",desk::backups);
+ void more(){page("प्रबंधन",true);if(tools==null)tools=new OwnerTools(this);text(main,memberName,20,INK,true);shortcut(main,"काम की सूचनाएँ",Duty.enabled(this,user.getUid())?duty.state:"सूचनाएँ बंद हैं",this::notifications);shortcut(main,"आज और बकाया","कार्यक्रम और भुगतान",desk::agenda);shortcut(main,"फॉलो-अप","आने वाली याद दिलाने की तारीखें",desk::reminders);shortcut(main,"सहायक","काम और हिसाब खोजें",desk::assistant);if(owner){shortcut(main,"बिजनेस रिपोर्ट","महीने और साल का हिसाब",desk::reports);shortcut(main,"साप्ताहिक कार्यक्रम","इस सप्ताह की बुकिंग",()->{page("साप्ताहिक कार्यक्रम",true);weeklyChart();});}text(main,"कार्यक्रम प्रबंधन",17,INK,true);shortcut(main,"ऐप अपडेट जाँचें",AppUpdates.version(this),()->AppUpdates.check(this,true));shortcut(main,"कैलेंडर","बुकिंग की तारीखें",this::calendar);shortcut(main,"कैटरिंग कोटेशन","मेन्यू से अनुमान बनाएं",this::startQuote);if(owner){text(main,"Owner नियंत्रण",17,INK,true);shortcut(main,"वेन्यू","पैकेज, फोटो, नियम और रेट",tools::venueList);shortcut(main,"मेन्यू और कैटरिंग","आइटम, श्रेणी और लागत",tools::catalogue);shortcut(main,"अतिरिक्त सेवाएँ","डीजे, कुर्सी और अन्य रेट",tools::services);shortcut(main,"कैटरिंग पूछताछ","सभी अनुरोध और भुगतान",tools::requests);shortcut(main,"टीम और अनुमतियाँ","Agent",tools::team);shortcut(main,"बिजनेस सेटिंग","WhatsApp और संपर्क",tools::settings);}if(owner)shortcut(main,"सुरक्षित बैकअप","इस फोन की पिछली कॉपियाँ",desk::backups);
  String lockKey="lock-"+user.getUid();SharedPreferences pref=getSharedPreferences("prefs17",0);
  if(((KeyguardManager)getSystemService(KEYGUARD_SERVICE)).isDeviceSecure()){
  boolean locked=pref.getBoolean(lockKey,false);
  shortcut(main,locked?"फोन लॉक की जाँच हटाएँ":"फोन लॉक की जाँच चालू करें","सेव लॉगिन खोलते समय फोन का PIN या पैटर्न",()->{pref.edit().putBoolean(lockKey,!locked).apply();more();});
  }
- shortcut(main,"अपना पासवर्ड बदलें","खाता सुरक्षा",tools::ownPassword);}
+ shortcut(main,"अपना पासवर्ड बदलें","खाता सुरक्षा",tools::ownPassword);button(main,"लॉगआउट",()->new AlertDialog.Builder(this).setTitle("लॉगआउट करें?").setNegativeButton("वापस",null).setPositiveButton("लॉगआउट",(d,i)->logoutTeam()).show(),false);}
  void shortcut(LinearLayout parent,String name,String sub,Runnable action){LinearLayout c=card(parent);c.setOrientation(0);c.setGravity(Gravity.CENTER_VERTICAL);LinearLayout icon=new LinearLayout(this);icon.setGravity(Gravity.CENTER);icon.setBackground(bg(0xfffae8ed,12));c.addView(icon,new LinearLayout.LayoutParams(dp(42),dp(42)));TextView mark=text(icon,"›",24,RED,true);LinearLayout words=new LinearLayout(this);words.setOrientation(1);words.setPadding(dp(13),0,dp(5),0);c.addView(words,new LinearLayout.LayoutParams(0,-2,1));text(words,name,17,INK,true);text(words,sub,12,MUTE,false);c.setOnClickListener(v->{if(!busy)action.run();});c.setContentDescription(name);}
  @Override public void onBackPressed(){if(user==null){if(auth.getCurrentUser()!=null||busy)moveTaskToBack(true);else finish();return;}
  if(currentPage.equals("टीम डैशबोर्ड")){moveTaskToBack(true);return;}
@@ -354,4 +443,5 @@ if(existing==null&&dayCount==1&&!kind.equals("venue")&&foodRate[0]>=0){long rent
  void advanced(){new AlertDialog.Builder(this).setTitle("Advanced टीम पैनल").setMessage("यह सुरक्षित मौजूदा वेबसाइट खोलेगा। अलग लॉगिन से वर्तमान ऐप सेशन समाप्त हो सकता है।").setPositiveButton("खोलें",(d,i)->launch(new Intent(Intent.ACTION_VIEW,Uri.parse("https://gomirzapurhomeservice.com/event-admin.html")))).setNegativeButton("वापस",null).show();}
  @Override protected void onDestroy(){duty.stop();prep.stop();ops.stop();epoch++;if(rateEngine!=null){rateEngine.destroy();rateEngine=null;}if(deviceWatch!=null)deviceWatch.remove();if(roleWatch!=null)roleWatch.remove();worker.shutdownNow();super.onDestroy();}
 }
+
 
