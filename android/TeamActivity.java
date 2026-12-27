@@ -38,6 +38,7 @@ public final class TeamActivity extends Activity {
  final PartyBoard prep=new PartyBoard(this);
  String currentPage=""; OwnerTools tools;
  FirebaseAuth auth; FirebaseFirestore db; FirebaseUser user; boolean owner=false,canConfirm=false; String memberName="",role="";
+ Duty duty=new Duty(this);
  long login; ListenerRegistration deviceWatch,roleWatch; LinearLayout root,main,nav; ScrollView scroll; TextView status; int epoch=0; boolean busy;
  final ExecutorService worker=Executors.newSingleThreadExecutor();
  final ArrayList<DocumentSnapshot> bookings=new ArrayList<>(),venues=new ArrayList<>();
@@ -106,17 +107,17 @@ public final class TeamActivity extends Activity {
    }catch(Exception e){auth.signOut();user=null;throw e;}
   },x->{watch();dashboard();});
  }
- void watch(){if(deviceWatch!=null)deviceWatch.remove();if(roleWatch!=null)roleWatch.remove();String uid=user.getUid();deviceWatch=db.collection("eventSessions").document(uid).addSnapshotListener(MetadataChanges.INCLUDE,(s,e)->{if(e!=null||(s!=null&&!s.getMetadata().isFromCache()&&!s.getMetadata().hasPendingWrites()&&num(s,"login")!=login))expire("सेशन समाप्त हुआ। फिर लॉगिन करें।");});
+ void watch(){duty.start();if(deviceWatch!=null)deviceWatch.remove();if(roleWatch!=null)roleWatch.remove();String uid=user.getUid();deviceWatch=db.collection("eventSessions").document(uid).addSnapshotListener(MetadataChanges.INCLUDE,(s,e)->{if(e!=null||(s!=null&&!s.getMetadata().isFromCache()&&!s.getMetadata().hasPendingWrites()&&num(s,"login")!=login))expire("सेशन समाप्त हुआ। फिर लॉगिन करें।");});
   roleWatch=db.collection(owner?"admins":"eventTeam").document(uid).addSnapshotListener(MetadataChanges.INCLUDE,(s,e)->{if(e!=null||(s!=null&&!s.getMetadata().isFromCache()&&!Boolean.TRUE.equals(s.getBoolean("active"))))expire("खाता सक्रिय नहीं है।");else if(!owner&&s!=null&&!s.getMetadata().isFromCache())canConfirm=Boolean.TRUE.equals(s.getBoolean("canConfirm"));});
  }
- void expire(String message){lastDetail=null;detailOrigin="";repeat=null;if(user!=null)Alerts.cancel(this,user.getUid());if(deviceWatch!=null)deviceWatch.remove();if(roleWatch!=null)roleWatch.remove();deviceWatch=roleWatch=null;auth.signOut();user=null;owner=false;tools=null;bookings.clear();venues.clear();busy=false;loginPage(message);}
+ void expire(String message){duty.stop();lastDetail=null;detailOrigin="";repeat=null;if(user!=null)Alerts.cancel(this,user.getUid());if(deviceWatch!=null)deviceWatch.remove();if(roleWatch!=null)roleWatch.remove();deviceWatch=roleWatch=null;auth.signOut();user=null;owner=false;tools=null;bookings.clear();venues.clear();busy=false;loginPage(message);}
  void requireSession()throws Exception{FirebaseUser u=auth.getCurrentUser();if(u==null||user==null||!u.getUid().equals(user.getUid())||num(await(db.collection("eventSessions").document(u.getUid()).get(Source.SERVER)),"login")!=login)throw new IllegalArgumentException("सेशन समाप्त हुआ। फिर लॉगिन करें।");}
  void fetch()throws Exception{requireSession();Query q=owner?db.collection("eventBookings"):db.collection("eventStaffBookings");List<DocumentSnapshot> b=new ArrayList<>(await(q.get(Source.SERVER)).getDocuments());List<DocumentSnapshot> v=new ArrayList<>(await(db.collection("eventVenues").whereEqualTo("active",true).get(Source.SERVER)).getDocuments());if(owner){Map<String,DocumentSnapshot> copies=new HashMap<>();for(DocumentSnapshot c:await(db.collection("eventStaffBookings").get(Source.SERVER)).getDocuments())copies.put(c.getId(),c);for(DocumentSnapshot row:b){DocumentSnapshot c=copies.get(row.getId());if(c!=null&&java.util.Objects.equals(c.get("updatedAt"),row.get("updatedAt"))&&num(c,"advance")==num(row,"advance"))continue;Map<String,Object> clean=new HashMap<>(row.getData());for(String k:new String[]{"cost","history","original"})clean.remove(k);await(db.collection("eventStaffBookings").document(row.getId()).set(clean));}}bookings.clear();bookings.addAll(b);venues.clear();venues.addAll(v);try{ops.refresh();}catch(Exception opsError){android.util.Log.w("MHS","Party data refresh pending");}
  if(user!=null){String account=user.getUid();SharedPreferences.Editor debt=getSharedPreferences("debt-"+account,0).edit().clear();for(DocumentSnapshot item:b)if(desk.active(item)&&desk.debt(item)>0&&!str(item,"dueDate").isEmpty())debt.putString(item.getId(),str(item,"dueDate"));debt.apply();if(owner)desk.capture(account,b);}
  }
  void dashboard(){lastDetail=null;detailOrigin="";
   if(user==null){loginPage("");return;}page("टीम डैशबोर्ड",true);
-  LinearLayout summary=card(main);summary.setPadding(dp(14),dp(8),dp(14),dp(8));GradientDrawable ribbon=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xff581429,0xff971b35});ribbon.setCornerRadius(dp(14));summary.setBackground(ribbon);
+  duty.banner=card(main);duty.banner.setVisibility(8);duty.paint();LinearLayout summary=card(main);summary.setPadding(dp(14),dp(8),dp(14),dp(8));GradientDrawable ribbon=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xff581429,0xff971b35});ribbon.setCornerRadius(dp(14));summary.setBackground(ribbon);
   LinearLayout greet=band(summary);greet.setGravity(Gravity.CENTER_VERTICAL);ImageView logo=new ImageView(this);logo.setImageResource(com.mirzapur.catering.nativeapp.R.drawable.logo);greet.addView(logo,dp(41),dp(41));LinearLayout words=new LinearLayout(this);words.setOrientation(1);words.setPadding(dp(10),0,0,0);greet.addView(words,new LinearLayout.LayoutParams(0,-2,1));text(words,memberName,20,WHITE,true);text(words,(owner?"Owner Admin · सभी बुकिंग":"आपकी बुकिंग")+"  ·  "+indian(today()),12,0xffffdb98,true);
   run("लाइव बुकिंग ला रहे हैं…",()->{fetch();return true;},x->{
    status.setVisibility(View.GONE);long total=0,paid=0,cost=0;int count=0;
@@ -124,7 +125,7 @@ public final class TeamActivity extends Activity {
    LinearLayout m1=band(main);metric(m1,"कुल बुकिंग",""+count,0xfffce1e9,RED);if(owner)metric(m1,"जमा रकम",money(paid),0xffd9f2e5,0xff146343);
    button(main,"कंपनी UPI QR",this::companyQR,false);if(owner){LinearLayout m2=band(main);metric(m2,"बकाया",money(total-paid),0xffffedca,0xff875109);metric(m2,owner?"दर्ज खर्च":"कुल बिल",money(owner?cost:total),0xffe6edfb,0xff2d4d8a);}
    if(owner){LinearLayout m3=band(main);metric(m3,"कुल बिल",money(total),0xfff4e6d8,0xff774a26);metric(m3,"बिल − दर्ज खर्च",money(total-cost),0xffdcefeb,0xff17645c);}
-   ops.home();desk.home();prep.home();
+   ops.home();desk.home();prep.home();duty.paint();
    LinearLayout actions=band(main);TextView add=button(actions,"＋ नई बुकिंग",this::newBooking,true);add.setBackground(bg(0xff17664a,12));add.setLayoutParams(weighted(1,dp(43),3));TextView cal=button(actions,"▦ कैलेंडर",this::calendar,false);cal.setBackground(bg(0xffffe3a6,12));cal.setLayoutParams(weighted(1,dp(43),3));
    LinearLayout heading=band(main);heading.setGravity(Gravity.CENTER_VERTICAL);TextView h=text(heading,"आने वाले कार्यक्रम",18,INK,true);h.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));TextView all=text(heading,"सभी देखें ›",13,RED,true);all.setPadding(dp(7),dp(10),0,dp(10));all.setOnClickListener(v->records());
    bookings.sort((a,b)->str(a,"date").compareTo(str(b,"date")));int shown=0;for(DocumentSnapshot b:bookings){if(str(b,"date").compareTo(today())<0||str(b,"status").equals("cancelled"))continue;bookingCard(main,b,false);if(++shown==4)break;}
@@ -351,6 +352,6 @@ if(existing==null&&dayCount==1&&!kind.equals("venue")&&foodRate[0]>=0){long rent
  if(lastDetail!=null&&Arrays.asList("खर्च और मुनाफा","रकम और खर्च","जमा रकम जोड़ें","बुकिंग संपादन").contains(currentPage)){detail(lastDetail);return;}
  dashboard();}
  void advanced(){new AlertDialog.Builder(this).setTitle("Advanced टीम पैनल").setMessage("यह सुरक्षित मौजूदा वेबसाइट खोलेगा। अलग लॉगिन से वर्तमान ऐप सेशन समाप्त हो सकता है।").setPositiveButton("खोलें",(d,i)->launch(new Intent(Intent.ACTION_VIEW,Uri.parse("https://gomirzapurhomeservice.com/event-admin.html")))).setNegativeButton("वापस",null).show();}
- @Override protected void onDestroy(){prep.stop();ops.stop();epoch++;if(rateEngine!=null){rateEngine.destroy();rateEngine=null;}if(deviceWatch!=null)deviceWatch.remove();if(roleWatch!=null)roleWatch.remove();worker.shutdownNow();super.onDestroy();}
+ @Override protected void onDestroy(){duty.stop();prep.stop();ops.stop();epoch++;if(rateEngine!=null){rateEngine.destroy();rateEngine=null;}if(deviceWatch!=null)deviceWatch.remove();if(roleWatch!=null)roleWatch.remove();worker.shutdownNow();super.onDestroy();}
 }
 

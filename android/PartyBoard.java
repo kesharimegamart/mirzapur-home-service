@@ -40,7 +40,7 @@ final class PartyBoard {
     if(!a.owner){boolean found=false;for(Object x:tasks.values())if(uid.equals(((Map)x).get("uid"))){found=true;break;}if(!found)continue;}
     int count=0,visible=0;
     for(Object x:tasks.values()){
-     Map t=(Map)x;if(summary&&!a.owner&&!uid.equals(t.get("uid")))continue;visible++;if("done".equals(t.get("state")))count++;
+     Map t=(Map)x;if(!a.owner&&!uid.equals(t.get("uid")))continue;visible++;if("done".equals(t.get("state")))count++;
      else if(uid.equals(t.get("uid")))mine++;
      Object at=t.get("at");
      if(at instanceof com.google.firebase.Timestamp){
@@ -59,7 +59,28 @@ final class PartyBoard {
    }else if(total==0)a.text(host,"अभी कोई काम नहीं सौंपा गया",14,a.MUTE,false);
   });
  }
- String label(String s){return "done".equals(s)?"✓ पूरा":"working".equals(s)?"काम जारी":"बाकी";}
+ void awaiting(LinearLayout parent,DocumentSnapshot d,String uid,Map tasks){
+  if(a.str(d,"date").compareTo(a.today())<0)return;
+  for(DocumentSnapshot b:a.bookings)if(d.getId().equals(b.getId())&&"cancelled".equals(b.getString("status")))return;
+  List<Map> group=new ArrayList<>();List<String> lines=new ArrayList<>();
+  for(Object obj:tasks.values()){Map t=(Map)obj;if(!"pending".equals(t.get("state"))||(!uid.equals(t.get("uid"))&&!a.owner))continue;
+   if(uid.equals(t.get("uid")))group.add(t);
+   lines.add((a.owner?v(t,"name")+" · ":"")+v(t,"title"));}
+  if(lines.isEmpty())return;
+  a.text(parent,a.str(d,"place")+" · "+a.indian(a.str(d,"date"))+" • स्वीकृति बाकी",14,a.RED,true);
+  a.text(parent,android.text.TextUtils.join(" · ",lines),14,a.INK,false);
+  if(!group.isEmpty())a.button(parent,"✓ स्वीकार करें ("+group.size()+")",()->accept(d,group,uid),true);
+ }
+ void accept(DocumentSnapshot d,List<Map> list,String uid){
+  String name=a.owner?"Owner":a.memberName;
+  a.run("काम स्वीकार हो रहे हैं…",()->{
+   a.requireSession();int saved=0;
+   for(Map t:list)if(Duty.accept(a.db,uid,name,d.getId(),v(t,"key"),((Number)t.get("rev")).longValue()))saved++;
+   return saved;
+  },saved->{a.status.setVisibility(View.GONE);Toast.makeText(a,saved+" काम स्वीकार हुए"+(saved<list.size()?" • बदले हुए काम जाँचें":""),Toast.LENGTH_LONG).show();});
+ }
+ String time(Map t,String k){Map m=new HashMap();m.put("at",t.get(k));return stamp(m);}
+ String label(String s){return "done".equals(s)?"✓ पूरा":"working".equals(s)?"स्वीकार किया":"स्वीकृति बाकी";}
  final Map<String,Boolean> openGroups=new HashMap<>();
  TextView cell(LinearLayout r,String title,int width,int color,Runnable action){
   TextView x=a.text(r,title,14,color,true);x.setGravity(width==0?19:17);
@@ -73,10 +94,11 @@ final class PartyBoard {
    for(DocumentSnapshot item:a.ops.briefs)if(item.getId().equals(d.getId()))target=item;}
   final DocumentSnapshot party=target;
   boolean unlocked=!a.ops.closed.contains(d.getId());
+  if(unlocked&&!a.owner)awaiting(c,d,uid,tasks);
   int pct=100*count/Math.max(1,tasks.size());
   a.text(c,pct+"% तैयार   ·   "+count+" पूरे   ·   "+(tasks.size()-count)+" बाकी",14,green,true);
   ProgressBar bar=new ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);bar.setProgressTintList(ColorStateList.valueOf(green));bar.setProgress(pct);c.addView(bar);
-  List<Map> sorted=new ArrayList<>();for(Object t:tasks.values())sorted.add((Map)t);
+  List<Map> sorted=new ArrayList<>();for(Object t:tasks.values())if(a.owner||uid.equals(((Map)t).get("uid")))sorted.add((Map)t);
   sorted.sort(Comparator.comparingInt((Map t)->uid.equals(t.get("uid"))?0:1).thenComparing(t->v(t,"name")).thenComparingInt(t->"done".equals(t.get("state"))?1:0).thenComparing(t->v(t,"title")));
   Map<String,List<Map>> groups=new LinkedHashMap<>();for(Map t:sorted)groups.computeIfAbsent(v(t,"uid"),k->new ArrayList<>()).add(t);
   for(String id:groups.keySet()){
@@ -94,10 +116,10 @@ final class PartyBoard {
    for(Map t:list){
     boolean doneNow="done".equals(t.get("state"));
     LinearLayout row=a.band(body);row.setGravity(16);
-    if(allowed&&unlocked&&!doneNow){CheckBox check=new CheckBox(a);check.setContentDescription(v(t,"title")+" पूरा करें");row.addView(check,a.dp(42),a.dp(48));
+    if(allowed&&unlocked&&!doneNow&&(a.owner||!"pending".equals(t.get("state")))){CheckBox check=new CheckBox(a);check.setContentDescription(v(t,"title")+" पूरा करें");row.addView(check,a.dp(42),a.dp(48));
      check.setOnClickListener(x->{check.setChecked(false);save(d.getReference(),null,t,"done",v(t,"note"));});}
     else cell(row,doneNow?"✓":"•",36,doneNow?green:a.RED,null);
-    cell(row,v(t,"title")+("working".equals(t.get("state"))?" · जारी":""),0,doneNow?green:a.INK,null);
+    cell(row,v(t,"title")+("working".equals(t.get("state"))?" · स्वीकार":doneNow?"":" · बाकी"),0,doneNow?green:a.INK,null);
     if(allowed&&party!=null){
      long sum=0;for(DocumentSnapshot r:a.ops.rows)if(d.getId().equals(r.get("bid"))&&v(t,"key").equals(r.get("key"))&&"खर्च".equals(r.get("kind"))&&!Boolean.TRUE.equals(r.get("void")))sum+=a.num(r,"amount");
      if(sum>0)cell(row,a.money(sum),75,green,()->a.ops.book(party,t));
@@ -105,11 +127,11 @@ final class PartyBoard {
      cell(row,"⋮",38,a.INK,()->{
       PopupMenu m=new PopupMenu(a,row);Menu menu=m.getMenu();
       menu.add("खर्च और बिल").setOnMenuItemClickListener(i->{a.ops.book(party,t);return true;});
-      if(unlocked&&"pending".equals(t.get("state")))menu.add("काम शुरू करें").setOnMenuItemClickListener(i->{change(d,t,"working");return true;});
+      if(mine&&unlocked&&"pending".equals(t.get("state")))menu.add("स्वीकार करें").setOnMenuItemClickListener(i->{accept(d,Collections.singletonList(t),uid);return true;});
       if(a.owner&&unlocked&&!doneNow)menu.add("जिम्मेदारी बदलें").setOnMenuItemClickListener(i->{a.ops.choose(party,t,Collections.emptyList(),"");return true;});
       if(a.owner&&unlocked&&doneNow)menu.add("दोबारा खोलें").setOnMenuItemClickListener(i->{change(d,t,"pending");return true;});
       menu.add("पुरानी बिल फोटो").setOnMenuItemClickListener(i->{a.desk.receipt(d,v(t,"key"));return true;});
-      menu.add(v(t,"byName")+" · "+stamp(t)).setEnabled(false);m.show();
+      if(t.get("assignedAt")!=null)menu.add("सौंपा • "+time(t,"assignedAt")).setEnabled(false);if(t.get("acceptedAt")!=null)menu.add("स्वीकार • "+time(t,"acceptedAt")).setEnabled(false);menu.add(label(v(t,"state"))+" • "+v(t,"byName")+" · "+stamp(t)).setEnabled(false);m.show();
      });
     }
     if(!v(t,"note").isEmpty())a.text(body,v(t,"note"),13,a.MUTE,false);
@@ -176,6 +198,7 @@ final class PartyBoard {
      update.put("rev",((Number)old.get("rev")).longValue()+1);
     }
     update.putAll(a.map("state",state,"note",note,"by",uid,"byName",name,"at",FieldValue.serverTimestamp()));
+    if("pending".equals(state)){update.remove("acceptedAt");update.put("assignedAt",FieldValue.serverTimestamp());}
     if(booking!=null)return true;
     else tx.update(ref,"tasks."+key,update,"last",key);
     return true;

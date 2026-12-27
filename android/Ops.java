@@ -146,7 +146,7 @@ final class Ops {
        if(swap==null){for(Map t:ts.values())if(norm(title).equals(norm(t.get("title").toString())))return false;}
        else if(!swap.equals(ts.get(key)))throw new IllegalStateException();
        Map t=swap==null?a.map("key",key,"title",title,"state","pending","note",note):new HashMap(swap);
-       t.putAll(a.map("uid",person,"name",name,"by",me,"byName","Owner","rev",swap==null?1L:((Number)swap.get("rev")).longValue()+1,"at",FieldValue.serverTimestamp()));ts.put(key,t);
+       t.remove("acceptedAt");t.put("assignedAt",FieldValue.serverTimestamp());t.put("state","pending");t.putAll(a.map("uid",person,"name",name,"by",me,"byName","Owner","rev",swap==null?1L:((Number)swap.get("rev")).longValue()+1,"at",FieldValue.serverTimestamp()));ts.put(key,t);
        Set<String> members=new LinkedHashSet<>();for(Map q:ts.values())members.add(q.get("uid").toString());
        if(swap!=null)tx.update(ref,"tasks."+key,t,"members",new ArrayList<>(members),"last",key);
        else tx.set(ref,a.map("tasks",ts,"last",key,"members",new ArrayList<>(members),"place",s(fresh,"venueName"),"kind",s(fresh,"event"),"date",s(fresh,"date")));

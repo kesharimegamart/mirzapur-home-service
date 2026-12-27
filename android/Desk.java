@@ -41,10 +41,10 @@ final class Desk {
    if(Build.VERSION.SDK_INT>=33&&a.checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){a.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},824);return;}
    enable();
   },false);
-  else {Alerts.schedule(a,uid());a.button(c,"फोन की सूचनाएँ बंद करें",()->{a.getSharedPreferences("prefs17",0).edit().remove(key).apply();Alerts.cancel(a,uid());a.dashboard();},false);}
+  else {Alerts.schedule(a,uid());a.button(c,"फोन की सूचनाएँ बंद करें",()->{a.getSharedPreferences("prefs17",0).edit().remove(key).apply();Alerts.cancel(a,uid());a.duty.opt(false);a.dashboard();},false);}
  }
  boolean today(DocumentSnapshot b){return s(b,"date").equals(a.today())||b.get("days") instanceof List&&((List)b.get("days")).contains(a.today());}
- void enable(){if(a.user==null)return;a.getSharedPreferences("prefs17",0).edit().putBoolean("notify-"+uid(),true).apply();Alerts.schedule(a,uid());a.dashboard();}
+ void enable(){if(a.user==null)return;a.getSharedPreferences("prefs17",0).edit().putBoolean("notify-"+uid(),true).apply();Alerts.schedule(a,uid());a.duty.opt(true);a.dashboard();}
  void agenda(){
   a.page("आज और बकाया",true);
   a.button(a.main,"तैयारी की चेकलिस्ट",()->a.prep.open(null),true);

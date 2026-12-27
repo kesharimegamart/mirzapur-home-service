@@ -19,7 +19,7 @@ public final class Alerts extends Worker {
    .setConstraints(new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build();
   WorkManager.getInstance(c).enqueueUniquePeriodicWork("mce-"+id,ExistingPeriodicWorkPolicy.KEEP,job);
  }
- static void cancel(Context c,String id){WorkManager.getInstance(c).cancelUniqueWork("mce-"+id);}
+ static void cancel(Context c,String id){WorkManager.getInstance(c).cancelUniqueWork("duty-"+id);((NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE)).cancelAll();WorkManager.getInstance(c).cancelUniqueWork("mce-"+id);}
  static void notifyOnce(Context c,String id,String item,String stamp,String message){
   SharedPreferences pref=c.getSharedPreferences("prefs17",0);
   if(!pref.getBoolean("notify-"+id,false)||stamp.equals(pref.getString(id+item,"")))return;
@@ -40,7 +40,7 @@ public final class Alerts extends Worker {
    FirebaseFirestore db=FirebaseFirestore.getInstance();
    boolean owner=Boolean.TRUE.equals(Tasks.await(db.collection("admins").document(uid).get(Source.SERVER),20,TimeUnit.SECONDS).getBoolean("active"));
    Query q=db.collection("eventPrep");if(!owner)q=q.whereArrayContains("members",uid);
-   long latest=0;int pending=0;
+   long latest=0;int pending=0;TeamPush.queue(c,new Data.Builder().putString("uid",uid).build());
    SharedPreferences state=c.getSharedPreferences("desk24-"+uid,0);
    boolean ready=state.getBoolean("ready",false);
    SharedPreferences.Editor next=state.edit();
@@ -60,7 +60,7 @@ public final class Alerts extends Worker {
      Map task=(Map)value;if(!owner&&!uid.equals(task.get("uid")))continue;
      String tid=doc.getId()+":"+taskKey+":"+task.get("name")+":"+task.get("uid"),date=dates.get(doc.getId());
      boolean done="done".equals(task.get("state"));
-     if(!done){pending++;if(!owner&&!state.contains(tid))notifyOnce(c,uid,"assigned"+tid,"1","आपको नया काम मिला है। मेरी ड्यूटी देखें।");
+     if(!done){pending++;
      if(date!=null&&date.compareTo(soon)<=0)notifyOnce(c,uid,"due"+tid,now,date.compareTo(now)<0?"कार्यक्रम की तारीख बीत गई। काम जाँचें।":"पार्टी नजदीक है। बाकी काम देखें।");}
      if(owner&&done&&state.contains(tid)&&!state.getBoolean(tid,false))notifyOnce(c,uid,"done"+tid,String.valueOf(task.get("at")),"टीम ने काम पूरा किया।");
      next.putBoolean(tid,done);
@@ -78,7 +78,7 @@ public final class Alerts extends Worker {
     }
     for(String k:budgets.keySet())if(costs.getOrDefault(k,0L)>budgets.get(k))notifyOnce(c,uid,"budget"+k,""+costs.get(k),"एक काम का खर्च बजट से ज्यादा है। हिसाब देखें।");
    }
-   if(latest>0)notifyOnce(c,uid,"prep",""+latest,"तैयारी अपडेट हुई • "+pending+" काम बाकी");
+   
    SimpleDateFormat df=new SimpleDateFormat("yyyy-MM-dd",Locale.US);df.setTimeZone(TimeZone.getTimeZone("Asia/Kolkata"));String day=df.format(new Date());
    SharedPreferences p=c.getSharedPreferences("follow-"+uid,0);
    for(String bid:p.getAll().keySet()){
