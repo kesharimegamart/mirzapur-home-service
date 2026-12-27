@@ -38,13 +38,13 @@ const label=v=>(v<0?'देना है ':'शेष ')+rupees(Math.abs(v));
 export function partyList({briefs,bookings,boards,uid,owner,allBookings=false}){
  return [...new Map([...briefs,...bookings].map(b=>[b.id,b])).values()].filter(b=>b.status!=='cancelled'&&(allBookings||Object.values(boards[b.id]?.tasks||{}).some(t=>owner||t.uid===uid))).sort((a,b)=>a.date.localeCompare(b.date));
 }
-export function startWork({db,f,uid,owner,name,home,records,bookings,today,metrics,walletRoot,toolsRoot,expenseButton}){
+export function startWork({db,f,uid,owner,name,home,records,bookings,today,metrics,walletRoot,toolsRoot,expenseButton,onPending}){
  let alive=true,briefs=[],boards={},stops=[],closeBoard=()=>{};
  const col=n=>f.collection(db,'event'+n),ref=(n,id)=>f.doc(col(n),id),stamp=f.serverTimestamp;
  const tasks=b=>Object.values(boards[b.id]?.tasks||{});
  const read=async q=>(await f.getDocsFromServer(q)).docs.map(d=>({...d.data(),id:d.id}));
  const watch=(q,fn,failed)=>f.onSnapshot(q,{includeMetadataChanges:true},s=>{if(alive&&!s.metadata.fromCache&&!s.metadata.hasPendingWrites)fn(s)},()=>{if(alive){if(failed)failed();else home.textContent='तैयारी उपलब्ध नहीं। लॉगिन जाँचें।'}});
- let accounts=[],expanded=new Set(),ledgerReady=false,prepReady=false,ledgerError=false,prepError=false;
+ let accounts=[],expanded=new Set(),ledgerReady=false,prepReady=false,ledgerError=false,prepError=false,closingReady=false;
  const lastDay=b=>b.endDate||b.days?.at?.(-1)||b.date;
  const active=b=>b.status!=='completed'&&!closedIds.has(b.id)&&lastDay(b)>=today();
  let closedIds=new Set(),accepting=false;
@@ -364,12 +364,13 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
  const reminders=new Map();
  function remind(){
   if(!alive)return;
-  const notifying=new Set();
+  const notifying=new Set(),voiceKeys=[];
   for(const b of partyList({briefs,bookings:bookings(),boards,uid,owner})){
    if(closedIds.has(b.id)||!active(b))continue;
    const pending=tasks(b).filter(t=>t.state==='pending'&&(owner?t.uid!==uid&&age(t)>=900000:t.uid===uid));
    if(!pending.length)continue;
    notifying.add(b.id);
+   voiceKeys.push(...pending.map(t=>b.id+":"+t.key+":"+t.rev));
    const version=pending.map(t=>t.key+'-'+t.rev).sort().join(','),previous=reminders.get(b.id);
    if(version===previous?.version&&(owner||Date.now()-previous.sent<300000))continue;
    previous?.notice?.close();
@@ -381,13 +382,14 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
    }catch{}
   }
   for(const [id,val] of reminders)if(!notifying.has(id)){val.notice?.close();reminders.delete(id)}
+  if(prepReady&&closingReady)onPending?.(voiceKeys);
  }
  stops.push(()=>{for(const v of reminders.values())v.notice?.close()});
  let lastMinute=Math.floor(Date.now()/60000);
  const ticker=setInterval(()=>{remind();const now=Math.floor(Date.now()/60000);if(alive&&now!==lastMinute){lastMinute=now;if(owner&&Object.values(boards).some(b=>Object.values(b.tasks||{}).some(t=>t.state==='pending')))cards()}},15000);
- stops.push(()=>clearInterval(ticker),watch(col('Closing'),s=>{closedIds=new Set(s.docs.filter(d=>d.data().closed).map(d=>d.id));cards()}));
+ stops.push(()=>clearInterval(ticker),watch(col('Closing'),s=>{closedIds=new Set(s.docs.filter(d=>d.data().closed).map(d=>d.id));closingReady=true;cards();remind()},()=>{closingReady=false;onPending?.([])}));
  stops.push(watch(col('Brief'),s=>{briefs=s.docs.map(d=>({...d.data(),id:d.id}));cards()}));
- stops.push(watch(col('Prep'),s=>{boards=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));prepReady=true;prepError=false;cards();remind()},()=>{prepReady=false;prepError=true;cards()}));cards();
+ stops.push(watch(col('Prep'),s=>{boards=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));prepReady=true;prepError=false;cards();remind()},()=>{prepReady=false;prepError=true;onPending?.([]);cards()}));cards();
  if(f.where)stops.push(watch(owner?col('Ledger'):f.query(col('Ledger'),f.where('who','==',uid)),s=>{accounts=s.docs.map(d=>d.data());ledgerReady=true;ledgerError=false;cards()},()=>{ledgerReady=false;ledgerError=true;accounts=[];cards()}));
  const click=e=>{const id=e.target.closest('[data-work]')?.dataset.work,b=bookings().find(x=>x.id===id);if(b&&alive)open(b)};
  document.addEventListener('click',click);

@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import {voiceDue,startDutyVoice} from '../duty-voice30.mjs';
+import {startWork} from '../party-work21.mjs';
+assert.equal(voiceDue(['a'],{keys:[],at:0},0),true);
+assert.equal(voiceDue(['a'],{keys:['a'],at:0},299999),false);
+assert.equal(voiceDue(['a'],{keys:['a'],at:0},300000),true);
+assert.equal(voiceDue(['a'],{keys:['a'],at:0},300000,true),false);
+assert.equal(voiceDue([],{keys:['a'],at:0},300000),false);
+let now=1000,spoken=[],cancelled=0,handlers={},storage=new Map(),utterance;
+Date.now=()=>now;
+const timer=globalThis.setTimeout;globalThis.setTimeout=()=>0;
+globalThis.document={visibilityState:'visible',addEventListener:(e,fn)=>handlers[e]=fn,removeEventListener:e=>delete handlers[e]};
+globalThis.localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
+globalThis.SpeechSynthesisUtterance=class {constructor(text){this.text=text}};
+globalThis.window={SpeechSynthesisUtterance,speechSynthesis:{getVoices:()=>[{lang:'hi-IN',localService:true}],speak:u=>{utterance=u;spoken.push(u.text);u.onstart()},cancel:()=>cancelled++}};
+const [button,off,status,indicator]=Array.from({length:4},()=>({}));
+const a=startDutyVoice({uid:'ratan-fixture',owner:false,button,off,status,indicator});
+a.update(['b:k1:1','b:k2:1','b:k3:1','b:k4:1']);
+assert.equal(spoken.length,0);assert.equal(indicator.textContent,'4');
+button.onclick();assert.match(spoken[0],/4 काम/);utterance.onend();assert.equal(status.textContent,'✓ हिंदी आवाज़ चालू है');
+now+=299000;a.update(['b:k2:1','b:k3:1','b:k4:1']);assert.equal(spoken.length,1);
+now+=1000;a.update(['b:k2:1','b:k3:1','b:k4:1']);assert.match(spoken[1],/3 काम/);
+a.update([]);assert.equal(cancelled,1);assert.equal(indicator.hidden,true);
+now+=800000;a.update([]);assert.equal(spoken.length,2);
+a.update(['b:new:2']);assert.equal(spoken.length,3);utterance.onend();
+off.onclick();a.update(['b:new:3']);assert.equal(spoken.length,3);a.dispose();
+globalThis.setTimeout=timer;
+console.log('PASS voice test, 5-minute repeat, immediate stop on accept, opt-out, new assignment');
+class El{children=[];style={};dataset={};append(x){this.children.push(x)}replaceChildren(){this.children=[]}all(){return [this,...this.children.flatMap(x=>x.all())]}setAttribute(){}}
+globalThis.document={createElement:()=>new El(),addEventListener(){},removeEventListener(){},querySelectorAll:()=>[]};
+globalThis.window={};let board={tasks:{}},calls={},keys=[];
+for(let i=1;i<=5;i++)board.tasks[i]={key:String(i),uid:i===5?'other':'ratan',title:'item'+i,state:'pending',rev:1,at:1};
+const render=()=>calls.eventPrep({metadata:{},docs:[{id:'b',data:()=>board}]});
+const f={collection:(db,n)=>n,doc:(c,id)=>c,serverTimestamp:()=>2,onSnapshot:(q,o,fn)=>{calls[q]=fn;return ()=>{}},runTransaction:async(db,fn)=>fn({get:async q=>({data:()=>q==='eventPrep'?board:{closed:false}}),update:(q,update)=>{board.tasks[update.last]=update['tasks.'+update.last];render()}})};
+const home=new El(),done=startWork({db:{},f,uid:'ratan',name:'Ratan',owner:false,home,bookings:()=>[{id:'b',date:'2027-01-01',venueName:'Mango'}],today:()=> '2026-12-27',onPending:v=>keys=v});
+try{
+ calls.eventClosing({metadata:{},docs:[]});render();
+ assert.equal(keys.length,4);assert.ok(!keys.some(x=>x.includes(':5:')));
+ await home.all().find(x=>x.textContent?.includes('स्वीकार करें (4)')).onclick();
+ assert.deepEqual(keys,[]);assert.equal(board.tasks[5].state,'pending');
+ console.log('PASS existing assigned tasks detected and voice stops after actual accept');
+}finally{done()}

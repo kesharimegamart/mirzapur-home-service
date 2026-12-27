@@ -1,5 +1,6 @@
-import {startWork} from './party-work21.mjs?v=29dash';
-let endWork=null;
+import {startWork} from './party-work21.mjs?v=30voice';
+import {startDutyVoice} from './duty-voice30.mjs?v=30';
+let endWork=null,dutyVoice30=null;
 import {serviceDays,datesOf,spanTime,rangeLabel,splitMenus,joinMenus} from './event-days.mjs?v=1';
 import {GENERATOR_RATE,generatorRateLabel} from './generator-policy.mjs?v=1';
 import{BRAND,VENUES,EVENTS,SLOTS,OFFSITE_ID,OFFSITE_VENUE,isOffsite,money,today,escape as E,lines,totalFor,packageBreakdown,serviceEvents,serviceApplies,slotKeys,booked,validateBooking,agreement,wa,safeMedia,BOOKING_TERMS,bookingTerms,paymentDueDate,readFacility,facilityText,unnamedFacility,facilityDraft,generatorText,readGenerator,customSlot,readCustomTime,displayBookingTime,KITCHEN_UTENSILS,readUtensil,utensilText,bookingMessage,EXPENSE_CATEGORIES,expenseReport,expenseTotals,expenseUpdate,paymentEntry,reservedSlot,smsMessage}from './events-model.mjs?v=21credit';
@@ -378,7 +379,7 @@ async function reload(){
  const live=vs.docs.map(d=>({...d.data(),id:d.id}));
  venues=isOwner?[...live,...VENUES.filter(v=>!live.some(x=>x.id===v.id))]:live.filter(v=>v.ready);
  rows=bs.docs.map(d=>({...d.data(),id:d.id}));settings=cfg.data();
- watchDesk(uid,isOwner,session);setupDuty(uid,session);endWork?.();endWork=startWork({db,f,uid,owner:isOwner,name:isOwner?'Owner':teamRole.name,home:$('workHome'),records:$('workRecords'),metrics:$('metrics'),walletRoot:$('walletHome'),toolsRoot:$('workTools'),expenseButton:$('quickExpenses'),bookings:()=>rows,today});
+ watchDesk(uid,isOwner,session);setupDuty(uid,session);endWork?.();endWork=startWork({db,f,uid,owner:isOwner,name:isOwner?'Owner':teamRole.name,home:$('workHome'),records:$('workRecords'),metrics:$('metrics'),walletRoot:$('walletHome'),toolsRoot:$('workTools'),expenseButton:$('quickExpenses'),bookings:()=>rows,today,onPending:keys=>dutyVoice30?.update(keys)});
  set('waNumber',settings?.serviceWhatsApp||'');$('waEnabled').checked=settings?.whatsappEnabled===true;
  setSelectors();
  // Render only the visible view; the hidden panels are rendered when opened.
@@ -753,6 +754,7 @@ let clearDuty=()=>{};
 function setupDuty(uid,session){
  clearDuty();
  const button=$('dutyBell'),note=$('bellState');if(!button)return;
+ dutyVoice30=startDutyVoice({uid,owner,button:$('voiceTest30'),off:$('voiceOff30'),status:$('voiceState30'),indicator:$('noticeCount30')});
  const key='duty-27-'+uid,local='duty-local-'+uid;
  let stop,active=true;
  const refresh=()=>button.textContent=(localStorage.getItem(key))?'🔕 काम की सूचनाएँ बंद करें':'🔔 काम की सूचनाएँ चालू करें';
@@ -777,7 +779,7 @@ function setupDuty(uid,session){
    stop?.();
    if(enabled){
     localStorage.removeItem(local);localStorage.setItem(key,'1');
-    stop=sdk.onMessage(m,p=>{if(p.data?.uid===uid&&active){note.textContent=p.data.text;$('latestNotice29').textContent=p.data.text}});
+    stop=sdk.onMessage(m,p=>{if(p.data?.uid===uid&&active){note.textContent=p.data.text;$('latestNotice29').textContent=p.data.text;if(document.visibilityState==='visible'&&Notification.permission==='granted')sw.showNotification('Mirzapur Catering',{body:p.data.text,tag:'team-'+p.data.kind,renotify:true,data:{mhsLocalPath:'/event-admin.html'}}).catch(()=>{});}});
    }else localStorage.removeItem(key);
    note.textContent=enabled?'सूचनाएँ चालू हैं':'सूचनाएँ बंद हैं';refresh();
   }catch(e){if(active){
@@ -787,6 +789,6 @@ function setupDuty(uid,session){
   finally{button.disabled=false}
  }
  refresh();button.onclick=()=>set(!localStorage.getItem(key));if(localStorage.getItem(key)||localStorage.getItem(local))set(true,true);
- clearDuty=()=>{active=false;stop?.();note.textContent='';$('latestNotice29').textContent='';button.onclick=null};
+ clearDuty=()=>{active=false;stop?.();dutyVoice30?.dispose();dutyVoice30=null;note.textContent='';$('latestNotice29').textContent='';button.onclick=null};
 }
 
