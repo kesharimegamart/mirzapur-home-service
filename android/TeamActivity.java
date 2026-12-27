@@ -123,10 +123,10 @@ public final class TeamActivity extends Activity {
  void notifications(){
   String id=user.getUid(),key="notify-"+id;
   boolean on=Duty.enabled(this,id);
-  String label=on?duty.state:"सूचनाएँ बंद हैं";
+  String label=(on?duty.state:"सूचनाएँ बंद हैं")+"\n\n"+DutyVoice.status(this);
   AlertDialog.Builder dlg=new AlertDialog.Builder(this).setTitle("काम की सूचनाएँ").setMessage(label).setNegativeButton("बंद करें",null);
   if(on)dlg.setPositiveButton("बंद करें",(d,i)->{getSharedPreferences("prefs17",0).edit().remove(key).apply();Alerts.cancel(this,id);duty.opt(false);duty.state="सूचनाएँ बंद हैं";})
-    .setNeutralButton("फिर जाँचें",(d,i)->{duty.binding=false;duty.opt(true);Toast.makeText(this,"सूचना की अनुमति जाँच रहे हैं…",Toast.LENGTH_SHORT).show();});
+    .setNeutralButton("आवाज़ जाँचें",(d,i)->{duty.binding=false;duty.opt(true);DutyVoice.test(this,msg->Toast.makeText(this,msg,Toast.LENGTH_LONG).show());});
   else dlg.setPositiveButton("चालू करें",(d,i)->{if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},824);else desk.enable();});
   dlg.show();
  }

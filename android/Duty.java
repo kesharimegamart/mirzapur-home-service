@@ -37,8 +37,9 @@ final class Duty {
   FirebaseMessaging.getInstance().getToken().addOnSuccessListener(t->{
    if(id.equals(uid)&&on==enabled(a,id))FirebaseFunctions.getInstance("asia-south1").getHttpsCallable("eventDutyDevice").call(a.map("token",t,"enabled",on,"platform","android")).addOnSuccessListener(v->{if(on)report(id,((NotificationManager)a.getSystemService(Context.NOTIFICATION_SERVICE)).areNotificationsEnabled()?"✓ सर्वर से जुड़ा · सूचनाएँ चालू":"फोन सेटिंग में सूचना की अनुमति दें");}).addOnFailureListener(e->{binding=false;report(id,"सर्वर से संपर्क नहीं हुआ · फिर जाँचें");});
   }).addOnFailureListener(e->{binding=false;report(id,"फोन पंजीकरण विफल · फिर जाँचें");});
-  if(on)paint();
+  if(on){paint();DutyVoice.prepare(a,ok->{if(id.equals(uid)&&enabled(a,id)){if(ok)paint();}});}
  }
+ static String lastDay(DocumentSnapshot event){Object days=event.get("days");return days instanceof List&&!((List)days).isEmpty()?String.valueOf(((List)days).get(((List)days).size()-1)):String.valueOf(event.get("date"));}
  static boolean pending(Map t,String uid,boolean owner){
   return "pending".equals(t.get("state"))&&(owner?!"Owner".equals(t.get("name")):uid.equals(t.get("uid")));
  }
@@ -53,7 +54,7 @@ final class Duty {
   for(DocumentSnapshot d:docs){
    DocumentSnapshot event=null;for(DocumentSnapshot b:a.bookings)if(b.getId().equals(d.getId()))event=b;
    if(event==null)continue;
-   if(a.ops.closed.contains(d.getId())||a.str(event,"date").compareTo(a.today())<0||"cancelled".equals(event.getString("status"))||"completed".equals(event.getString("status"))){remind(a,d,uid,a.owner,false);continue;}
+   if(a.ops.closed.contains(d.getId())||lastDay(event).compareTo(a.today())<0||"cancelled".equals(event.getString("status"))||"completed".equals(event.getString("status"))){remind(a,d,uid,a.owner,false);continue;}
    Map tasks=(Map)d.get("tasks");if(tasks==null)continue;
    List<Map> group=new ArrayList<>();List<String> titles=new ArrayList<>();
    for(Object x:tasks.values()){Map t=(Map)x;if(!pending(t,uid,a.owner))continue;wait=true;
@@ -114,9 +115,8 @@ final class Duty {
   if(entries.isEmpty()){nm.cancel(number);return next;}
   String ver=android.text.TextUtils.join(",",entries.keySet());SharedPreferences prefs=c.getSharedPreferences("duty27-"+uid,0);
   long now=System.currentTimeMillis();
-  if(ver.equals(prefs.getString(bid,""))&&(owner||now-prefs.getLong("at/"+bid,0)<295000))return next;
-  if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(new NotificationChannel("duty27","काम स्वीकार करें",NotificationManager.IMPORTANCE_HIGH));
-  Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(c,"duty27"):new Notification.Builder(c).setDefaults(Notification.DEFAULT_ALL);
+  boolean voice=DutyVoice.ready(c);if(ver.equals(prefs.getString(bid,""))&&voice==prefs.getBoolean("voice/"+bid,false)&&(owner||now-prefs.getLong("at/"+bid,0)<295000))return next;
+  Notification.Builder b=DutyVoice.builder(c);
   Intent open=new Intent(c,TeamActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
   int flags=PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE;
   PendingIntent pi=PendingIntent.getActivity(c,number,open,flags);
@@ -128,7 +128,7 @@ final class Duty {
    PendingIntent target=c.getSharedPreferences("prefs17",0).getBoolean("lock-"+uid,false)?pi:PendingIntent.getBroadcast(c,number,action,flags);
    b.addAction(android.R.drawable.checkbox_on_background,"स्वीकार करें ("+entries.size()+")",target);
   }
-  try{nm.notify(number,b.build());prefs.edit().putString(bid,ver).putLong("at/"+bid,now).apply();}catch(SecurityException ignored){}
+  try{nm.notify(number,b.build());prefs.edit().putString(bid,ver).putLong("at/"+bid,now).putBoolean("voice/"+bid,voice).apply();}catch(SecurityException ignored){}
   return next;
  }
 }

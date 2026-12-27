@@ -50,7 +50,7 @@ public final class TeamPush extends FirebaseMessagingService {
      String id=d.getId();if(!owner&&!((List)d.get("members")).contains(uid))continue;
      Map tasks=(Map)d.get("tasks");boolean active=false;
      for(Object t:tasks.values())if(Duty.pending((Map)t,uid,owner)){active=true;break;}
-     if(active){DocumentSnapshot ev=get(db,owner?"eventBookings":"eventStaffBookings",id);active=ev.exists()&&!"cancelled".equals(ev.getString("status"))&&!Boolean.TRUE.equals(get(db,"eventClosing",id).getBoolean("closed"));}
+     if(active){DocumentSnapshot ev=get(db,owner?"eventBookings":"eventStaffBookings",id);active=ev.exists()&&!"cancelled".equals(ev.getString("status"))&&!"completed".equals(ev.getString("status"))&&!Boolean.TRUE.equals(get(db,"eventClosing",id).getBoolean("closed"));}
      long delay=Duty.remind(c,d,uid,owner,active);if(delay>0)next=Math.min(next,delay);
     }
     if(next!=Long.MAX_VALUE){
