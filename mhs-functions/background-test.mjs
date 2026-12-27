@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import './index.js';
+import {getFirestore,Timestamp} from 'firebase-admin/firestore';
+import {getMessaging} from 'firebase-admin/messaging';
+import {eventDutyDevice,eventDutyClock} from './event-duty.js';
+assert.equal(process.env.FIRESTORE_EMULATOR_HOST,'127.0.0.1:8093');
+assert.equal(process.env.GCLOUD_PROJECT,'demo-mhs-background');
+const db=getFirestore(),ref=(c,id)=>db.doc(c+'/'+id),messages=[];
+getMessaging().send=async x=>{messages.push(x);return 'mock-message-'+messages.length};
+const uid='agent31',other='other31',owner='owner31',token='token-web-31-'.padEnd(80,'w'),tokenOther='token-other-31-'.padEnd(80,'o');
+for(const [id,login] of [[uid,10],[other,20],[owner,30]]){await ref('eventSessions',id).set({login});await ref(id===owner?'admins':'eventTeam',id).set({active:true})}
+const task=(key,person,state='pending')=>({key,uid:person,name:'Fixture Agent',rev:1,state,at:Timestamp.fromMillis(Date.now()-920000)});
+for(const [id,tasks,status] of [['legacy',{x:task('x',uid)},'confirmed'],['notmine',{y:task('y',other)},'confirmed'],['closed',{z:task('z',uid)},'confirmed'],['done',{d:task('d',uid,'done')},'confirmed'],['cancelled',{c:task('c',uid)},'cancelled']]){
+ await ref('eventBookings',id).set({status,date:'2099-01-01'});
+ await ref('eventPrep',id).set({members:[...new Set(Object.values(tasks).map(t=>t.uid))],tasks});
+}
+await ref('eventClosing','closed').set({closed:true});
+const reg=(id=uid,login=10,opts={})=>eventDutyDevice.run({auth:{uid:id,token:{auth_time:login}},data:{token:id===other?tokenOther:token,platform:'web',enabled:true,...opts}});
+await assert.rejects(reg(uid,99),/Active team/);
+await assert.rejects(reg(uid,10,{test:true,platform:'android'}),/Invalid device/);
+const old=(await ref('eventPrep','legacy').get()).data();
+const r=await reg();assert.equal(r.backgroundVersion,31);
+assert((await ref('eventDutyQueue','legacy').get()).exists);
+for(const id of ['notmine','closed','done','cancelled'])assert.equal((await ref('eventDutyQueue',id).get()).exists,false,id);
+assert.deepEqual((await ref('eventPrep','legacy').get()).data(),old);
+const t=await reg(uid,10,{test:true});assert(t.testScheduled);
+const dev=ref('eventDutyDevices',uid+'-web'),first=(await dev.get()).data().testAt;
+assert(first>Date.now());assert((await reg(uid,10,{test:true})).testScheduled);
+assert.equal((await dev.get()).data().testAt,first);
+await reg();assert.equal((await dev.get()).data().testAt,first);
+await dev.update({testAt:Date.now()-1});
+await eventDutyClock.run({scheduleTime:'first'});
+assert.equal(messages.filter(m=>m.data.kind==='test').length,1);
+assert.equal(messages.find(m=>m.data.kind==='test').token,token);
+assert.equal((await dev.get()).data().testResult,'sent');
+assert(messages.some(m=>m.data.kind==='duty'&&m.token===token));
+await eventDutyClock.run({scheduleTime:'repeat'});assert.equal(messages.filter(m=>m.data.kind==='test').length,1);
+await assert.rejects(reg(uid,10,{test:true}),/Wait one minute/);
+await ref('eventPrep','legacy').update({'tasks.x.state':'working'});
+await ref('eventDutyQueue','legacy').update({next:1});
+const count=messages.length;await eventDutyClock.run({scheduleTime:'accepted'});assert.equal(messages.length,count);assert(!(await ref('eventDutyQueue','legacy').get()).exists);
+await dev.update({testRequestedAt:Date.now()-62000});
+await reg(uid,10,{test:true});await dev.update({testAt:Date.now()-1});await reg(uid,10,{enabled:false});
+await eventDutyClock.run({scheduleTime:'disabled'});assert.equal(messages.filter(m=>m.data.kind==='test').length,1);
+console.log('PASS existing assignments seeded without mutation; closed or unrelated skipped; targeted test delivered once; accepted and disabled reminders stop');
+await db.terminate();

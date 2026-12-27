@@ -1,5 +1,5 @@
 import {onCall,HttpsError} from 'firebase-functions/v2/https';
-import {getFirestore} from 'firebase-admin/firestore';
+import {getFirestore,FieldValue} from 'firebase-admin/firestore';
 import {getMessaging} from 'firebase-admin/messaging';
 import {onDocumentWritten,onDocumentCreated} from 'firebase-functions/v2/firestore';
 import {onSchedule} from 'firebase-functions/v2/scheduler';
@@ -12,25 +12,95 @@ async function role(uid,login){
  if(!Number.isInteger(login)||session.data()?.login!==login)return '';
  return admin.data()?.active===true?'owner':member.data()?.active===true?'agent':'';
 }
+// Preserve any pending test across a refresh of the same registered device.
 export const eventDutyDevice=onCall({...opts,enforceAppCheck:true},async req=>{
- const uid=req.auth?.uid,login=req.auth?.token?.auth_time,{token,enabled,platform}=req.data||{};
- if(!uid||!await role(uid,login))throw new HttpsError('permission-denied','Active team login required');
- if(!['web','android'].includes(platform)||typeof token!=='string'||token.length<32||token.length>4096||typeof enabled!=='boolean')throw new HttpsError('invalid-argument','Invalid device');
+ const uid=req.auth?.uid,login=req.auth?.token?.auth_time,{token,enabled,platform,test=false}=req.data||{};
+ const access=uid?await role(uid,login):'';
+ if(!access)throw new HttpsError('permission-denied','Active team login required');
+ if(!['web','android'].includes(platform)||typeof token!=='string'||token.length<32||token.length>4096||typeof enabled!=='boolean'||typeof test!=='boolean'||test&&(!enabled||platform!=='web'))throw new HttpsError('invalid-argument','Invalid device');
  const d=ref('eventDutyDevices',uid+'-'+platform);
- if(enabled)await d.set({uid,login,platform,token});
- else await getFirestore().runTransaction(async tx=>{if((await tx.get(d)).data()?.token===token)tx.delete(d)});
- return {ok:true};
+ if(!enabled){await getFirestore().runTransaction(async tx=>{if((await tx.get(d)).data()?.token===token)tx.delete(d)});return {ok:true,backgroundVersion:31}}
+ const now=Date.now();
+ const registration=await getFirestore().runTransaction(async tx=>{
+  const prior=(await tx.get(d)).data()||{},same=prior.uid===uid&&prior.token===token&&prior.login===login&&prior.platform===platform;
+  const row=same?{...prior,uid,login,platform,token}:{uid,login,platform,token};
+  if(test){
+   if(!same||!(row.testAt>now)&&now-(row.testRequestedAt||0)>=60000){
+    row.testAt=now+15000;row.testRequestedAt=now;row.testResult='queued';
+   }else if(!(row.testAt>now))throw new HttpsError('resource-exhausted','Wait one minute before another test');
+  }
+  tx.set(d,row);
+  return {needSeed:row.seedVersion!==31||test,testScheduled:test&&row.testAt>now,testResult:row.testResult||''};
+ });
+ if(registration.needSeed){
+  await seedExisting(uid,access);
+  await getFirestore().runTransaction(async tx=>{
+   const fresh=(await tx.get(d)).data();
+   if(fresh?.token===token&&fresh.login===login)tx.update(d,{seedVersion:31});
+  });
+ }
+ return {ok:true,backgroundVersion:31,testScheduled:registration.testScheduled,testResult:registration.testResult};
 });
+// Read-only inspection of existing tasks. Do not reassign, accept or alter booking records.
+// Previously assigned work may pre-date the Cloud Function deployment.
+async function seedExisting(uid,access){
+ let q=getFirestore().collection('eventPrep');
+ if(access==='agent')q=q.where('members','array-contains',uid);
+ const found=await q.get();
+ for(const snap of found.docs){
+  const tasks=Object.values(snap.data().tasks||{});
+  if(!tasks.some(t=>t.state==='pending'&&t.name!=='Owner'&&(access==='owner'||t.uid===uid)))continue;
+  const due=ref('eventDutyQueue',snap.id);
+  await getFirestore().runTransaction(async tx=>{
+   if((await tx.get(due)).exists)return;
+   const active=await readState(tx,snap.id);
+   if(!active||!Object.values(active).some(t=>t.state==='pending'&&t.name!=='Owner'&&(access==='owner'||t.uid===uid)))return;
+   tx.set(due,{next:Date.now(),buckets:{},notified:{}});
+  });
+ }
+}
+async function sendOne(device,kind,text,id,roleFilter=''){
+ const {uid,login,token,platform}=device;
+ const r=await role(uid,login);
+ if(!r||roleFilter&&r!==roleFilter)return 'inactive';
+ const data={kind,text,id:String(id),uid,login:String(login)};
+ try{
+  await getMessaging().send({token,data,...(platform==='web'?{webpush:{headers:{TTL:'120',Urgency:'high'}}}:{android:{priority:'high',ttl:120000}})});
+  return 'sent';
+ }catch(e){
+  if(e.code==='messaging/registration-token-not-registered'){
+   const d=ref('eventDutyDevices',uid+'-'+platform);
+   await getFirestore().runTransaction(async tx=>{
+    const row=(await tx.get(d)).data();if(row?.token===token&&row.login===login)tx.delete(d);
+   }).catch(()=>{});
+   return 'expired';
+  }
+  console.warn('Duty delivery',e.code||'unknown');return 'failed';
+ }
+}
 async function push(target,kind,text,id){
  const devices=await getFirestore().collection('eventDutyDevices').get();
  await Promise.all(devices.docs.map(async snap=>{
-  const {uid,login,token,platform}=snap.data();
-  if(Array.isArray(target)&&!target.includes(uid))return;
-  const r=await role(uid,login);
-  if(!r||target==='owners'&&r!=='owner')return;
-  const data={kind,text,id:String(id),uid,login:String(login)};
-  try{await getMessaging().send({token,data,...(platform==='web'?{webpush:{headers:{TTL:'120',Urgency:'high'}}}:{android:{priority:'high',ttl:120000}})})}
-  catch(e){if(e.code==='messaging/registration-token-not-registered')await snap.ref.delete({lastUpdateTime:snap.updateTime}).catch(()=>{});else console.warn('Duty delivery',e.code)}
+  const d=snap.data();
+  if(Array.isArray(target)&&!target.includes(d.uid))return;
+  await sendOne(d,kind,text,id,target==='owners'?'owner':'');
+ }));
+}
+// Test only the browser that asked for it. Claimed once, so cron retries cannot duplicate it.
+async function sendDueTests(now){
+ const due=await getFirestore().collection('eventDutyDevices').where('testAt','<=',now).orderBy('testAt').limit(40).get();
+ await Promise.all(due.docs.map(async doc=>{
+  const row=await getFirestore().runTransaction(async tx=>{
+   const r=(await tx.get(doc.ref)).data();
+   if(!r||r.platform!=='web'||!Number.isFinite(r.testAt)||r.testAt>now)return null;
+   tx.update(doc.ref,{testAt:FieldValue.delete(),testResult:'sending'});return r;
+  });
+  if(!row)return;
+  const result=await sendOne(row,'test','यह वेबसाइट का बैकग्राउंड टेस्ट नोटिफिकेशन है।','test-'+row.testRequestedAt);
+  await getFirestore().runTransaction(async tx=>{
+   const r=(await tx.get(doc.ref)).data();
+   if(r?.token===row.token&&r.login===row.login&&r.testRequestedAt===row.testRequestedAt)tx.update(doc.ref,{testResult:result,testSentAt:Date.now()});
+  });
  }));
 }
 const trigger=document=>({...opts,document});
@@ -62,6 +132,7 @@ export const eventDutyChange=onDocumentWritten(trigger('eventPrep/{bid}'),async 
  if(t.state==='done'&&before[key]?.state!=='done')await push('owners','complete','टीम ने काम पूरा किया।',e.id);
 });
 export const eventDutyClock=onSchedule({...opts,schedule:'* * * * *',timeZone:'Asia/Kolkata',maxInstances:1},async e=>{
+ await sendDueTests(Date.now()).catch(e=>console.warn('Background test queue',e.code||'unknown'));
  const q=await getFirestore().collection('eventDutyQueue').where('next','<=',Date.now()).orderBy('next').limit(80).get();
  for(const doc of q.docs)await refresh(doc.id,doc.id+'-'+e.scheduleTime);
 });
@@ -83,3 +154,4 @@ export const eventDutyNear=onSchedule({...opts,schedule:'0 9 * * *',timeZone:'As
   if(ids.length){await push(ids,'near','पार्टी नजदीक है। बाकी काम देखें।',doc.id+e.scheduleTime);await push('owners','near','आगामी पार्टी की तैयारी बाकी है।',doc.id+e.scheduleTime)}
  }
 });
+

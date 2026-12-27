@@ -753,13 +753,14 @@ function watchDesk(uid,isOwner,session){
 let clearDuty=()=>{};
 function setupDuty(uid,session){
  clearDuty();
- const button=$('dutyBell'),note=$('bellState');if(!button)return;
+ const button=$('dutyBell'),note=$('bellState'),testButton=$('backgroundTest31'),testNote=$('backgroundState31');if(!button)return;
+ button.disabled=false;if(testButton)testButton.disabled=false;
  dutyVoice30=startDutyVoice({uid,owner,button:$('voiceTest30'),off:$('voiceOff30'),status:$('voiceState30'),indicator:$('noticeCount30')});
  const key='duty-27-'+uid,local='duty-local-'+uid;
  let stop,active=true;
  const refresh=()=>button.textContent=(localStorage.getItem(key))?'🔕 काम की सूचनाएँ बंद करें':'🔔 काम की सूचनाएँ चालू करें';
- async function set(enabled,auto=false){
-  button.disabled=true;let stage='अनुमति';note.textContent='सूचना की जाँच हो रही है…';
+ async function set(enabled,auto=false,test=false){
+  if(button.disabled)return;button.disabled=true;if(testButton)testButton.disabled=true;if(test&&testNote)testNote.textContent='टेस्ट तैयार हो रहा है…';let stage='अनुमति';note.textContent='सूचना की जाँच हो रही है…';
   try{
    if(!('Notification'in window)||!('serviceWorker'in navigator))throw Error();
    if(enabled&&Notification.permission!=='granted'&&(auto||await Notification.requestPermission()!=='granted'))throw Error();
@@ -774,7 +775,7 @@ function setupDuty(uid,session){
    stage='फोन पंजीकरण';const m=sdk.getMessaging(auth.app);
    const token=await sdk.getToken(m,{serviceWorkerRegistration:sw,vapidKey:'BF-pdxjWaJkFR7EU5tLTJAYIxa57_4lzE8p_aZm3mhAvxNjIuYP99jmW3_0CLc8QYgbaAntduFLXsCBi9L37BII'});
    if(!active||session!==epoch)return;
-   stage='सर्वर';await fn.httpsCallable(fn.getFunctions(auth.app,'asia-south1'),'eventDutyDevice')({token,platform:'web',enabled});
+   stage='सर्वर';const result=await fn.httpsCallable(fn.getFunctions(auth.app,'asia-south1'),'eventDutyDevice')({token,platform:'web',enabled,...(test?{test:true}:{})});
    if(!active)return;
    stop?.();
    if(enabled){
@@ -782,13 +783,20 @@ function setupDuty(uid,session){
     stop=sdk.onMessage(m,p=>{if(p.data?.uid===uid&&active){note.textContent=p.data.text;$('latestNotice29').textContent=p.data.text;if(document.visibilityState==='visible'&&Notification.permission==='granted')sw.showNotification('Mirzapur Catering',{body:p.data.text,tag:'team-'+p.data.kind,renotify:true,data:{mhsLocalPath:'/event-admin.html'}}).catch(()=>{});}});
    }else localStorage.removeItem(key);
    note.textContent=enabled?'सूचनाएँ चालू हैं':'सूचनाएँ बंद हैं';refresh();
+   if(testNote){
+    if(test) testNote.textContent=result.data?.testScheduled?'टेस्ट तैयार है। अब वेबसाइट से बाहर निकलें और 1–2 मिनट देखें।':'सर्वर वाला नया टेस्ट अभी लाइव नहीं है।';
+    else if(enabled&&result.data?.testResult==='sent')testNote.textContent='पिछला टेस्ट सर्वर ने भेजा। फोन पर पहुँचा या नहीं, जाँचें।';
+    else if(enabled&&['failed','expired','inactive'].includes(result.data?.testResult))testNote.textContent='पिछला टेस्ट सर्वर से नहीं भेजा जा सका। फिर कोशिश करें।';
+    else if(!enabled)testNote.textContent='';
+   }
   }catch(e){if(active){
-    if(enabled){localStorage.removeItem(key);refresh();button.textContent='🔔 फिर कोशिश करें'}
+    if(enabled&&!test){localStorage.removeItem(key);refresh();button.textContent='🔔 फिर कोशिश करें'}
+    if(test&&testNote)testNote.textContent=e?.code==='functions/resource-exhausted'?'अगला टेस्ट एक मिनट बाद भेजें।':'टेस्ट नहीं भेजा गया। अनुमति और इंटरनेट जाँचें।';
     note.textContent=window.Notification?.permission==='denied'?'ब्राउज़र की साइट सेटिंग में सूचनाएँ चालू करें।':stage==='अनुमति'?'इस लिंक को Chrome में खोलकर सूचना की अनुमति दें।':stage+' में दिक्कत · '+(e?.code||e?.name||'नेटवर्क जाँचें')+' · '+(enabled?'पुश चालू नहीं हुआ':'बंद होने की पुष्टि बाकी है');
    }}
-  finally{button.disabled=false}
+  finally{if(active){button.disabled=false;if(testButton)testButton.disabled=false}}
  }
- refresh();button.onclick=()=>set(!localStorage.getItem(key));if(localStorage.getItem(key)||localStorage.getItem(local))set(true,true);
- clearDuty=()=>{active=false;stop?.();dutyVoice30?.dispose();dutyVoice30=null;note.textContent='';$('latestNotice29').textContent='';button.onclick=null};
+ refresh();button.onclick=()=>set(!localStorage.getItem(key));if(testButton)testButton.onclick=()=>set(true,false,true);if(localStorage.getItem(key)||localStorage.getItem(local))set(true,true);
+ clearDuty=()=>{active=false;stop?.();dutyVoice30?.dispose();dutyVoice30=null;note.textContent='';$('latestNotice29').textContent='';button.onclick=null;if(testButton)testButton.onclick=null;if(testNote)testNote.textContent=''};
 }
 

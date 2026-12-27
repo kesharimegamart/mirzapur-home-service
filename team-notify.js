@@ -1,4 +1,5 @@
 // Public Firebase web configuration; never include service-account or private VAPID keys.
+self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));
 self.addEventListener('notificationclick',event=>{
  const path=event.notification.data?.mhsLocalPath;
  if(!['/event-admin.html'].includes(path))return;
@@ -17,5 +18,6 @@ firebase.initializeApp({
   measurementId: "G-CN05SM258B"
 });
 firebase.messaging().onBackgroundMessage(({data})=>{
- if(data?.text)return self.registration.showNotification('Mirzapur Catering',{body:data.text,tag:'team-'+data.kind,renotify:true,data:{mhsLocalPath:'/event-admin.html'}});
+ if(data?.text)return self.registration.showNotification(data.kind==='test'?'Mirzapur · वेबसाइट टेस्ट':'Mirzapur Catering',{body:data.text,tag:'team-'+data.kind,renotify:true,silent:false,vibrate:[120,80,120],data:{mhsLocalPath:'/event-admin.html'}});
 });
+
