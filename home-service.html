@@ -1,17 +1,17 @@
 <!doctype html>
 <html lang="hi">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#a71935">
 <meta name="description" content="Mirzapur Home Service — सामान चुनें और रोज की किस्त देखें।">
 <title>Mirzapur Home Service</title>
 <link rel="icon" href="mhs-brand-red.svg">
 <link rel="stylesheet" href="service-switch.css?v=2">
 <link rel="stylesheet" href="home-service.css?v=3">
-<link rel="stylesheet" href="emi-demand.css?v=6">
+<link rel="stylesheet" href="emi-demand.css?v=7">
 <link rel="stylesheet" href="mhs-home-photo-atlas.css?v=1">
 </head>
-<body>
+<body class="hs-mobile-shell">
 <header class="hs-header"><div class="hs-wrap hs-head-inner">
 <a class="hs-brand" href="home-service.html"><img src="mhs-brand-red.svg" alt="" width="39" height="39"><span>MIRZAPUR<small>HOME SERVICE</small></span></a>
 <a class="hs-login" id="homeAccount" href="customer-account.html?from=emi-account">Customer Login</a>
@@ -19,7 +19,7 @@
 <main class="hs-wrap hs-main">
 <section class="hs-demand" id="installment-request" aria-labelledby="hd-title">
  <div class="hs-demand-hero"><h1 id="hd-title">अपना सामान<br>आसान किस्तों पर</h1><p>3, 4 या 6 महीने</p></div>
- <div class="choices"><h2>क्या चाहिए?</h2><div class="picks"><button type="button" data-pick="सिलाई मशीन"><i></i>सिलाई मशीन</button><button type="button" data-pick="फ्रिज"><i></i>फ्रिज</button><button type="button" data-pick="इन्वर्टर"><i></i>इन्वर्टर</button><button type="button" data-pick="वॉटर प्यूरीफायर"><i></i>वॉटर प्यूरीफायर</button></div><button id="custom" type="button">＋ अपना सामान बताएं</button></div><form id="hd-form">
+ <div class="choices"><div class="choice-heading"><h2>क्या चाहिए?</h2><button id="custom" type="button">＋ अन्य सामान</button></div><div class="picks"><button type="button" data-pick="सिलाई मशीन"><i></i>सिलाई मशीन</button><button type="button" data-pick="फ्रिज"><i></i>फ्रिज</button><button type="button" data-pick="इन्वर्टर"><i></i>इन्वर्टर</button><button type="button" data-pick="वॉटर प्यूरीफायर"><i></i>वॉटर प्यूरीफायर</button></div></div><form id="hd-form">
   <div class="hd-section"><h2>रोज की किस्त देखें</h2><div class="hd-fields">
    <label class="hd-label hd-full">सामान का नाम<input id="hd-item" required minlength="2" maxlength="100" placeholder="जैसे सिलाई मशीन, फ्रिज, इन्वर्टर" autocomplete="off"></label>
    <label class="hd-label">नकद कीमत ₹<input id="hd-amount" type="number" inputmode="decimal" min="1" max="1000000" step=".01" required placeholder="कुल रकम"></label>
