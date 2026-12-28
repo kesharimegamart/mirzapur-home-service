@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {flatQuote,day} from './emi-model.mjs';
+import {installmentLedger,paymentOptions,paymentAllocation} from './emi-ledger.mjs';
+const q=flatQuote(600000,180,120000),d=day(),a={...q,cashPrice:q.cash,startDay:d,paid:q.advance};
+assert.equal(q.count,177);assert.equal(paymentOptions(a).find(x=>x.days===20).amount,64000);
+const r={id:'r1',amount:64000,paidAfter:184000,createdAt:(d*86400000),advance:false};
+const paid={...a,paid:r.paidAfter},days=installmentLedger(paid,[r],d);
+assert.equal(days.length,177);assert.equal(days[0].state,'paid');assert.equal(days[19].state,'early');assert.equal(days[20].state,'future');assert.equal(days[0].receipts[0].amount,3200);assert.equal(paymentAllocation(a,r).count,20);
+const p={id:'r2',amount:1000,paidAfter:185000,createdAt:d*86400000};assert.equal(installmentLedger({...a,paid:p.paidAfter},[r,p],d+21)[20].state,'partial');assert.equal(paymentOptions({...a,paid:p.paidAfter})[0].amount,2200);
+assert.equal(paymentOptions({...a,paid:q.total-1000})[0].amount,1000);
+console.log('PASS: 20-day payment, actual date, early, partial, precise final amount, unchanged contract');

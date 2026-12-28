@@ -66,3 +66,55 @@ export const emiDeliverV3=onCall(opts,async request=>{
  });
  return {id};
 });
+
+// V4 adds only limited collection fields. Existing V3 endpoints remain compatible.
+import {paymentOptions,installmentLedger,paymentAllocation,monthKey,receiptTime} from './ledger.mjs';
+const shortCode=l=>typeof l?.displayId==='string'&&/^MHS-C\d{4,8}$/.test(l.displayId)&&l.kind==='customer'?l.displayId.slice(4):'';
+const getCode=async uid=>shortCode((await ref('accountLabels',uid).get()).data());
+async function viewReceiptV4(id,r,a,code){
+ const alloc=paymentAllocation(a,r);
+ return {...receiptView(id,r),...alloc,customerCode:code,customerName:a.customerName||'Customer',productName:a.productName,mobile:a.customerMobile||'',advance:!!r.advance};
+}
+export const emiSharedListV4=onCall(opts,async request=>{
+ const uid=uidOf(request);
+ const result=await emiSharedListV3.run(request);
+ const allIds=[...new Set([...result.rows.map(r=>r.id),...result.today.map(r=>r.accountId)])];
+ const accounts=new Map(),labels=new Map(),receiptDocs=new Map();
+ for(let i=0;i<allIds.length;i+=100){for(const s of await db.getAll(...allIds.slice(i,i+100).map(id=>ref(C.accounts,id))))if(s.exists)accounts.set(s.id,s.data());}
+ const customerIds=[...new Set([...accounts.values()].map(a=>a.customerUid))];
+ for(let i=0;i<customerIds.length;i+=100){for(const s of await db.getAll(...customerIds.slice(i,i+100).map(id=>ref('accountLabels',id))))if(s.exists)labels.set(s.id,shortCode(s.data()));}
+ for(let i=0;i<result.today.length;i+=100){for(const s of await db.getAll(...result.today.slice(i,i+100).map(r=>ref(C.receipts,r.id))))if(s.exists)receiptDocs.set(s.id,s.data());}
+ const rows=result.rows.map(r=>{const a=accounts.get(r.id);return {...r,customerCode:labels.get(a?.customerUid)||'',options:a&&a.lastReceiptId===r.revision?paymentOptions(a):[]};});
+ const today=[];for(const r of result.today){const a=accounts.get(r.accountId),v=receiptDocs.get(r.id);if(a&&v)today.push(await viewReceiptV4(r.id,v,a,labels.get(a.customerUid)||''));}
+ await active(null,uid,'staff');
+ return {rows,today};
+});
+export const emiSharedCashV4=onCall(opts,async request=>{
+ const uid=uidOf(request),r=await emiSharedCashV3.run(request);
+ const [rs,as]=await Promise.all([ref(C.receipts,r.id).get(),ref(C.accounts,r.accountId).get()]);
+ const receipt=rs.data(),a=as.data();
+ if(!receipt||!a||receipt.collectorUid!==uid)throw err('failed-precondition','रसीद उपलब्ध नहीं। सूची रीफ्रेश करें।');
+ await active(null,uid,'staff');
+ return viewReceiptV4(r.id,receipt,a,await getCode(a.customerUid));
+});
+export const emiStaffStatementV4=onCall(opts,async request=>{
+ const uid=uidOf(request);await active(null,uid,'staff');
+ const accountId=checkId(request.data?.accountId),month=txt(request.data?.month,7,true);
+ if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw err('invalid-argument','महीना सही चुनें।');
+ const a=(await ref(C.accounts,accountId).get()).data();
+ if(!a)throw err('not-found','खाता नहीं मिला।');
+ const snap=await db.collection(C.receipts).where('accountId','==',accountId).limit(2001).get();
+ if(snap.size>2000)throw err('resource-exhausted','रिकॉर्ड अधिक हैं। ऑफिस से संपर्क करें।');
+ const rs=snap.docs.map(s=>({id:s.id,...s.data()})),ledger=installmentLedger(a,rs).filter(r=>monthKey(r.date)===month);
+ const receipts=rs.filter(r=>!r.advance&&receiptTime(r)!==null&&monthKey(day(receiptTime(r)))===month).map(r=>({id:r.id,amount:r.amount,collectorName:r.collectorName,method:r.method,createdAt:receiptTime(r),...paymentAllocation(a,r)}));
+ await active(null,uid,'staff');
+ return {customerName:a.customerName,customerCode:await getCode(a.customerUid),productName:a.productName,ledger,receipts};
+});
+// Check legacy customer numbers after OTP proves possession. No customer data is returned.
+export const emiCheckRegistrationV4=onCall(opts,async request=>{
+ const uid=uidOf(request),verified=request.auth?.token?.phone_number;
+ if(typeof verified!=='string'||!/^\+91[6-9]\d{9}$/.test(verified))throw err('permission-denied','पहले मोबाइल OTP सत्यापित करें।');
+ const mobile=verified.slice(-10),variants=[mobile,verified,'91'+mobile,'0'+mobile,Number(mobile)];
+ for(const field of ['mobile','phone']){const s=await db.collection('customers').where(field,'in',variants).limit(10).get();if(s.docs.some(d=>d.id!==uid))return {duplicate:true};}
+ return {duplicate:false};
+});
