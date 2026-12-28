@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {product,quote,due,day,paise,receiptAmount,reference} from './emi-model.mjs';
+const p=product({name:'Machine',cash:'6000',down:'1200',p90:'6600',p120:'7200',p180:'8400',active:false});
+assert.deepEqual(quote(p,180,120000),{days:180,advance:120000,total:840000,remaining:720000,regular:4000,last:4000,extra:240000});
+const odd=quote({...p,prices:{p90:660001}},90,120000);assert.equal(odd.regular*89+odd.last,odd.remaining);
+assert.throws(()=>quote(p,365,120000));assert.throws(()=>quote(p,90,119999));assert.throws(()=>paise('1.001'));assert.throws(()=>reference('123'));
+const a={days:180,total:840000,cashPrice:600000,advance:120000,paid:360000,startDay:100};
+assert.equal(due(a,159).dueNow,0);assert.equal(due(a,160).dueNow,4000);assert.equal(due(a,160).completed,60);assert.equal(due(a,279).balance,480000);assert.equal(due({...a,paid:840000},279).completed,180);assert.equal(receiptAmount(a,480000),840000);assert.throws(()=>receiptAmount(a,480001));
+assert.equal(day(Date.parse('2026-12-28T18:29:59Z'))+1,day(Date.parse('2026-12-28T18:30:00Z')));
+console.log('PASS: 3/4/6-month quote, rounding, down payment, due progress, exact balance, IST dates and UTR');

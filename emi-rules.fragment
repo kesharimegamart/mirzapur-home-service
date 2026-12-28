@@ -1,0 +1,144 @@
+// BEGIN MHS_EMI_V1
+function emiAdmin(){return request.auth!=null && exists(/databases/$(database)/documents/admins/$(request.auth.uid)) && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active==true;}
+function emiCustomer(uid){return exists(/databases/$(database)/documents/customers/$(uid)) && get(/databases/$(database)/documents/customers/$(uid)).data.get('accountStatus','active')=='active';}
+function emiStaff(uid){return uid!='' && exists(/databases/$(database)/documents/staff/$(uid)) && get(/databases/$(database)/documents/staff/$(uid)).data.status=='active';}
+function emiMine(uid){return request.auth!=null && request.auth.uid==uid && emiCustomer(uid);}
+function emiAssigned(uid){return request.auth!=null && request.auth.uid==uid && emiStaff(uid);}
+function emiInt(n){return n is int && n>=0 && n<=100000000;}
+function emiText(s,n){return s is string && s.size()<=n;}
+function emiDays(n){return n in [90,120,180];}
+function emiPrice(p,d){return d==90?p.prices.p90:d==120?p.prices.p120:p.prices.p180;}
+function emiProduct(id){return get(/databases/$(database)/documents/mhsEmiCatalogV1/$(id)).data;}
+function emiAcc(id){return get(/databases/$(database)/documents/mhsEmiAccountV1/$(id)).data;}
+function emiAccAfter(id){return getAfter(/databases/$(database)/documents/mhsEmiAccountV1/$(id)).data;}
+function emiReceiptAfter(id){return getAfter(/databases/$(database)/documents/mhsEmiReceiptV1/$(id)).data;}
+function emiAppAfter(id){return getAfter(/databases/$(database)/documents/mhsEmiApplicationV1/$(id)).data;}
+function emiCashBefore(uid){return exists(/databases/$(database)/documents/mhsEmiCashV1/$(uid))?get(/databases/$(database)/documents/mhsEmiCashV1/$(uid)).data.received:0;}
+function emiMethod(d){
+  return (d.method=='cash' && d.reference=='') ||
+    (d.method=='upi' && d.reference is string && d.reference.matches('^[A-Z0-9-]{6,50}$'));
+}
+function emiUtrOK(d,id){
+  return d.method=='cash' || (!exists(/databases/$(database)/documents/mhsEmiUtrV1/$(d.reference)) && getAfter(/databases/$(database)/documents/mhsEmiUtrV1/$(d.reference)).data.receiptId==id);
+}
+match /mhsEmiCatalogV1/{id}{
+ allow read: if emiAdmin() || resource.data.active==true;
+ allow create,update: if emiAdmin() && validProduct(request.resource.data);
+ function validProduct(d){
+   return d.keys().hasOnly(['name','model','warranty','cash','down','prices','photo','active','updatedAt'])
+   && emiText(d.name,100) && d.name.size()>0 && emiText(d.model,100) && emiText(d.warranty,120)
+   && emiInt(d.cash) && d.cash>0 && emiInt(d.down)
+   && d.prices.keys().hasOnly(['p90','p120','p180'])
+   && emiInt(d.prices.p90) && emiInt(d.prices.p120) && emiInt(d.prices.p180)
+   && d.prices.p90>=d.cash && d.prices.p120>=d.cash && d.prices.p180>=d.cash
+   && d.prices.p90-d.down>=90 && d.prices.p120-d.down>=120 && d.prices.p180-d.down>=180
+   && emiText(d.photo,350000) && (d.photo=='' || d.photo.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$'))
+   && d.active is bool && (!d.active || d.photo!='') && d.updatedAt==request.time;
+ }
+}
+match /mhsEmiCostV1/{id}{
+ allow read: if emiAdmin();
+ allow create,update: if emiAdmin() && request.resource.data.keys().hasOnly(['cost','updatedAt']) && emiInt(request.resource.data.cost) && request.resource.data.updatedAt==request.time;
+}
+match /mhsEmiAccountCostV1/{id}{
+ allow read: if emiAdmin();
+ allow create: if emiAdmin() && request.resource.data.keys().hasOnly(['cost','extraCost','updatedAt']) && emiInt(request.resource.data.cost) && emiInt(request.resource.data.extraCost) && request.resource.data.updatedAt==request.time;
+ allow update: if emiAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['extraCost','updatedAt']) && emiInt(request.resource.data.extraCost) && request.resource.data.updatedAt==request.time;
+}
+match /mhsEmiApplicationV1/{id}{
+ allow read: if emiAdmin() || emiMine(resource.data.customerUid);
+ function validApplication(d){
+  let p=emiProduct(d.productId);
+  return d.keys().hasOnly(['customerUid','productId','productName','cashPrice','days','advance','total','job','address','status','createdAt'])
+    && emiCustomer(d.customerUid) && p.active==true && d.productName==p.name && d.cashPrice==p.cash
+    && emiDays(d.days) && emiInt(d.advance) && d.advance>=p.down && d.total==emiPrice(p,d.days) && d.total-d.advance>=d.days
+    && emiText(d.job,120) && emiText(d.address,500) && d.status=='pending' && d.createdAt==request.time;
+ }
+ allow create: if request.auth!=null && (emiAdmin() || request.auth.uid==request.resource.data.customerUid) && validApplication(request.resource.data);
+ allow update: if emiAdmin() && resource.data.status=='pending'
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt'])
+    && request.resource.data.reviewedAt==request.time
+    && (request.resource.data.status=='rejected' || (request.resource.data.status=='approved' && getAfter(/databases/$(database)/documents/mhsEmiAccountV1/$(id)).data.customerUid==resource.data.customerUid));
+}
+match /mhsEmiAccountV1/{id}{
+ allow read: if emiAdmin() || emiMine(resource.data.customerUid) || emiAssigned(resource.data.staffUid);
+ function createAccount(d){
+   let a=emiAppAfter(id);
+   return d.keys().hasOnly(['customerUid','customerName','customerMobile','address','productId','productName','cashPrice','days','advance','total','paid','startDay','staffUid','staffName','lastReceiptId','docs','createdAt','updatedAt'])
+   && a.status=='approved' && d.customerUid==a.customerUid && d.productId==a.productId && d.productName==a.productName && d.cashPrice==a.cashPrice
+   && d.days==a.days && d.advance==a.advance && d.total==a.total && d.paid==a.advance
+   && emiText(d.customerName,100) && emiText(d.customerMobile,30) && emiText(d.address,500) && emiText(d.staffUid,128) && emiText(d.staffName,100) && (d.staffUid=='' || emiStaff(d.staffUid))
+   && d.startDay is int && d.startDay>20000 && d.startDay<50000
+   && d.docs.keys().hasOnly(['identity','cheque','photos','agreement']) && d.docs.identity==true && d.docs.cheque==true && d.docs.photos==true && d.docs.agreement==true
+   && d.createdAt==request.time && d.updatedAt==request.time
+   && (d.advance==0 ? d.lastReceiptId=='none' : (emiReceiptAfter(d.lastReceiptId).accountId==id && emiReceiptAfter(d.lastReceiptId).amount==d.advance && emiReceiptAfter(d.lastReceiptId).advance==true));
+ }
+ allow create: if emiAdmin() && createAccount(request.resource.data);
+ function payment(d){
+   let r=emiReceiptAfter(d.lastReceiptId);
+   return d.diff(resource.data).affectedKeys().hasOnly(['paid','lastReceiptId','updatedAt'])
+   && d.updatedAt==request.time && emiInt(d.paid) && d.paid>resource.data.paid && d.paid<=resource.data.total
+   && !exists(/databases/$(database)/documents/mhsEmiReceiptV1/$(d.lastReceiptId))
+   && r.accountId==id && r.amount==d.paid-resource.data.paid && r.paidAfter==d.paid && r.advance==false;
+ }
+ allow update: if ((emiAdmin() || emiAssigned(resource.data.staffUid)) && payment(request.resource.data))
+   || (emiAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['staffUid','staffName','updatedAt'])
+    && emiText(request.resource.data.staffUid,128) && emiText(request.resource.data.staffName,100) && (request.resource.data.staffUid=='' || emiStaff(request.resource.data.staffUid)) && request.resource.data.updatedAt==request.time);
+}
+match /mhsEmiReceiptV1/{id}{
+ allow read: if emiAdmin() || emiMine(resource.data.customerUid) || emiAssigned(resource.data.collectorUid);
+ function validReceipt(d){
+   let after=emiAccAfter(d.accountId);
+   return d.keys().hasOnly(['accountId','customerUid','amount','paidAfter','method','reference','collectorUid','collectorName','advance','createdAt'])
+    && d.customerUid==after.customerUid && emiInt(d.amount) && d.amount>0 && d.paidAfter==after.paid && after.lastReceiptId==id
+    && d.createdAt==request.time && d.collectorUid==request.auth.uid && emiText(d.collectorName,100) && emiMethod(d)
+    && ((d.advance==true && emiAdmin() && !exists(/databases/$(database)/documents/mhsEmiAccountV1/$(d.accountId)) && d.amount==after.advance)
+      || (d.advance==false && exists(/databases/$(database)/documents/mhsEmiAccountV1/$(d.accountId))
+           && d.amount==after.paid-emiAcc(d.accountId).paid
+           && (emiAdmin() || (emiAssigned(emiAcc(d.accountId).staffUid) && d.method=='cash'
+             && getAfter(/databases/$(database)/documents/mhsEmiCashV1/$(request.auth.uid)).data.received==emiCashBefore(request.auth.uid)+d.amount
+             && getAfter(/databases/$(database)/documents/mhsEmiCashV1/$(request.auth.uid)).data.lastReceiptId==id))))
+    && emiUtrOK(d,id);
+ }
+ allow create: if request.auth!=null && validReceipt(request.resource.data);
+}
+match /mhsEmiUtrV1/{ref}{
+ allow read: if emiAdmin();
+ allow create: if emiAdmin() && request.resource.data.keys().hasOnly(['receiptId']) && !exists(/databases/$(database)/documents/mhsEmiReceiptV1/$(request.resource.data.receiptId)) && emiReceiptAfter(request.resource.data.receiptId).reference==ref && emiReceiptAfter(request.resource.data.receiptId).method=='upi';
+}
+match /mhsEmiClaimV1/{ref}{
+ allow read: if emiAdmin() || emiMine(resource.data.customerUid);
+ function claim(d){
+   let a=emiAcc(d.accountId);
+   return d.keys().hasOnly(['accountId','customerUid','amount','reference','status','createdAt'])
+    && emiMine(d.customerUid) && a.customerUid==d.customerUid && ref==d.reference && ref.matches('^[A-Z0-9-]{6,50}$')
+    && emiInt(d.amount) && d.amount>0 && d.amount<=a.total-a.paid && d.status=='pending' && d.createdAt==request.time;
+ }
+ allow create: if request.auth!=null && claim(request.resource.data);
+ allow update: if emiAdmin() && resource.data.status=='pending' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','receiptId']) && request.resource.data.reviewedAt==request.time
+   && (request.resource.data.status=='rejected' || (request.resource.data.status=='verified' && emiReceiptAfter(request.resource.data.receiptId).reference==ref && emiReceiptAfter(request.resource.data.receiptId).accountId==resource.data.accountId && emiReceiptAfter(request.resource.data.receiptId).amount==resource.data.amount));
+}
+match /mhsEmiCashV1/{uid}{
+ allow read: if emiAdmin() || emiAssigned(uid);
+ function receiptChange(d,oldReceived,oldHanded){
+   let r=emiReceiptAfter(d.lastReceiptId);
+   return emiAssigned(uid) && d.received==oldReceived+r.amount && d.handed==oldHanded
+    && r.collectorUid==uid && r.method=='cash' && r.advance==false && !exists(/databases/$(database)/documents/mhsEmiReceiptV1/$(d.lastReceiptId));
+ }
+ function valid(d){return d.keys().hasOnly(['received','handed','lastReceiptId','lastHandoverId','updatedAt']) && emiInt(d.received) && emiInt(d.handed) && d.handed<=d.received && d.updatedAt==request.time;}
+ allow create: if valid(request.resource.data) && request.resource.data.lastHandoverId=='' && receiptChange(request.resource.data,0,0);
+ allow update: if valid(request.resource.data) &&
+  ((request.resource.data.lastHandoverId==resource.data.lastHandoverId && receiptChange(request.resource.data,resource.data.received,resource.data.handed))
+   || (emiAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['handed','lastHandoverId','updatedAt'])
+    && !exists(/databases/$(database)/documents/mhsEmiHandoverV1/$(request.resource.data.lastHandoverId))
+    && getAfter(/databases/$(database)/documents/mhsEmiHandoverV1/$(request.resource.data.lastHandoverId)).data.staffUid==uid
+    && request.resource.data.handed==resource.data.handed+getAfter(/databases/$(database)/documents/mhsEmiHandoverV1/$(request.resource.data.lastHandoverId)).data.amount));
+}
+match /mhsEmiHandoverV1/{id}{
+ allow read: if emiAdmin() || emiAssigned(resource.data.staffUid);
+ allow create: if emiAdmin() && request.resource.data.keys().hasOnly(['staffUid','amount','createdAt','recordedBy'])
+  && emiInt(request.resource.data.amount) && request.resource.data.amount>0 && request.resource.data.createdAt==request.time && request.resource.data.recordedBy==request.auth.uid
+  && getAfter(/databases/$(database)/documents/mhsEmiCashV1/$(request.resource.data.staffUid)).data.lastHandoverId==id
+  && getAfter(/databases/$(database)/documents/mhsEmiCashV1/$(request.resource.data.staffUid)).data.handed==get(/databases/$(database)/documents/mhsEmiCashV1/$(request.resource.data.staffUid)).data.handed+request.resource.data.amount;
+}
+// END MHS_EMI_V1
