@@ -82,6 +82,21 @@ const sdk=(defaults)=>`
  assert.equal(await page.locator('#venueCards .venue-card').count(),3);assert.equal(await page.locator('.hero .actions a').count(),2);
  if(width<=600){assert.ok(layout.header<=60);assert.ok(layout.hero<=240);assert.ok(layout.venuesTop<430);await page.locator('.mobile-nav summary').click();assert.ok(await page.locator('.mobile-nav[open]').count());await page.locator('.mobile-nav summary').click();}
  
+ // The unified service switch must work in both directions without crowding the venue home.
+ await page.locator('.service-switch a[href="home-service.html"]').click();
+ await page.waitForURL('**/home-service.html');
+ assert.equal(await page.locator('.hs-card').count(),6);
+ assert.equal(await page.locator('.service-switch a[aria-current="page"]').innerText(),'Home Service');
+ await check('home service');
+ await page.locator('[data-service="AC Service"]').click();
+ assert.equal(await page.locator('#serviceChoice').inputValue(),'AC Service');
+ await page.locator('[data-service="Shubh Aarambh"]').first().click();
+ assert.equal(await page.locator('#serviceChoice').inputValue(),'Shubh Aarambh');
+ assert.ok(await page.locator('#shubh').evaluate(e=>e.open));
+ await check('home service package and enquiry');
+ await page.locator('.service-switch a[href="./"]').click();
+ await page.waitForURL('http://mhs.local/');
+ await page.getByText('₹60,000',{exact:false}).waitFor();
  await page.locator('.venue-card').first().getByRole('link',{name:'हॉल / लॉन देखें'}).click();await page.locator('#venue option').first().waitFor({state:'attached'});await page.waitForFunction(()=>document.querySelector('#venue').value==='mango');await page.getByText('Capacity: 300 guests',{exact:true}).waitFor();await check('booking');
  assert.equal(await page.locator('#date').getAttribute('type'),'hidden');assert.equal(await page.locator('input[type=date]').count(),0);
  await page.locator('#datePick').click();const customerPicker=page.locator('dialog[aria-label="वेन्यू की उपलब्धता"][open]');

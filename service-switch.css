@@ -17,3 +17,12 @@
 @media(max-width:360px){.customer-home .customer-top .brand span{font-size:12px}.customer-home .customer-top .brand small{font-size:7.8px}.customer-home .customer-top .customer-team-login{font-size:10px}}
 
 @media(min-width:701px) and (max-width:900px){.customer-home .customer-top .nav{display:none}.customer-home .customer-top .mobile-nav{display:block;position:relative}.customer-home .customer-top .mobile-nav summary{list-style:none;display:flex;align-items:center;gap:8px;border-radius:9px;padding:10px 13px;font-size:13px;cursor:pointer}.customer-home .customer-top .mobile-nav nav{position:absolute;right:0;top:46px;min-width:190px;background:white;padding:8px;border:1px solid #dfc7aa;border-radius:12px;box-shadow:0 8px 20px #65112322}.customer-home .customer-top .mobile-nav nav a{display:block;padding:11px;color:#3d2027;font-size:14px}}
+/* Keep the venues visible early, including the new service selector. */
+@media(max-width:600px){
+ .customer-home .service-switch{padding-block:5px}
+ .customer-home .hero{min-height:188px}
+ .customer-home .hero-copy{padding-block:14px}
+ .customer-home .hero p{margin-bottom:9px}
+ .customer-home .catering-feature{padding-top:8px}
+ .customer-home .catering-feature-card{min-height:78px;padding-block:9px}
+}
