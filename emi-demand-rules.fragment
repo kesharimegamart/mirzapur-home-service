@@ -1,18 +1,17 @@
 // BEGIN MHS_EMI_DEMAND_V1
 match /mhsEmiDemandV1/{id} {
  function validDemand(d) {
-  return d.keys().hasOnly(['customerUid','item','details','name','mobile','area','amount','advance','days','consent','status','createdAt'])
+  return d.keys().hasOnly(['customerUid','item','details','name','mobile','area','amount','advance','days','pricingVersion','consent','status','createdAt'])
    && d.customerUid==request.auth.uid && emiCustomer(d.customerUid)
    && emiText(d.item,100) && d.item.size()>=2 && emiText(d.details,300)
    && emiText(d.name,100) && d.name.size()>=2 && d.mobile is string && d.mobile.matches('^[6-9][0-9]{9}$')
    && emiText(d.area,180) && d.area.size()>=2 && d.consent==true
-   && emiInt(d.amount) && emiInt(d.advance) && emiDays(d.days) && d.amount-d.advance>=d.days
+   && d.pricingVersion==2 && emiFlatBase(d.amount,d.advance,d.days)
    && d.status=='new' && d.createdAt==request.time;
  }
  function validOffer(d) {
-  return d.diff(resource.data).affectedKeys().hasOnly(['status','offerTotal','offerAdvance','offerDays','offerNote','updatedAt'])
-   && d.status=='quoted' && emiInt(d.offerTotal) && emiInt(d.offerAdvance) && emiDays(d.offerDays)
-   && d.offerTotal-d.offerAdvance>=d.offerDays && emiText(d.offerNote,300) && d.updatedAt==request.time;
+  return d.diff(resource.data).affectedKeys().hasOnly(['status','offerTotal','offerCash','offerPricingVersion','offerAdvance','offerDays','offerNote','updatedAt'])
+   && d.status=='quoted' && d.offerPricingVersion==2 && emiFlat(d.offerCash,d.offerAdvance,d.offerDays,d.offerTotal) && emiText(d.offerNote,300) && d.updatedAt==request.time;
  }
  allow create: if request.auth!=null && validDemand(request.resource.data);
  allow read: if emiAdmin() || emiMine(resource.data.customerUid);

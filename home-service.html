@@ -23,13 +23,13 @@
  <form id="hd-form">
   <div class="hd-section"><h2>आपको क्या चाहिए?</h2><div class="hd-fields">
    <label class="hd-label hd-full">सामान का नाम<input id="hd-item" required minlength="2" maxlength="100" placeholder="जैसे सिलाई मशीन, फ्रिज, इन्वर्टर" autocomplete="off"></label>
-   <label class="hd-label">अनुमानित कीमत ₹<input id="hd-amount" type="number" inputmode="decimal" min="1" max="1000000" step=".01" required placeholder="कुल रकम"></label>
-   <label class="hd-label">डाउन पेमेंट ₹<input id="hd-advance" type="number" inputmode="decimal" min="0" max="1000000" step=".01" value="0" required></label>
+   <label class="hd-label">सामान की अनुमानित नकद कीमत ₹<input id="hd-amount" type="number" inputmode="decimal" min="1" max="1000000" step=".01" required placeholder="कुल रकम"></label>
+   <label class="hd-label">एडवांस ₹ (20% अनिवार्य)<input id="hd-advance" type="number" inputmode="numeric" min="0" max="1000000" step="1" required><small id="hd-min-advance">20% अनिवार्य</small></label>
   </div><div><h2 style="font-size:15px;margin:4px 0">पसंदीदा अवधि चुनें</h2><div class="hd-plans" role="group" aria-label="किस्त की अवधि">
-   <label class="hd-plan"><input type="radio" name="hd-days" value="90"><div><span>3 महीने</span><strong id="hd-90">—</strong><small>रोज / 90 दिन</small></div></label>
-   <label class="hd-plan"><input type="radio" name="hd-days" value="120"><div><span>4 महीने</span><strong id="hd-120">—</strong><small>रोज / 120 दिन</small></div></label>
-   <label class="hd-plan"><input type="radio" name="hd-days" value="180" checked><div><span>6 महीने</span><strong id="hd-180">—</strong><small>रोज / 180 दिन</small></div></label>
-  </div><div class="hd-summary" id="hd-summary" aria-live="polite">रकम डालते ही रोज की तीनों किस्तें दिखेंगी।</div><p class="hd-note">यह आपकी भरी कीमत पर अनुमान है। वास्तविक कीमत, अतिरिक्त शुल्क (यदि हों) और उपलब्धता कंपनी की पुष्टि के बाद तय होंगे।</p></div>
+   <label class="hd-plan"><input type="radio" name="hd-days" value="90"><div><span>3 महीने</span><strong id="hd-90">—</strong><small>रोज · 9% फ्लैट</small></div></label>
+   <label class="hd-plan"><input type="radio" name="hd-days" value="120"><div><span>4 महीने</span><strong id="hd-120">—</strong><small>रोज · 12% फ्लैट</small></div></label>
+   <label class="hd-plan"><input type="radio" name="hd-days" value="180" checked><div><span>6 महीने</span><strong id="hd-180">—</strong><small>रोज · 18% फ्लैट</small></div></label>
+  </div><div class="hd-summary" id="hd-summary" aria-live="polite">रकम डालते ही रोज की तीनों किस्तें दिखेंगी।</div><p class="hd-note">20% न्यूनतम एडवांस के बाद बची नकद कीमत पर 3% प्रति माह फ्लैट। रोज की किस्त पूरे रुपये में और अंतिम किस्त शेष रकम के अनुसार। वास्तविक बिक्री मूल्य और उपलब्धता कंपनी की पुष्टि के बाद तय होंगे।</p></div>
   <label class="hd-label">मॉडल / अन्य जानकारी (वैकल्पिक)<textarea id="hd-details" maxlength="300" placeholder="कंपनी, साइज या खास जरूरत"></textarea></label></div>
   <div class="hd-contact"><h2>संपर्क की जानकारी</h2><div class="hd-fields"><label class="hd-label">आपका नाम<input id="hd-name" required minlength="2" maxlength="100" autocomplete="name" placeholder="पूरा नाम"></label><label class="hd-label">मोबाइल नंबर<input id="hd-mobile" type="tel" required pattern="[6-9][0-9]{9}" maxlength="10" inputmode="numeric" autocomplete="tel-national" placeholder="10 अंक"></label><label class="hd-label hd-full">मोहल्ला / क्षेत्र<input id="hd-area" required minlength="2" maxlength="180" autocomplete="address-level3" placeholder="जैसे वेल्सलीगंज, मिर्जापुर"></label></div>
    <p class="hd-note">सामान तय होने पर: आधार की मास्क्ड कॉपी, एक भरा हुआ सिक्योरिटी चेक, दो फोटो और हस्ताक्षरित एग्रीमेंट। अभी कोई दस्तावेज अपलोड नहीं करना है।</p>
@@ -66,5 +66,5 @@
 <a href="customer-account.html"><span aria-hidden="true">♙</span>Account</a>
 </nav>
 <script type="module" src="home-service.js?v=2"></script>
-<script type="module" src="emi-demand-home.mjs?v=1"></script>
+<script type="module" src="emi-demand-home.mjs?v=2"></script>
 </body></html>

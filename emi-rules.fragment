@@ -7,6 +7,17 @@ function emiAssigned(uid){return request.auth!=null && request.auth.uid==uid && 
 function emiInt(n){return n is int && n>=0 && n<=100000000;}
 function emiText(s,n){return s is string && s.size()<=n;}
 function emiDays(n){return n in [90,120,180];}
+function emiFlatRate(days){return days==90?9:days==120?12:18;}
+function emiFlatBase(cash,advance,days){
+ return emiDays(days) && emiInt(cash) && cash>0 && emiInt(advance) && advance%100==0
+  && advance*5>=cash && advance<cash && cash*100+(cash-advance)*emiFlatRate(days)<=10000000000;
+}
+function emiFlat(cash,advance,days,total){
+ let value=cash*100+(cash-advance)*emiFlatRate(days);
+ return emiFlatBase(cash,advance,days) && emiInt(total) && total%100==0
+  && total*100>=value && (total-100)*100<value;
+}
+
 function emiPrice(p,d){return d==90?p.prices.p90:d==120?p.prices.p120:p.prices.p180;}
 function emiProduct(id){return get(/databases/$(database)/documents/mhsEmiCatalogV1/$(id)).data;}
 function emiAcc(id){return get(/databases/$(database)/documents/mhsEmiAccountV1/$(id)).data;}
@@ -30,8 +41,8 @@ match /mhsEmiCatalogV1/{id}{
    && emiInt(d.cash) && d.cash>0 && emiInt(d.down)
    && d.prices.keys().hasOnly(['p90','p120','p180'])
    && emiInt(d.prices.p90) && emiInt(d.prices.p120) && emiInt(d.prices.p180)
-   && d.prices.p90>=d.cash && d.prices.p120>=d.cash && d.prices.p180>=d.cash
-   && d.prices.p90-d.down>=90 && d.prices.p120-d.down>=120 && d.prices.p180-d.down>=180
+   && (d.down-100)*5<d.cash
+   && emiFlat(d.cash,d.down,90,d.prices.p90) && emiFlat(d.cash,d.down,120,d.prices.p120) && emiFlat(d.cash,d.down,180,d.prices.p180)
    && emiText(d.photo,350000) && (d.photo=='' || d.photo.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$'))
    && d.active is bool && (!d.active || d.photo!='') && d.updatedAt==request.time;
  }
@@ -49,9 +60,9 @@ match /mhsEmiApplicationV1/{id}{
  allow read: if emiAdmin() || emiMine(resource.data.customerUid);
  function validApplication(d){
   let p=emiProduct(d.productId);
-  return d.keys().hasOnly(['customerUid','productId','productName','cashPrice','days','advance','total','job','address','status','createdAt'])
+  return d.keys().hasOnly(['customerUid','productId','productName','cashPrice','days','advance','total','pricingVersion','job','address','status','createdAt'])
     && emiCustomer(d.customerUid) && p.active==true && d.productName==p.name && d.cashPrice==p.cash
-    && emiDays(d.days) && emiInt(d.advance) && d.advance>=p.down && d.total==emiPrice(p,d.days) && d.total-d.advance>=d.days
+    && d.pricingVersion==2 && emiFlat(d.cashPrice,d.advance,d.days,d.total)
     && emiText(d.job,120) && emiText(d.address,500) && d.status=='pending' && d.createdAt==request.time;
  }
  allow create: if request.auth!=null && (emiAdmin() || request.auth.uid==request.resource.data.customerUid) && validApplication(request.resource.data);
@@ -64,9 +75,9 @@ match /mhsEmiAccountV1/{id}{
  allow read: if emiAdmin() || emiMine(resource.data.customerUid) || emiAssigned(resource.data.staffUid);
  function createAccount(d){
    let a=emiAppAfter(id);
-   return d.keys().hasOnly(['customerUid','customerName','customerMobile','address','productId','productName','cashPrice','days','advance','total','paid','startDay','staffUid','staffName','lastReceiptId','docs','createdAt','updatedAt'])
+   return d.keys().hasOnly(['customerUid','customerName','customerMobile','address','productId','productName','cashPrice','days','advance','total','pricingVersion','paid','startDay','staffUid','staffName','lastReceiptId','docs','createdAt','updatedAt'])
    && a.status=='approved' && d.customerUid==a.customerUid && d.productId==a.productId && d.productName==a.productName && d.cashPrice==a.cashPrice
-   && d.days==a.days && d.advance==a.advance && d.total==a.total && d.paid==a.advance
+   && d.days==a.days && d.advance==a.advance && d.total==a.total && d.paid==a.advance && d.get('pricingVersion',1)==a.get('pricingVersion',1)
    && emiText(d.customerName,100) && emiText(d.customerMobile,30) && emiText(d.address,500) && emiText(d.staffUid,128) && emiText(d.staffName,100) && (d.staffUid=='' || emiStaff(d.staffUid))
    && d.startDay is int && d.startDay>20000 && d.startDay<50000
    && d.docs.keys().hasOnly(['identity','cheque','photos','agreement']) && d.docs.identity==true && d.docs.cheque==true && d.docs.photos==true && d.docs.agreement==true
