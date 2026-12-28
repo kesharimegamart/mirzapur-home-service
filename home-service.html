@@ -1,14 +1,14 @@
 <!doctype html>
 <html lang="hi">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#a71935">
 <meta name="description" content="Mirzapur Home Service — सामान चुनें और रोज की किस्त देखें।">
 <title>Mirzapur Home Service</title>
 <link rel="icon" href="mhs-brand-red.svg">
 <link rel="stylesheet" href="service-switch.css?v=2">
 <link rel="stylesheet" href="home-service.css?v=3">
-<link rel="stylesheet" href="emi-demand.css?v=5">
+<link rel="stylesheet" href="emi-demand.css?v=6">
 <link rel="stylesheet" href="mhs-home-photo-atlas.css?v=1">
 </head>
 <body>
@@ -29,7 +29,7 @@
    <label class="hd-plan"><input type="radio" name="hd-days" value="120"><div><span>4 महीने</span><strong id="hd-120">—</strong><small>रोज की किस्त</small></div></label>
    <label class="hd-plan"><input type="radio" name="hd-days" value="180" checked><div><span>6 महीने</span><strong id="hd-180">—</strong><small>रोज की किस्त</small></div></label>
   </div><div class="hd-summary" id="hd-summary" aria-live="polite">रकम डालते ही रोज की तीनों किस्तें दिखेंगी।</div><details class="hd-terms"><summary>नियम एवं शर्तें</summary><p>20% न्यूनतम एडवांस के बाद बची नकद कीमत पर 3% प्रति माह फ्लैट (3/4/6 महीने: 9/12/18%)। 30 दिन का महीना, दैनिक किस्त पूरे रुपये में ऊपर राउंड होगी और अंतिम किस्त शेष रकम के अनुसार होगी। यह सामान की किस्त बिक्री है, नकद ऋण नहीं। वास्तविक कीमत, उपलब्धता और अंतिम समझौते की पुष्टि कंपनी करेगी।</p></details></div>
-</div><details class="request"><summary>सामान की रिक्वेस्ट भेजें</summary>  <label class="hd-label">मॉडल / अन्य जानकारी (वैकल्पिक)<textarea id="hd-details" maxlength="300" placeholder="कंपनी, साइज या खास जरूरत"></textarea></label>
+</div><details class="request"><summary>आगे बढ़ें · अपनी रिक्वेस्ट</summary>  <label class="hd-label">मॉडल / अन्य जानकारी (वैकल्पिक)<textarea id="hd-details" maxlength="300" placeholder="कंपनी, साइज या खास जरूरत"></textarea></label>
   <div class="hd-contact"><h2>संपर्क की जानकारी</h2><div class="hd-fields"><label class="hd-label">आपका नाम<input id="hd-name" required minlength="2" maxlength="100" autocomplete="name" placeholder="पूरा नाम"></label><label class="hd-label">मोबाइल नंबर<input id="hd-mobile" type="tel" required pattern="[6-9][0-9]{9}" maxlength="10" inputmode="numeric" autocomplete="tel-national" placeholder="10 अंक"></label><label class="hd-label hd-full">मोहल्ला / क्षेत्र<input id="hd-area" required minlength="2" maxlength="180" autocomplete="address-level3" placeholder="जैसे वेल्सलीगंज, मिर्जापुर"></label></div>
    <p class="hd-note">सामान तय होने पर: आधार की मास्क्ड कॉपी, एक भरा हुआ सिक्योरिटी चेक, दो फोटो और हस्ताक्षरित एग्रीमेंट। अभी कोई दस्तावेज अपलोड नहीं करना है।</p>
    <label class="hd-consent"><input type="checkbox" id="hd-consent" required><span>मैंने अनुमानित कीमत और नियम देख लिए हैं और अपनी रिक्वेस्ट व संपर्क जानकारी कंपनी को भेजने की सहमति देता/देती हूँ।</span></label>
@@ -39,10 +39,9 @@
 </section>
 
 <section class="hs-catalog-preview"><div class="hd-title-line"><h2>उपलब्ध सामान</h2><a href="installments.html">सभी देखें ›</a></div><div id="homeCatalog" class="hd-catalog" aria-live="polite"><p class="hd-note">सामान लोड हो रहे हैं…</p></div></section>
-<section class="hs-how"><h2>सामान कैसे मिलेगा?</h2><div class="hd-steps"><div><b>1</b><span>सामान और किस्त चुनें</span></div><div><b>2</b><span>कंपनी से कीमत की पुष्टि</span></div><div><b>3</b><span>दस्तावेज और एडवांस के बाद डिलीवरी</span></div></div></section>
-<div class="hs-more"><a href="./">Catering &amp; Events</a><details><summary>टीम लॉगिन</summary><a href="installment-staff.html">Agent Login</a><a href="installment-admin.html">Admin Login</a></details><a href="tel:+918810916070">संपर्क करें</a></div>
+<details class="hs-how"><summary>सामान कैसे मिलेगा?</summary><ol class="hd-process"><li>सामान और किस्त चुनें</li><li>कंपनी से कीमत की पुष्टि</li><li>दस्तावेज और एडवांस के बाद डिलीवरी</li></ol></details>
+<footer class="hs-utility"><div class="hs-utility-links"><a href="./">Catering &amp; Events</a><a href="tel:+918810916070">संपर्क करें</a></div><div class="hs-utility-links"><details><summary>टीम लॉगिन</summary><div class="team-links"><a href="installment-staff.html">Agent Login</a><a href="installment-admin.html">Admin Login</a></div></details><a href="policies.html#privacy">Privacy Policy</a></div></footer>
 </main>
-<footer class="hs-foot"><div class="hs-wrap"><strong>Mirzapur Home Service</strong><a href="policies.html#privacy">Privacy Policy</a></div></footer>
 <nav class="hs-bottom" aria-label="Quick navigation">
 <a href="home-service.html" aria-current="page"><span aria-hidden="true">⌂</span>होम</a>
 
@@ -50,5 +49,5 @@
 <a href="installments.html?tab=account"><span>₹</span>मेरी किस्तें</a><a href="customer-account.html?from=emi-account"><span aria-hidden="true">♙</span>प्रोफाइल</a>
 </nav>
 
-<script type="module" src="emi-demand-home.mjs?v=5"></script>
+<script type="module" src="emi-demand-home.mjs?v=6"></script>
 </body></html>

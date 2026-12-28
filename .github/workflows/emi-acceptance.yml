@@ -19,7 +19,19 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - run: node emi-model.test.mjs && node emi-demand.test.mjs && node emi-functions.test.mjs && node --check emi-functions/index.mjs && node --check emi-demand-home.mjs && node --check emi-ui.mjs && node --check emi-data.mjs
+      - run: node emi-customer-picker.test.mjs && node emi-model.test.mjs && node emi-demand.test.mjs && node emi-functions.test.mjs && node --check emi-functions/index.mjs && node --check emi-demand-home.mjs && node --check emi-ui.mjs && node --check emi-data.mjs
       - run: npm install --no-audit --no-fund
       - run: npm install --prefix emi-functions --no-audit --no-fund
       - run: npx firebase emulators:exec --only firestore --project demo-mhs-emi --config firebase.testing.json "node tools/emi-rules.test.mjs && GCLOUD_PROJECT=demo-mhs-emi node emi-functions/integration.test.mjs"
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/emi-mobile" --no-save playwright
+          "$RUNNER_TEMP/emi-mobile/node_modules/.bin/playwright" install --with-deps chromium
+      - run: NODE_PATH="$RUNNER_TEMP/emi-mobile/node_modules" node tools/emi-mobile-smoke.cjs

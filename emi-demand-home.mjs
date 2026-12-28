@@ -23,7 +23,17 @@ function pick(name){
 }
 document.querySelectorAll('[data-pick]').forEach(el=>el.onclick=()=>pick(el.dataset.pick));
 $('item').oninput=()=>document.querySelectorAll('[data-pick]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.pick===$('item').value)));
-document.getElementById('custom').onclick=()=>{requestPanel.open=true;form.scrollIntoView();$('item').focus({preventScroll:true})};
+document.getElementById('custom').onclick=()=>{form.scrollIntoView();$('item').focus({preventScroll:true})};
+const requestSummary=requestPanel.querySelector('summary');
+requestSummary.addEventListener('click',event=>{
+ if(requestPanel.open)return;
+ for(const key of ['item','amount','advance']){
+  if(!$(key).reportValidity()){event.preventDefault();$(key).focus();return;}
+ }
+ try{demandEstimate($('amount').value,$('advance').value,selected());}
+ catch(e){event.preventDefault();$('summary').textContent=e.message;$('advance').focus();return;}
+});
+requestPanel.addEventListener('toggle',()=>{if(requestPanel.open&&document.activeElement===requestSummary)requestSummary.scrollIntoView({block:'start',behavior:'smooth'});});
 setMin();estimate();$('amount').addEventListener('input',()=>{setMin(true);estimate();});form.addEventListener('input',estimate);form.addEventListener('change',estimate);
 onAuthStateChanged(auth,async user=>{const gen=++authGeneration;profile=null;activeUid='';ready=false;$('submit').disabled=true;
  try{if(user){const s=await getDocFromServer(doc(db,'customers',user.uid));if(gen!==authGeneration)return;const p=s.data();if(p&&(p.accountStatus||'active')==='active'){profile=p;activeUid=user.uid;if(!$('name').value)$('name').value=String(p.name||'').slice(0,100);if(!$('mobile').value)$('mobile').value=String(p.mobile||p.phone||'').replace(/^\+91/,'').replace(/\D/g,'').slice(-10);if(!$('area').value)$('area').value=String(p.deliveryAddress?.area||p.area||'').slice(0,180);}}if(gen!==authGeneration)return;ready=true;const accountLink=document.getElementById('homeAccount');if(accountLink){accountLink.textContent=profile?'लॉगआउट':'Customer Login';accountLink.href=profile?'#':'customer-account.html?from=emi-account';accountLink.onclick=profile?async e=>{e.preventDefault();await signOut(auth);location.reload()}:null;}$('login-note').textContent=profile?'Customer ID जुड़ी है।':'नई मांग भेजने के लिए पहले Customer Login करें।';$('submit').textContent=profile?'मेरी रिक्वेस्ट भेजें':'लॉगिन करके रिक्वेस्ट भेजें';}catch(e){if(gen!==authGeneration)return;setStatus('खाता जाँच नहीं सका। इंटरनेट जाँचकर पेज दोबारा खोलें।',true);}finally{if(gen===authGeneration)$('submit').disabled=false;}});
