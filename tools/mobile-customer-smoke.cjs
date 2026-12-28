@@ -83,6 +83,12 @@ const sdk=(defaults)=>`
  assert.equal(await page.locator('.home-quick > :is(a,button)').count(),6);
  assert.equal(await page.locator('.member-cta').getAttribute('href'),'payment-request.html');
  assert.equal(await page.locator('#mobileNav').evaluate(e=>getComputedStyle(e).position),width<=650?'fixed':'static');
+ if(width<=650){
+  const bar=await page.locator('#mobileNav').boundingBox();
+  assert.ok(bar.height>=50 && bar.height<=75 && Math.abs(bar.y+bar.height-page.viewportSize().height)<2,JSON.stringify(bar));
+  await page.locator('#quickService').click({trial:true,timeout:3000});
+  await page.locator('.member-cta').click({trial:true,timeout:3000});
+ }
  await check('customer dashboard red theme');
  await page.unroute(accountPreview);
  if(width===390){

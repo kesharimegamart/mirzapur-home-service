@@ -58,7 +58,7 @@ body.mhs-page-profile .mobile-nav .nav-symbol svg{width:22px;height:22px}
  body.mhs-page-profile > header{padding:9px 12px!important}
  body.mhs-page-profile main{margin:10px auto 20px!important;padding:0 11px!important}
  body.mhs-page-profile:has(#accountPanel:not(.hide)){padding-bottom:calc(65px + env(safe-area-inset-bottom,0px))}
- body.mhs-page-profile #accountPanel:not(.hide) .mobile-nav{position:fixed;bottom:0;left:0;right:0;z-index:40;margin:0!important;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;padding:4px 5px calc(4px + env(safe-area-inset-bottom,0px));border:0;border-top:1px solid #e3cba5;border-radius:14px 14px 0 0;background:#fffdf7;box-shadow:0 -4px 18px #65112315}
+ body.mhs-page-profile #accountPanel:not(.hide) .mobile-nav{position:fixed;top:auto;height:calc(61px + env(safe-area-inset-bottom,0px));bottom:0;left:0;right:0;z-index:40;margin:0!important;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;padding:4px 5px calc(4px + env(safe-area-inset-bottom,0px));border:0;border-top:1px solid #e3cba5;border-radius:14px 14px 0 0;background:#fffdf7;box-shadow:0 -4px 18px #65112315}
  body.mhs-page-profile .mobile-nav button{min-height:52px;font-size:10px;padding:3px 1px;gap:3px;color:#67444b}
  body.mhs-page-profile .mobile-nav button[aria-pressed=true]{background:#fbe9d5;color:#a71935}
  body.mhs-page-profile .account-footer{margin-bottom:10px!important}
