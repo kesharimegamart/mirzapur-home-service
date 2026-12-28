@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#a71935">
-<meta name="description" content="Mirzapur Home Service — local shop delivery, shopping and monthly plans.">
+<meta name="description" content="Mirzapur Home Service — सामान चुनें और रोज की किस्त देखें।">
 <title>Mirzapur Home Service</title>
 <link rel="icon" href="mhs-brand-red.svg">
 <link rel="stylesheet" href="service-switch.css?v=2">
 <link rel="stylesheet" href="home-service.css?v=3">
-<link rel="stylesheet" href="emi-demand.css?v=4">
+<link rel="stylesheet" href="emi-demand.css?v=5">
 <link rel="stylesheet" href="mhs-home-photo-atlas.css?v=1">
 </head>
 <body>
@@ -16,40 +16,39 @@
 <a class="hs-brand" href="home-service.html"><img src="mhs-brand-red.svg" alt="" width="39" height="39"><span>MIRZAPUR<small>HOME SERVICE</small></span></a>
 <a class="hs-login" id="homeAccount" href="customer-account.html?from=emi-account">Customer Login</a>
 </div></header>
-<div class="service-switch" role="navigation" aria-label="Service navigation"><div class="service-switch-inner"><a class="service-tab" href="./">Catering &amp; Events</a><a class="service-tab" href="home-service.html" aria-current="page">Home Service</a></div></div>
 <main class="hs-wrap hs-main">
 <section class="hs-demand" id="installment-request" aria-labelledby="hd-title">
- <div class="hs-demand-hero"><h1 id="hd-title">अपनी पसंद का सामान आसान किस्तों पर</h1><p>3, 4 या 6 महीने · अपनी जरूरत बताएं</p></div>
- <form id="hd-form">
-  <div class="hd-section"><h2>आपको क्या चाहिए?</h2><div class="hd-fields">
+ <div class="hs-demand-hero"><h1 id="hd-title">अपना सामान<br>आसान किस्तों पर</h1><p>3, 4 या 6 महीने</p></div>
+ <div class="choices"><h2>क्या चाहिए?</h2><div class="picks"><button type="button" data-pick="सिलाई मशीन"><i></i>सिलाई मशीन</button><button type="button" data-pick="फ्रिज"><i></i>फ्रिज</button><button type="button" data-pick="इन्वर्टर"><i></i>इन्वर्टर</button><button type="button" data-pick="वॉटर प्यूरीफायर"><i></i>वॉटर प्यूरीफायर</button></div><button id="custom" type="button">＋ अपना सामान बताएं</button></div><form id="hd-form">
+  <div class="hd-section"><h2>रोज की किस्त देखें</h2><div class="hd-fields">
    <label class="hd-label hd-full">सामान का नाम<input id="hd-item" required minlength="2" maxlength="100" placeholder="जैसे सिलाई मशीन, फ्रिज, इन्वर्टर" autocomplete="off"></label>
-   <label class="hd-label">सामान की अनुमानित नकद कीमत ₹<input id="hd-amount" type="number" inputmode="decimal" min="1" max="1000000" step=".01" required placeholder="कुल रकम"></label>
-   <label class="hd-label">एडवांस ₹ (20% अनिवार्य)<input id="hd-advance" type="number" inputmode="numeric" min="0" max="1000000" step="1" required><small id="hd-min-advance">20% अनिवार्य</small></label>
+   <label class="hd-label">नकद कीमत ₹<input id="hd-amount" type="number" inputmode="decimal" min="1" max="1000000" step=".01" required placeholder="कुल रकम"></label>
+   <label class="hd-label">एडवांस ₹<input id="hd-advance" type="number" inputmode="numeric" min="0" max="1000000" step="1" required><small id="hd-min-advance">न्यूनतम 20%</small></label>
   </div><div><h2 style="font-size:15px;margin:4px 0">पसंदीदा अवधि चुनें</h2><div class="hd-plans" role="group" aria-label="किस्त की अवधि">
    <label class="hd-plan"><input type="radio" name="hd-days" value="90"><div><span>3 महीने</span><strong id="hd-90">—</strong><small>रोज की किस्त</small></div></label>
    <label class="hd-plan"><input type="radio" name="hd-days" value="120"><div><span>4 महीने</span><strong id="hd-120">—</strong><small>रोज की किस्त</small></div></label>
    <label class="hd-plan"><input type="radio" name="hd-days" value="180" checked><div><span>6 महीने</span><strong id="hd-180">—</strong><small>रोज की किस्त</small></div></label>
   </div><div class="hd-summary" id="hd-summary" aria-live="polite">रकम डालते ही रोज की तीनों किस्तें दिखेंगी।</div><details class="hd-terms"><summary>नियम एवं शर्तें</summary><p>20% न्यूनतम एडवांस के बाद बची नकद कीमत पर 3% प्रति माह फ्लैट (3/4/6 महीने: 9/12/18%)। 30 दिन का महीना, दैनिक किस्त पूरे रुपये में ऊपर राउंड होगी और अंतिम किस्त शेष रकम के अनुसार होगी। यह सामान की किस्त बिक्री है, नकद ऋण नहीं। वास्तविक कीमत, उपलब्धता और अंतिम समझौते की पुष्टि कंपनी करेगी।</p></details></div>
-  <label class="hd-label">मॉडल / अन्य जानकारी (वैकल्पिक)<textarea id="hd-details" maxlength="300" placeholder="कंपनी, साइज या खास जरूरत"></textarea></label></div>
+</div><details class="request"><summary>सामान की रिक्वेस्ट भेजें</summary>  <label class="hd-label">मॉडल / अन्य जानकारी (वैकल्पिक)<textarea id="hd-details" maxlength="300" placeholder="कंपनी, साइज या खास जरूरत"></textarea></label>
   <div class="hd-contact"><h2>संपर्क की जानकारी</h2><div class="hd-fields"><label class="hd-label">आपका नाम<input id="hd-name" required minlength="2" maxlength="100" autocomplete="name" placeholder="पूरा नाम"></label><label class="hd-label">मोबाइल नंबर<input id="hd-mobile" type="tel" required pattern="[6-9][0-9]{9}" maxlength="10" inputmode="numeric" autocomplete="tel-national" placeholder="10 अंक"></label><label class="hd-label hd-full">मोहल्ला / क्षेत्र<input id="hd-area" required minlength="2" maxlength="180" autocomplete="address-level3" placeholder="जैसे वेल्सलीगंज, मिर्जापुर"></label></div>
    <p class="hd-note">सामान तय होने पर: आधार की मास्क्ड कॉपी, एक भरा हुआ सिक्योरिटी चेक, दो फोटो और हस्ताक्षरित एग्रीमेंट। अभी कोई दस्तावेज अपलोड नहीं करना है।</p>
    <label class="hd-consent"><input type="checkbox" id="hd-consent" required><span>मैंने अनुमानित कीमत और नियम देख लिए हैं और अपनी रिक्वेस्ट व संपर्क जानकारी कंपनी को भेजने की सहमति देता/देती हूँ।</span></label>
    <p class="hd-login-note" id="hd-login-note">भेजने के लिए अपना Customer Account इस्तेमाल करें।</p><button type="submit" class="hd-submit" id="hd-submit">मेरी रिक्वेस्ट भेजें</button><div class="hd-status" id="hd-status" role="status" aria-live="polite"></div><div class="hd-actions"><a href="installments.html">उपलब्ध सामान देखें ›</a><a href="installments.html?tab=account">मेरी रिक्वेस्ट / किस्तें ›</a></div>
   </div>
- </form>
+ </details></form>
 </section>
 
 <section class="hs-catalog-preview"><div class="hd-title-line"><h2>उपलब्ध सामान</h2><a href="installments.html">सभी देखें ›</a></div><div id="homeCatalog" class="hd-catalog" aria-live="polite"><p class="hd-note">सामान लोड हो रहे हैं…</p></div></section>
 <section class="hs-how"><h2>सामान कैसे मिलेगा?</h2><div class="hd-steps"><div><b>1</b><span>सामान और किस्त चुनें</span></div><div><b>2</b><span>कंपनी से कीमत की पुष्टि</span></div><div><b>3</b><span>दस्तावेज और एडवांस के बाद डिलीवरी</span></div></div></section>
-<div class="hs-more"><a href="installment-staff.html">Agent Login</a><a href="installment-admin.html">Admin Login</a><a href="tel:+918810916070">संपर्क करें</a></div>
+<div class="hs-more"><a href="./">Catering &amp; Events</a><details><summary>टीम लॉगिन</summary><a href="installment-staff.html">Agent Login</a><a href="installment-admin.html">Admin Login</a></details><a href="tel:+918810916070">संपर्क करें</a></div>
 </main>
 <footer class="hs-foot"><div class="hs-wrap"><strong>Mirzapur Home Service</strong><a href="policies.html#privacy">Privacy Policy</a></div></footer>
 <nav class="hs-bottom" aria-label="Quick navigation">
 <a href="home-service.html" aria-current="page"><span aria-hidden="true">⌂</span>होम</a>
 
-<a href="installments.html"><span aria-hidden="true">▤</span>किस्तें</a>
-<a href="installments.html?tab=account"><span aria-hidden="true">♙</span>खाता</a>
+<a href="installments.html"><span aria-hidden="true">▤</span>सामान</a>
+<a href="installments.html?tab=account"><span>₹</span>मेरी किस्तें</a><a href="customer-account.html?from=emi-account"><span aria-hidden="true">♙</span>प्रोफाइल</a>
 </nav>
 
-<script type="module" src="emi-demand-home.mjs?v=4"></script>
+<script type="module" src="emi-demand-home.mjs?v=5"></script>
 </body></html>
