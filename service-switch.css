@@ -1,0 +1,19 @@
+/* Shared customer navigation. No booking or authentication changes. */
+:root{--service-red:#a71935;--service-deep:#651123;--service-gold:#d8b56b;--service-cream:#fff9f5}
+.service-switch{background:#fff6e8;border-bottom:1px solid #e9d3b0;padding:8px 0}
+.service-switch-inner{width:min(100%,1180px);margin:auto;padding:0 22px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;box-sizing:border-box}
+.service-switch .service-tab{display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none!important;text-align:center;min-height:46px;padding:8px 10px;border:1px solid #a71935;border-radius:10px;color:#80162e;background:#fffaf2;font:750 15px/1.2 system-ui,sans-serif;box-sizing:border-box}
+.service-switch .service-tab[aria-current="page"]{background:#a71935;color:#fff;border-color:#a71935}
+.service-switch .service-tab:focus-visible{outline:3px solid #b98025;outline-offset:2px}
+.service-switch .service-tab svg{width:19px;height:19px;flex-shrink:0}
+.customer-home .customer-top{background:linear-gradient(105deg,#651123,#981932);color:#fff;border-bottom:1px solid #d8b56b}
+.customer-home .customer-top .brand,.customer-home .customer-top .brand small,.customer-home .customer-top>.wrap>.nav>a,.customer-home .customer-top .customer-team-login{color:#fff!important}
+.customer-home .customer-top .brand small{color:#f5d99b!important}
+.customer-home .customer-top .brand img{background:#fff6e8;border-radius:50%;padding:2px}
+.customer-home .customer-top .customer-team-login{font-size:12px;text-decoration:none;font-weight:700;white-space:nowrap;padding:8px 0}
+.customer-home .customer-top .mobile-nav summary{border:1px solid #e4c382;background:#7b1329;color:#fff}
+@media(min-width:901px){.customer-home .customer-top .customer-team-login{display:none}}
+@media(max-width:700px){.service-switch-inner{padding:0 12px;gap:6px}.service-switch .service-tab{min-height:44px;font-size:13px;gap:5px;padding:8px 5px}.service-switch .service-tab svg{width:17px;height:17px}.customer-home .customer-top .wrap{gap:7px}.customer-home .customer-top .brand{gap:7px;min-width:0}.customer-home .customer-top .brand img{width:34px;height:34px}.customer-home .customer-top .brand span{font-size:13px;white-space:normal}.customer-home .customer-top .brand small{font-size:8px;letter-spacing:.65px}.customer-home .customer-top .mobile-nav summary{padding:8px;min-height:40px}.customer-home .customer-top .mobile-nav summary span{display:none}.customer-home .customer-top .customer-team-login{font-size:11px}}
+@media(max-width:360px){.customer-home .customer-top .brand span{font-size:12px}.customer-home .customer-top .brand small{font-size:7.8px}.customer-home .customer-top .customer-team-login{font-size:10px}}
+
+@media(min-width:701px) and (max-width:900px){.customer-home .customer-top .nav{display:none}.customer-home .customer-top .mobile-nav{display:block;position:relative}.customer-home .customer-top .mobile-nav summary{list-style:none;display:flex;align-items:center;gap:8px;border-radius:9px;padding:10px 13px;font-size:13px;cursor:pointer}.customer-home .customer-top .mobile-nav nav{position:absolute;right:0;top:46px;min-width:190px;background:white;padding:8px;border:1px solid #dfc7aa;border-radius:12px;box-shadow:0 8px 20px #65112322}.customer-home .customer-top .mobile-nav nav a{display:block;padding:11px;color:#3d2027;font-size:14px}}
