@@ -1,74 +1,46 @@
 <!doctype html>
 <html lang="hi">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#a71935">
-<meta name="description" content="Mirzapur Home Service — home services, local delivery, parent care enquiries and Shubh Aarambh shop subscription.">
+<meta name="description" content="Mirzapur Home Service — local shop delivery, shopping and monthly plans.">
 <title>Mirzapur Home Service</title>
 <link rel="icon" href="events-logo.svg?v=4">
-<link rel="stylesheet" href="service-switch.css?v=1">
-<link rel="stylesheet" href="home-service.css?v=1">
+<link rel="stylesheet" href="service-switch.css?v=2">
+<link rel="stylesheet" href="home-service.css?v=2">
+<link rel="stylesheet" href="mhs-home-photo-atlas.css?v=1">
 </head>
 <body>
-<header class="hs-header">
-  <div class="hs-wrap hs-head-inner">
-    <a class="hs-brand" href="home-service.html" aria-label="Mirzapur Home Service"><img src="events-logo.svg?v=4" alt="" width="39" height="39"><span>MIRZAPUR<small>HOME SERVICE</small></span></a>
-    <a class="hs-team" href="event-admin.html">Team Login</a>
-  </div>
-</header>
+<header class="hs-header"><div class="hs-wrap hs-head-inner">
+<a class="hs-brand" href="home-service.html"><img src="events-logo.svg?v=4" alt="" width="39" height="39"><span>MIRZAPUR<small>HOME SERVICE</small></span></a>
+<a class="hs-login" href="login.html">Customer Login</a>
+</div></header>
 <div class="service-switch" role="navigation" aria-label="Service navigation"><div class="service-switch-inner"><a class="service-tab" href="./">Catering &amp; Events</a><a class="service-tab" href="home-service.html" aria-current="page">Home Service</a></div></div>
 <main class="hs-wrap hs-main">
-  <h1 class="hs-title">What do you need?</h1>
-  <section class="hs-grid" aria-label="Service enquiries">
-    <a class="hs-card" href="#request" data-service="Electrician"><div class="hs-photo electric" aria-hidden="true"></div><div class="hs-card-info"><strong>Electrician</strong><small>बिजली का काम</small></div></a>
-    <a class="hs-card" href="#request" data-service="Plumber"><div class="hs-photo plumbing" aria-hidden="true"></div><div class="hs-card-info"><strong>Plumber</strong><small>पानी और पाइप</small></div></a>
-    <a class="hs-card" href="#request" data-service="AC Service"><div class="hs-photo ac" aria-hidden="true"></div><div class="hs-card-info"><strong>AC Service</strong><small>सर्विस व मेंटेनेंस</small></div></a>
-    <a class="hs-card" href="#request" data-service="Home Cleaning"><div class="hs-photo cleaning" aria-hidden="true"></div><div class="hs-card-info"><strong>Home Cleaning</strong><small>घर की सफाई</small></div></a>
-    <a class="hs-card" href="#request" data-service="Parent Care"><div class="hs-photo care" aria-hidden="true"></div><div class="hs-card-info"><strong>Parent Care</strong><small>बुजुर्गों की गैर-चिकित्सीय सहायता</small></div></a>
-    <a class="hs-card" href="#shubh" data-service="Shubh Aarambh"><div class="hs-photo shubh" aria-hidden="true"></div><div class="hs-card-info"><strong>शुभ आरंभ</strong><small class="hs-price">₹599 / महीना</small></div></a>
-  </section>
-  <details id="shubh" class="hs-shubh">
-    <summary>शुभ आरंभ · दुकान सेवा पैकेज <span>₹599</span></summary>
-    <ul>
-      <li>नींबू-मिर्च — सप्ताह में दो बार</li>
-      <li>ताजी फूल माला — रोजाना</li>
-      <li>खुले पूजा के फूल — रोजाना</li>
-      <li>बेलपत्र — हर सोमवार</li>
-      <li>गुलाब — हर शुक्रवार</li>
-    </ul>
-    <p>मासिक एडवांस सदस्यता। उपलब्धता की पुष्टि के बाद शुरू होगी।</p>
-    <a class="hs-primary" data-service="Shubh Aarambh" href="#request">पैकेज की पूछताछ</a>
-  </details>
-  <section class="hs-old" aria-label="Existing Home Service">
-    <a href="legacy-home.html#single-delivery"><span>Local Delivery<small>अपनी दुकान से सामान मंगाएँ</small></span><b aria-hidden="true">›</b></a>
-    <a href="legacy-home.html#plans"><span>Delivery Membership<small>मौजूदा प्लान देखें</small></span><b aria-hidden="true">›</b></a>
-    <a href="shopping.html"><span>Online Shopping<small>सामान और ऑफर</small></span><b aria-hidden="true">›</b></a>
-    <a href="legacy-home.html"><span>सभी डिलीवरी सुविधाएँ<small>खाता, सेवाएँ व ऑर्डर</small></span><b aria-hidden="true">›</b></a>
-  </section>
-  <section class="hs-request" id="request" aria-labelledby="request-title">
-    <h2 id="request-title">Request Service</h2>
-    <p>अपनी जरूरत बताएं। उपलब्धता, शुल्क और समय की पुष्टि फोन या WhatsApp पर होगी।</p>
-    <form id="serviceEnquiry">
-      <div class="hs-fields">
-        <label class="hs-field">सर्विस चुनें
-          <select id="serviceChoice" name="service" required>
-            <option value="">सर्विस चुनें</option><option>Electrician</option><option>Plumber</option><option>AC Service</option><option>Home Cleaning</option><option>Parent Care</option><option>Shubh Aarambh</option><option>Other Home Service</option>
-          </select>
-        </label>
-        <label class="hs-field">आपका नाम<input name="name" autocomplete="name" required maxlength="80"></label>
-        <label class="hs-field full">इलाका / दुकान का पता<input name="area" autocomplete="street-address" required maxlength="160" placeholder="मिर्जापुर में अपना इलाका लिखें"></label>
-        <label class="hs-field full">क्या काम करवाना है?<textarea name="details" maxlength="500" rows="3" placeholder="काम या पैकेज की जानकारी लिखें"></textarea></label>
-      </div>
-      <div class="hs-contact">
-        <button type="submit">WhatsApp पर पूछताछ</button>
-        <a class="hs-primary" href="tel:+918810916070">Call करें</a>
-      </div>
-    </form>
-    <noscript><p>WhatsApp फॉर्म के लिए JavaScript चालू करें या 8810916070 पर कॉल करें।</p></noscript>
-  </section>
+<section class="hs-hero"><div class="hero-text"><h1>आपकी दुकान,<br>आपके घर तक</h1><a class="hs-button" href="local-shops.html?shop=custom">Book Delivery</a></div><img src="home-delivery.webp" alt="ग्रोसरी डिलीवरी" width="600" height="450" fetchpriority="high"></section>
+<section class="hs-actions" aria-label="Home Service">
+<a href="legacy-home.html#single-delivery"><span class="mhs-photo-atlas mhs-photo-cart" aria-hidden="true"></span><div><strong>Single Delivery</strong><small>किसी भी दुकान से मंगाएं</small></div></a>
+<a href="shopping.html"><span class="mhs-photo-atlas mhs-photo-pantry" aria-hidden="true"></span><div><strong>Online Shopping</strong><small>सामान और ऑफर</small></div></a>
+<a href="local-shops.html"><span class="mhs-photo-atlas mhs-photo-shop" aria-hidden="true"></span><div><strong>Local Shops</strong><small>अपनी पसंद की दुकान</small></div></a>
+<a href="orders.html"><span class="order-art" aria-hidden="true">▤</span><div><strong>My Orders</strong><small>ऑर्डर का स्टेटस</small></div></a>
+</section>
+<section id="monthly-plans" class="hs-membership">
+<div class="hs-membership-head"><div><h2>MHS Monthly Membership</h2><p>डिलीवरी पर बचत</p></div><a href="legacy-home.html#plans">View Plans ›</a></div>
+<div id="deliveryPlans" class="hs-plans" aria-live="polite"></div>
+<p id="deliveryStatus" class="hs-status" role="status">प्लान लोड हो रहे हैं…</p>
+</section>
+<section id="customPackages" class="hs-custom" hidden><div class="hs-section-heading"><h2>Monthly Packages</h2></div><div id="customPackageList" class="hs-package-grid"></div></section>
+<section class="hs-categories"><div class="hs-section-heading"><h2>Shop by Category</h2><a href="shopping.html">View all ›</a></div>
+<div class="hs-cat-grid"><a href="shopping.html?category=%E0%A4%95%E0%A4%BF%E0%A4%B0%E0%A4%BE%E0%A4%A8%E0%A4%BE"><span class="mhs-photo-atlas mhs-photo-pantry"></span>किराना</a><a href="shopping.html?category=%E0%A4%AB%E0%A4%B2%20%E0%A4%8F%E0%A4%B5%E0%A4%82%20%E0%A4%B8%E0%A4%AC%E0%A5%8D%E0%A4%9C%E0%A4%BF%E0%A4%AF%E0%A4%BE%E0%A4%82"><span class="mhs-photo-atlas mhs-photo-produce"></span>फल-सब्जियां</a><a href="shopping.html?category=%E0%A4%A6%E0%A5%82%E0%A4%A7%20%E0%A4%8F%E0%A4%B5%E0%A4%82%20%E0%A4%A1%E0%A5%87%E0%A4%AF%E0%A4%B0%E0%A5%80"><span class="cat-symbol">🥛</span>डेयरी</a><a href="shopping.html"><span class="cat-symbol">✏️</span>स्टेशनरी</a></div>
+</section>
+<div class="hs-more"><a href="legacy-home.html">Home Service की सभी सुविधाएँ ›</a><a href="tel:+918810916070">संपर्क करें</a></div>
 </main>
-<footer class="hs-foot"><div class="hs-wrap"><strong>Mirzapur Home Service</strong><a href="policies.html#privacy">Privacy Policy</a><a href="login.html">Customer Login</a></div></footer>
-<script src="home-service.js?v=1" defer></script>
-</body>
-</html>
+<footer class="hs-foot"><div class="hs-wrap"><strong>Mirzapur Home Service</strong><a href="policies.html#privacy">Privacy Policy</a></div></footer>
+<nav class="hs-bottom" aria-label="Quick navigation">
+<a href="home-service.html" aria-current="page"><span aria-hidden="true">⌂</span>Home</a>
+<a href="legacy-home.html#single-delivery"><span aria-hidden="true">▣</span>Delivery</a>
+<a href="shopping.html"><span aria-hidden="true">🛒</span>Shopping</a>
+<a href="login.html"><span aria-hidden="true">♙</span>Account</a>
+</nav>
+<script type="module" src="home-service.js?v=2"></script>
+</body></html>

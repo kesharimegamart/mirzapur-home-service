@@ -20,8 +20,8 @@ const sdk=(defaults)=>`
  export const doc=(db,col,id)=>db.col?{col:db.col,id:col||'test-booking'}:{col,id};
  const ist=new Date(Date.now()+19800000),bookDay=new Date(Date.UTC(ist.getUTCFullYear(),ist.getUTCMonth()+1,15)).toISOString().slice(0,10);
  const occupied=[{id:'mango_'+bookDay+'_morning',booked:true,bookingId:'fixture-existing-booking'}];
- export const getDocsFromServer=async q=>({metadata:{fromCache:false},docs:(q.col==='eventVenues'?venues:q.col==='eventBookings'?records:q.col==='eventStaffBookings'?staffRecords:q.col==='eventSlots'?occupied:[]).map(v=>({id:v.id,data:()=>v}))});
- const value=q=>q.col==="eventSessions"&&q.id==="fixture-user"?{login:123}:q.col==='businessSettings'?{whatsappEnabled:true,serviceWhatsApp:'918810916070'}:q.col==='admins'&&!agent?{active:true}:q.col==='eventTeam'&&agent?team:q.col==='cateringConfig'&&(q.id==='public'||admin&&!agent)?configs[q.id]:undefined;
+ export const getDocsFromServer=async q=>({metadata:{fromCache:false},docs:(q.col==='eventVenues'?venues:q.col==='eventBookings'?records:q.col==='eventStaffBookings'?staffRecords:q.col==='eventSlots'?occupied:q.col==='homeServicePackages'?[{id:'fixture-live',name:'Test Custom Package',price:599,validityDays:30,items:[{name:'Test Item',quantity:'1',day:'Monday'}],active:true},{id:'fixture-inactive',name:'Hidden Package',price:100,validityDays:30,items:[{name:'Item',quantity:'1',day:'Monday'}],active:false}]:[]).map(v=>({id:v.id,data:()=>v}))});
+ const value=q=>q.col==="eventSessions"&&q.id==="fixture-user"?{login:123}:q.col==='businessSettings'?{whatsappEnabled:true,serviceWhatsApp:'918810916070',plans:[{id:'monthly',name:'Test Delivery Plan',price:399,days:30,services:6}]}:q.col==='admins'&&!agent?{active:true}:q.col==='eventTeam'&&agent?team:q.col==='cateringConfig'&&(q.id==='public'||admin&&!agent)?configs[q.id]:undefined;
  export const getDocFromServer=async q=>({exists:()=>value(q)!==undefined,data:()=>value(q),metadata:{fromCache:false}});
  export const onSnapshot=(q,...args)=>{const cb=args.find(x=>typeof x==='function');((q.col==="eventSessions"||q.col==="eventTeam")&&q.id==='fixture-user'?getDocFromServer(q):getDocsFromServer(q)).then(cb);return ()=>{}};
  export const serverTimestamp=()=>null;
@@ -85,15 +85,17 @@ const sdk=(defaults)=>`
  // The unified service switch must work in both directions without crowding the venue home.
  await page.locator('.service-switch a[href="home-service.html"]').click();
  await page.waitForURL('**/home-service.html');
- assert.equal(await page.locator('.hs-card').count(),6);
+ assert.equal(await page.locator('.hs-actions a').count(),4);
+ assert.equal(await page.locator('.hs-login').innerText(),'Customer Login');
+ assert.equal(await page.locator('.hs-login').getAttribute('href'),'login.html');
  assert.equal(await page.locator('.service-switch a[aria-current="page"]').innerText(),'Home Service');
- await check('home service');
- await page.locator('[data-service="AC Service"]').click();
- assert.equal(await page.locator('#serviceChoice').inputValue(),'AC Service');
- await page.locator('[data-service="Shubh Aarambh"]').first().click();
- assert.equal(await page.locator('#serviceChoice').inputValue(),'Shubh Aarambh');
- assert.ok(await page.locator('#shubh').evaluate(e=>e.open));
- await check('home service package and enquiry');
+ await page.locator('#deliveryPlans .hs-plan').first().waitFor();
+ assert.match(await page.locator('#deliveryPlans').innerText(),/Test Delivery Plan/);
+ await page.locator('#customPackageList .hs-package').first().waitFor();
+ assert.equal(await page.locator('#customPackageList .hs-package').count(),1);
+ assert.match(await page.locator('#customPackageList').innerText(),/Test Custom Package/);
+ assert.ok(!(await page.locator('#customPackageList').innerText()).includes('Hidden Package'));
+ await check('home service packages');
  await page.locator('.service-switch a[href="./"]').click();
  await page.waitForURL('http://mhs.local/');
  await page.getByText('₹60,000',{exact:false}).waitFor();

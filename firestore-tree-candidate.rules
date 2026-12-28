@@ -1115,6 +1115,40 @@ match /memberOffers/{id} {
     && request.resource.data.sender==request.auth.uid && request.resource.data.at==request.time
     && request.resource.data.image is bytes && request.resource.data.image.size()>0 && request.resource.data.image.size()<=300000;
  }
+ match /homeServicePackages/{id} {
+  function validItem(i) {
+   return i is map && i.keys().hasAll(['name','quantity','day']) && i.keys().hasOnly(['name','quantity','day'])
+    && i.name is string && i.name.size()>0 && i.name.size()<=100
+    && i.quantity is string && i.quantity.size()>0 && i.quantity.size()<=60
+    && i.day is string && i.day.size()>0 && i.day.size()<=100;
+  }
+  function validPackage(d) {
+   return d.keys().hasAll(['name','price','validityDays','items','active','revision','createdAt','updatedAt'])
+    && d.keys().hasOnly(['name','price','validityDays','items','active','revision','createdAt','updatedAt'])
+    && d.name is string && d.name.size()>0 && d.name.size()<=100
+    && d.price is int && d.price>=1 && d.price<=1000000
+    && d.validityDays is int && d.validityDays>=1 && d.validityDays<=365
+    && d.items is list && d.items.size()>=1 && d.items.size()<=12
+    && validItem(d.items[0])
+    && (d.items.size()<2 || validItem(d.items[1]))
+    && (d.items.size()<3 || validItem(d.items[2]))
+    && (d.items.size()<4 || validItem(d.items[3]))
+    && (d.items.size()<5 || validItem(d.items[4]))
+    && (d.items.size()<6 || validItem(d.items[5]))
+    && (d.items.size()<7 || validItem(d.items[6]))
+    && (d.items.size()<8 || validItem(d.items[7]))
+    && (d.items.size()<9 || validItem(d.items[8]))
+    && (d.items.size()<10 || validItem(d.items[9]))
+    && (d.items.size()<11 || validItem(d.items[10]))
+    && (d.items.size()<12 || validItem(d.items[11]))
+    && d.active is bool && d.revision is int && d.revision>=1
+    && d.createdAt is timestamp && d.updatedAt==request.time;
+  }
+  allow get,list: if isAdmin() || resource.data.active==true;
+  allow create: if isAdmin() && validPackage(request.resource.data) && request.resource.data.createdAt==request.time && request.resource.data.revision==1;
+  allow update: if isAdmin() && validPackage(request.resource.data) && request.resource.data.createdAt==resource.data.createdAt && request.resource.data.revision==resource.data.revision+1;
+  allow delete: if false;
+ }
  match /{document=**}{allow read,write: if false;}
  }
 }
