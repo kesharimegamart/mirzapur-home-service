@@ -59,6 +59,28 @@ const sdk=(defaults)=>`
  const dim=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.right>innerWidth+1&&getComputedStyle(e).position!=='fixed'&&!e.closest('.media')}).slice(0,4).map(e=>e.id||e.className||e.tagName)}));
  assert.ok(dim.scroll<=dim.width+1,name+' '+width+' overflow '+JSON.stringify(dim));assert.equal(errors.length,0,name+' '+width+' '+errors.join(';'));
  };
+ // Render the real account markup using mock visible states; no customer data or login required.
+ const accountPreview='http://mhs.local/login.html?theme-preview=1';
+ await page.route(accountPreview,route=>route.fulfill({contentType:'text/html',body:fs.readFileSync(path.join(root,'login.html'),'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'')}));
+ await page.goto(accountPreview,{waitUntil:'load'});
+ await page.evaluate(()=>{document.getElementById('accountLoader').hidden=true;document.getElementById('loginPanel').classList.remove('hide')});
+ assert.equal(await page.locator('.mhs-account-brand img').getAttribute('src'),'events-logo.svg?v=4');
+ assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'),'#a71935');
+ assert.match(await page.locator('header').evaluate(e=>getComputedStyle(e).backgroundImage),/rgb\(101, 17, 35\)/);
+ await check('customer login red theme');
+ await page.evaluate(()=>{
+   document.getElementById('loginPanel').classList.add('hide');document.getElementById('accountPanel').classList.remove('hide');
+   document.getElementById('customerGreeting').textContent='नमस्ते, Test Customer Name';
+   document.getElementById('customerDisplayId').textContent='MHS-TEST';
+   document.getElementById('customerNoticeReopen').hidden=false;document.getElementById('customerPushOffer').hidden=false;document.getElementById('homePlan').textContent='No active plan';
+   for(const sel of ['#requestPanel','#validitySummary','#referralPanel','#paymentHistory','#serviceHistory','#accountDetails','#addressPanel','#accountTools']){const el=document.querySelector(sel);if(el)(['#validitySummary','#paymentHistory','#serviceHistory'].includes(sel)?el.closest('.dash-card'):el)?.classList.add('tab-off');}
+   const nav=document.getElementById('mobileNav');for(const label of ['Home','Service','Plan','Referral','History','Profile']){const b=document.createElement('button');b.setAttribute('aria-pressed',String(label==='Home'));const i=document.createElement('span');i.className='nav-symbol';i.textContent='⌂';b.append(i,label);nav.append(b);}
+ });
+ assert.match(await page.locator('.customer-hero').evaluate(e=>getComputedStyle(e).backgroundImage),/rgb\(101, 17, 35\)/);
+ assert.equal(await page.locator('#customerPushEnable').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(167, 25, 53)');
+ assert.equal(await page.locator('#accountPanel').evaluate(e=>getComputedStyle(e).paddingLeft),'0px');
+ await check('customer dashboard red theme');
+ await page.unroute(accountPreview);
  if(width===390){
   // First paint remains usable even if the catalogue module and banner images fail.
   const blockModule='**/events-home.mjs?*',blockImages='**/*-mobile.webp';

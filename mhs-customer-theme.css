@@ -1,0 +1,47 @@
+/* Mirzapur Home Service — shared catering-aligned palette and responsive account shell. */
+:root{--mhs-brand:#a71935;--mhs-brand-deep:#651123;--mhs-brand-gold:#d8b56b;--mhs-brand-cream:#fff7e9;--mhs-brand-line:#e9d3b0}
+html{width:100%;min-height:100%;color-scheme:light}
+body{min-width:0}
+body.mhs-premium{background:var(--mhs-brand-cream);color:#3d2027}
+body.mhs-premium>header:not(.brand-header){background:linear-gradient(105deg,#651123,#981932)!important;border-bottom:1px solid #d8b56b}
+body.mhs-premium>header a{color:#fff5df}
+body.mhs-premium>header h1,body.mhs-premium>header h2{color:#fff}
+body.mhs-page-profile{background:#fff7e9!important}
+body.mhs-page-profile>header{padding:10px 14px!important}
+.mhs-account-head{max-width:690px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.mhs-account-brand{display:flex;align-items:center;gap:9px;text-decoration:none;text-align:left;min-width:0}
+.mhs-account-brand img{width:40px;height:40px;flex:none;display:block;border:1px solid #e1bf76;border-radius:11px;object-fit:contain}
+.mhs-account-brand span{display:block;color:#fff;font:850 17px/1.1 system-ui,sans-serif;letter-spacing:.25px}
+.mhs-account-brand small{display:block;color:#f5d99b;font:750 10px/1.25 system-ui,sans-serif;letter-spacing:1.5px;margin-top:4px}
+.mhs-account-home{flex:none;text-decoration:none;color:#fff!important;border:1px solid #e5c78b;border-radius:8px;padding:8px 11px;font-weight:700;font-size:12px;min-height:36px;display:grid;place-items:center}
+body.mhs-page-profile main{width:100%;max-width:690px;padding:0 13px!important;margin:12px auto 24px!important;min-width:0}
+body.mhs-page-profile #accountPanel{padding:0!important;margin:0!important;box-shadow:none!important;background:transparent!important;border:0!important}
+body.mhs-page-profile #loginPanel,body.mhs-page-profile #resetPanel{background:#fffdf7!important;border:1px solid #e9d3b0!important;border-radius:14px!important;padding:17px!important;margin:10px 0!important;box-shadow:0 3px 12px #6511230b!important}
+body.mhs-page-profile #loginButton,body.mhs-page-profile #resetButton,body.mhs-page-profile #changeButton,body.mhs-page-profile #sendService{background:#a71935}
+body.mhs-page-profile .customer-hero{background:radial-gradient(circle at 97% -13%,#ffffff13 0 55px,transparent 56px),linear-gradient(115deg,#651123,#a71935)!important;border:1px solid #9a2440;border-radius:14px;padding:14px!important;margin:0 0 10px!important;box-shadow:0 4px 12px #65112312}
+body.mhs-page-profile .hero-person{gap:9px;align-items:center}
+body.mhs-page-profile .hero-person-text{min-width:0}
+body.mhs-page-profile .customer-hero h2{font-size:clamp(17px,4.7vw,23px);line-height:1.32;font-weight:780;margin:3px 0;overflow-wrap:anywhere}
+body.mhs-page-profile .customer-hero .eyebrow{font-size:10px;color:#f5d99b;letter-spacing:.7px}
+body.mhs-page-profile .customer-hero p{font-size:12px;line-height:1.4;color:#fff8ee}
+body.mhs-page-profile .customer-hero .hero-tagline{margin-top:9px!important}
+body.mhs-page-profile .customer-avatar{width:40px;height:40px;flex:0 0 40px}
+body.mhs-page-profile .hero-refresh{width:36px;height:36px;min-width:36px;flex:none;display:grid;place-items:center;color:#951934;background:#fff8eb}
+body.mhs-page-profile .hero-refresh[hidden]{display:none}
+body.mhs-page-profile .mobile-nav{background:#fffdf7;border:1px solid #e9d3b0;gap:2px;padding:4px;margin:0 0 10px;grid-template-columns:repeat(6,minmax(0,1fr))}
+body.mhs-page-profile .mobile-nav button{color:#694049;font-size:10px;min-height:48px;padding:4px 1px;gap:4px}
+body.mhs-page-profile .mobile-nav button[aria-pressed=true]{color:#951934;background:#f8e4ce}
+body.mhs-page-profile .mobile-nav .nav-symbol{font-size:18px}
+body.mhs-page-profile .membership,body.mhs-page-profile .dash-card,body.mhs-page-profile #accountDetails,body.mhs-page-profile .refbox,body.mhs-page-profile .dash-tile{border-color:#e9d3b0!important;background:#fffdf8;border-radius:13px!important}
+body.mhs-page-profile .membership{padding:13px}
+body.mhs-page-profile .membership h3{color:#951934}
+body.mhs-page-profile #customerPushOffer{background:#fffdf8!important;border-color:#e9d3b0!important;margin:0 0 10px!important;padding:12px!important}
+body.mhs-page-profile #customerPushOffer p{font-size:13px;line-height:1.45;margin:0 0 6px!important}
+body.mhs-page-profile #customerPushOfferStatus:empty{display:none}
+body.mhs-page-profile #customerPushOffer button{margin:4px 4px 0 0!important;padding:8px 10px!important;min-height:40px;font-size:12px;line-height:1.2}
+body.mhs-page-profile #customerPushEnable{background:#a71935!important}
+body.mhs-page-profile #customerPushLater{color:#951934!important}
+body.mhs-page-profile .home-quick>a,body.mhs-page-profile .home-quick>button{min-height:64px;border-color:#e9d3b0}
+body.mhs-page-profile .dash-grid{gap:8px}
+body.mhs-page-profile .mhs-register-entry a{background:#a71935!important;border-color:#a71935!important;color:#fff!important}
+@media(max-width:360px){body.mhs-page-profile main{padding:0 9px!important}.mhs-account-brand span{font-size:15px}.mhs-account-brand small{font-size:9px}.mhs-account-brand img{width:36px;height:36px}.mhs-account-home{padding:7px 9px}.hero-person{gap:6px!important}body.mhs-page-profile .customer-hero{padding:11px!important}body.mhs-page-profile .hero-refresh{width:32px;height:32px;min-width:32px}body.mhs-page-profile .customer-avatar{width:35px;height:35px;flex-basis:35px}body.mhs-page-profile .mobile-nav button{font-size:9px}}
