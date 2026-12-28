@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {collectionRow,validPayment,deliveryQuote} from './emi-functions/shared.mjs';
+const q=deliveryQuote({cash:600000,days:180,advance:120000});
+const a={customerUid:'private',customerName:'Test',customerMobile:'9000000000',address:'Mirzapur',productName:'Machine',cashPrice:600000,total:q.total,advance:q.advance,paid:q.advance,days:q.days,startDay:21000,pricingVersion:2,lastReceiptId:'r1',docs:{private:true}};
+const view=collectionRow('id',a,null,21002);
+assert.deepEqual(Object.keys(view).sort(),['id','customerName','mobile','area','productName','daily','amountDue','overdue','todayDue','paidToday','collector','lastAmount','closed','revision'].sort());
+assert.equal(view.amountDue,9600);assert.equal(view.overdue,6400);assert.equal(view.todayDue,3200);
+assert.equal(validPayment(a,3200,'r1'),123200);
+assert.throws(()=>validPayment(a,3200,'old'));
+assert.throws(()=>validPayment(a,q.total,'r1'));
+assert.equal(collectionRow('id',{...a,paid:q.total},null,21002),null);
+console.log('PASS shared collection privacy, exact due and stale receipt guards');

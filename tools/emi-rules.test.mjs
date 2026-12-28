@@ -31,11 +31,15 @@ try{
  await assertFails(setDoc(d(U,C.accounts,'a'),account));
  let b=writeBatch(A);b.update(d(A,C.apps,'a'),{status:'approved',reviewedAt:time()});b.set(d(A,C.accounts,'a'),account);b.set(d(A,C.receipts,'r0'),receipt(120000,120000,'owner',true));await assertSucceeds(b.commit());
  await assertSucceeds(getDocs(query(collection(U,C.accounts),where('customerUid','==','customer'))));
- await assertSucceeds(getDocs(query(collection(S,C.accounts),where('staffUid','==','staff'))));
+ await assertFails(getDocs(query(collection(S,C.accounts),where('staffUid','==','staff'))));
+ await assertFails(getDoc(d(S,C.accounts,'a')));
  await assertFails(getDoc(d(O,C.accounts,'a')));await assertFails(getDoc(d(X,C.accounts,'a')));
  await assertFails(updateDoc(d(U,C.accounts,'a'),{paid:686400,updatedAt:time()}));
  await assertFails(updateDoc(d(S,C.accounts,'a'),{paid:686400,updatedAt:time(),lastReceiptId:'fake'}));
- b=writeBatch(S);b.update(d(S,C.accounts,'a'),{paid:124000,lastReceiptId:'r1',updatedAt:time()});b.set(d(S,C.receipts,'r1'),receipt(4000,124000,'staff'));b.set(d(S,C.cash,'staff'),{received:4000,handed:0,lastReceiptId:'r1',lastHandoverId:'',updatedAt:time()});await assertSucceeds(b.commit());
+ b=writeBatch(S);b.update(d(S,C.accounts,'a'),{paid:124000,lastReceiptId:'r1',updatedAt:time()});b.set(d(S,C.receipts,'r1'),receipt(4000,124000,'staff'));b.set(d(S,C.cash,'staff'),{received:4000,handed:0,lastReceiptId:'r1',lastHandoverId:'',updatedAt:time()});await assertFails(b.commit());
+ // Simulate authorized server-side atomic cash posting, then test privacy/owner handover.
+ await env.withSecurityRulesDisabled(async ctx=>{const x=ctx.firestore();const z=writeBatch(x);z.update(d(x,C.accounts,'a'),{paid:124000,lastReceiptId:'r1',updatedAt:time()});z.set(d(x,C.receipts,'r1'),receipt(4000,124000,'staff'));z.set(d(x,C.cash,'staff'),{received:4000,handed:0,lastReceiptId:'r1',lastHandoverId:'',updatedAt:time()});await z.commit();});
+ await assertFails(getDoc(d(S,C.receipts,'r1')));
  await assertFails(updateDoc(d(S,C.receipts,'r1'),{amount:1}));await assertFails(getDoc(d(X,C.receipts,'r1')));
  await assertFails(updateDoc(d(S,C.cash,'staff'),{handed:4000,updatedAt:time()}));
  b=writeBatch(A);b.update(d(A,C.cash,'staff'),{handed:4000,lastHandoverId:'h1',updatedAt:time()});b.set(d(A,'mhsEmiHandoverV1','h1'),{staffUid:'staff',amount:4000,createdAt:time(),recordedBy:'owner'});await assertSucceeds(b.commit());

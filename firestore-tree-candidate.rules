@@ -1223,7 +1223,7 @@ match /mhsEmiApplicationV1/{id}{
     && (request.resource.data.status=='rejected' || (request.resource.data.status=='approved' && getAfter(/databases/$(database)/documents/mhsEmiAccountV1/$(id)).data.customerUid==resource.data.customerUid));
 }
 match /mhsEmiAccountV1/{id}{
- allow read: if emiAdmin() || emiMine(resource.data.customerUid) || emiAssigned(resource.data.staffUid);
+ allow read: if emiAdmin() || emiMine(resource.data.customerUid);
  function createAccount(d){
    let a=emiAppAfter(id);
    return d.keys().hasOnly(['customerUid','customerName','customerMobile','address','productId','productName','cashPrice','days','advance','total','pricingVersion','paid','startDay','staffUid','staffName','lastReceiptId','docs','createdAt','updatedAt'])
@@ -1243,12 +1243,12 @@ match /mhsEmiAccountV1/{id}{
    && !exists(/databases/$(database)/documents/mhsEmiReceiptV1/$(d.lastReceiptId))
    && r.accountId==id && r.amount==d.paid-resource.data.paid && r.paidAfter==d.paid && r.advance==false;
  }
- allow update: if ((emiAdmin() || emiAssigned(resource.data.staffUid)) && payment(request.resource.data))
+ allow update: if (emiAdmin() && payment(request.resource.data))
    || (emiAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['staffUid','staffName','updatedAt'])
     && emiText(request.resource.data.staffUid,128) && emiText(request.resource.data.staffName,100) && (request.resource.data.staffUid=='' || emiStaff(request.resource.data.staffUid)) && request.resource.data.updatedAt==request.time);
 }
 match /mhsEmiReceiptV1/{id}{
- allow read: if emiAdmin() || emiMine(resource.data.customerUid) || emiAssigned(resource.data.collectorUid);
+ allow read: if emiAdmin() || emiMine(resource.data.customerUid);
  function validReceipt(d){
    let after=emiAccAfter(d.accountId);
    return d.keys().hasOnly(['accountId','customerUid','amount','paidAfter','method','reference','collectorUid','collectorName','advance','createdAt'])
@@ -1262,7 +1262,7 @@ match /mhsEmiReceiptV1/{id}{
              && getAfter(/databases/$(database)/documents/mhsEmiCashV1/$(request.auth.uid)).data.lastReceiptId==id))))
     && emiUtrOK(d,id);
  }
- allow create: if request.auth!=null && validReceipt(request.resource.data);
+ allow create: if emiAdmin() && validReceipt(request.resource.data);
 }
 match /mhsEmiUtrV1/{ref}{
  allow read: if emiAdmin();
@@ -1288,10 +1288,9 @@ match /mhsEmiCashV1/{uid}{
     && r.collectorUid==uid && r.method=='cash' && r.advance==false && !exists(/databases/$(database)/documents/mhsEmiReceiptV1/$(d.lastReceiptId));
  }
  function valid(d){return d.keys().hasOnly(['received','handed','lastReceiptId','lastHandoverId','updatedAt']) && emiInt(d.received) && emiInt(d.handed) && d.handed<=d.received && d.updatedAt==request.time;}
- allow create: if valid(request.resource.data) && request.resource.data.lastHandoverId=='' && receiptChange(request.resource.data,0,0);
+ allow create: if false;
  allow update: if valid(request.resource.data) &&
-  ((request.resource.data.lastHandoverId==resource.data.lastHandoverId && receiptChange(request.resource.data,resource.data.received,resource.data.handed))
-   || (emiAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['handed','lastHandoverId','updatedAt'])
+  ((emiAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['handed','lastHandoverId','updatedAt'])
     && !exists(/databases/$(database)/documents/mhsEmiHandoverV1/$(request.resource.data.lastHandoverId))
     && getAfter(/databases/$(database)/documents/mhsEmiHandoverV1/$(request.resource.data.lastHandoverId)).data.staffUid==uid
     && request.resource.data.handed==resource.data.handed+getAfter(/databases/$(database)/documents/mhsEmiHandoverV1/$(request.resource.data.lastHandoverId)).data.amount));
