@@ -60,13 +60,14 @@ const sdk=(defaults)=>`
  assert.ok(dim.scroll<=dim.width+1,name+' '+width+' overflow '+JSON.stringify(dim));assert.equal(errors.length,0,name+' '+width+' '+errors.join(';'));
  };
  // Render the real account markup using mock visible states; no customer data or login required.
- const accountPreview='http://mhs.local/login.html?theme-preview=1';
- await page.route(accountPreview,route=>route.fulfill({contentType:'text/html',body:fs.readFileSync(path.join(root,'login.html'),'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'')}));
+ const accountPreview='http://mhs.local/customer-account.html?theme-preview=1';
+ await page.route(accountPreview,route=>route.fulfill({contentType:'text/html',body:fs.readFileSync(path.join(root,'customer-account.html'),'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'')}));
  await page.goto(accountPreview,{waitUntil:'load'});
  await page.evaluate(()=>{document.getElementById('accountLoader').hidden=true;document.getElementById('loginPanel').classList.remove('hide')});
  assert.equal(await page.locator('.mhs-account-brand img').getAttribute('src'),'events-logo.svg?v=4');
  assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'),'#a71935');
  assert.match(await page.locator('header').evaluate(e=>getComputedStyle(e).backgroundImage),/rgb\(101, 17, 35\)/);
+ assert.equal(await page.locator('#registerLink').evaluate(e=>getComputedStyle(e).color),'rgb(255, 255, 255)');
  await check('customer login red theme');
  await page.evaluate(()=>{
    document.getElementById('loginPanel').classList.add('hide');document.getElementById('accountPanel').classList.remove('hide');
@@ -79,6 +80,9 @@ const sdk=(defaults)=>`
  assert.match(await page.locator('.customer-hero').evaluate(e=>getComputedStyle(e).backgroundImage),/rgb\(101, 17, 35\)/);
  assert.equal(await page.locator('#customerPushEnable').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(167, 25, 53)');
  assert.equal(await page.locator('#accountPanel').evaluate(e=>getComputedStyle(e).paddingLeft),'0px');
+ assert.equal(await page.locator('.home-quick > :is(a,button)').count(),6);
+ assert.equal(await page.locator('.member-cta').getAttribute('href'),'payment-request.html');
+ assert.equal(await page.locator('#mobileNav').evaluate(e=>getComputedStyle(e).position),width<=650?'fixed':'static');
  await check('customer dashboard red theme');
  await page.unroute(accountPreview);
  if(width===390){
@@ -109,7 +113,7 @@ const sdk=(defaults)=>`
  await page.waitForURL('**/home-service.html');
  assert.equal(await page.locator('.hs-actions a').count(),4);
  assert.equal(await page.locator('.hs-login').innerText(),'Customer Login');
- assert.equal(await page.locator('.hs-login').getAttribute('href'),'login.html');
+ assert.equal(await page.locator('.hs-login').getAttribute('href'),'customer-account.html');
  assert.equal(await page.locator('.service-switch a[aria-current="page"]').innerText(),'Home Service');
  await page.locator('#deliveryPlans .hs-plan').first().waitFor();
  assert.match(await page.locator('#deliveryPlans').innerText(),/Test Delivery Plan/);
