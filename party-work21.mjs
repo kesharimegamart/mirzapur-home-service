@@ -393,7 +393,7 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
      const current=(await tx.get(old)).data();
      if(!current||current.void||!owner||current.kind!=='खर्च'||current.bid!==id||current.amount!==r.amount||(await tx.get(lock)).data()?.closed)throw Error('हिसाब बदल गया या बंद है।');
      tx.update(old,{void:true,voidAt:stamp(),voidBy:uid});
-     tx.set(next,{...current,amount:n,mode:mode.value,note:memo,actor:uid,author:name,photo:!!photo,at:stamp()});
+     tx.set(next,{...current,void:false,amount:n,mode:mode.value,note:memo,actor:uid,author:name,photo:!!photo,at:stamp()});
     });
     w.close();if(photo)try{await attach(next,photo)}catch{alert('रकम सेव है। हिसाब में बिल फिर जोड़ें।')}
    });
