@@ -1,4 +1,4 @@
-import {startWork} from './party-work21.mjs?v=30voice';
+import {startWork} from './party-work21.mjs?v=31edit';
 import {startDutyVoice} from './duty-voice30.mjs?v=30';
 let endWork=null,dutyVoice30=null;
 import {serviceDays,datesOf,spanTime,rangeLabel,splitMenus,joinMenus} from './event-days.mjs?v=1';
