@@ -1,6 +1,6 @@
 const {chromium}=require("playwright"),fs=require('fs'),assert=require('assert');
 (async()=>{
-const browser=await chromium.launch({args:['--no-sandbox']});
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
 try{
 for(const owner of [true,false]){
 const page=await browser.newPage({viewport:{width:340,height:700}});page.setDefaultTimeout(2600);
@@ -16,7 +16,13 @@ let f={collection:(_,s)=>s,doc:(s,k)=>s+'/'+(k||'other'),query:s=>s,where:()=>{}
 startWork({f,uid:'u',owner,name:'Test',bookings:()=>[b],today:()=>b.date,home:document.querySelector('#work')});
 },owner);
 let click=name=>page.getByRole('button',{name,exact:true}).last().click();
-await click("Open");await click('✓ पूरा करें');assert.equal(await page.evaluate(()=>store['eventPrep/demo'].tasks.water.state),'working');await click('पूरा होने की पुष्टि करें');assert.equal(await page.evaluate(()=>store['eventPrep/demo'].tasks.water.state),'done');
+await click("Open");
+for(const width of [320,360,390,430]){
+ await page.setViewportSize({width,height:700});
+ const size=await page.locator('dialog.prep-page').evaluate(d=>[d.offsetWidth,d.offsetHeight,d.scrollWidth<=d.clientWidth]);
+ assert.deepEqual(size,[width,700,true]);
+}
+await click('✓ पूरा करें');assert.equal(await page.evaluate(()=>store['eventPrep/demo'].tasks.water.state),'working');await click('पूरा होने की पुष्टि करें');assert.equal(await page.evaluate(()=>store['eventPrep/demo'].tasks.water.state),'done');
 assert.equal(await page.getByText('फिर खोलें',{exact:true}).count(),owner?1:0);
 if(owner){await click('फिर खोलें');await click('दोबारा खोलें');assert.equal(await page.evaluate(()=>store['eventPrep/demo'].tasks.water.state),'pending');await click('हिसाब');await click('खर्च सुधारें');await page.getByPlaceholder('सही रकम').fill('350');await click('सुधार सेव करें');assert(await page.evaluate(()=>store['eventLedger/base'].void&&store['eventLedger/other'].amount===350));assert.equal(await page.evaluate(()=>store['eventLedger/other'].void),false);await page.locator('dialog').first().getByText(/खर्च ₹350/).first().waitFor();}
 console.log('PASS',owner);await page.close()}
