@@ -132,7 +132,7 @@ function printClearance(a,entries){
  '<div style="display:flex;justify-content:space-between;margin-top:16mm;font-size:10pt"><span style="border-top:1px solid;padding-top:5px">ग्राहक के हस्ताक्षर</span><span style="border-top:1px solid;padding-top:5px">अधिकृत हस्ताक्षर एवं मुहर</span></div></article>');
 }
 function printPage(title,body){printDocument(title,body);}
-function calendarSection(a,rr){const ledger=installmentLedger(a,rr),months=[...new Set(ledger.map(r=>monthKey(r.date)))],now=monthKey(day()),initial=months.includes(now)?now:now<months[0]?months[0]:months.at(-1);return {ledger,months,initial,html:card('<div class="em-row"><h3>किस्त कैलेंडर</h3>'+select('महीना','calendarMonth',months.map(k=>[k,monthLabel(k)]),initial)+'</div><div id="accountCalendar"></div>')};}
+function calendarSection(a,rr){const ledger=installmentLedger(a,role==='customer'?rr.map(r=>({...r,collectorName:'भुगतान'})):rr),months=[...new Set(ledger.map(r=>monthKey(r.date)))],now=monthKey(day()),initial=months.includes(now)?now:now<months[0]?months[0]:months.at(-1);return {ledger,months,initial,html:card('<div class="em-row"><h3>किस्त कैलेंडर</h3>'+select('महीना','calendarMonth',months.map(k=>[k,monthLabel(k)]),initial)+'</div><div id="accountCalendar"></div>')};}
 function mountAccountCalendar(c){const draw=()=>{const month=$('calendarMonth').value,items=c.ledger.filter(r=>monthKey(r.date)===month);$('accountCalendar').innerHTML=calendarMarkup(month,items);wireCalendar($('accountCalendar'),items);};$('calendarMonth').onchange=draw;draw();}
 function customerReceiptCard(a,r){
  const label=correctionLabel(r)||(r.advance?'एडवांस':'किस्त भुगतान');
