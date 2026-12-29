@@ -102,6 +102,8 @@ final class PartyBoard {
   List<Map> sorted=new ArrayList<>();for(Object t:tasks.values())if(a.owner||uid.equals(((Map)t).get("uid")))sorted.add((Map)t);
   sorted.sort(Comparator.comparingInt((Map t)->uid.equals(t.get("uid"))?0:1).thenComparing(t->v(t,"name")).thenComparingInt(t->"done".equals(t.get("state"))?1:0).thenComparing(t->v(t,"title")));
   Map<String,List<Map>> groups=new LinkedHashMap<>();for(Map t:sorted)groups.computeIfAbsent(v(t,"uid"),k->new ArrayList<>()).add(t);
+  int working=0;for(Map t:sorted)if("working".equals(t.get("state")))working++;
+  a.text(c,"बाकी "+(sorted.size()-working-count)+"   ·   जारी "+working+"   ·   पूरे "+count,14,a.RED,true);
   for(String id:groups.keySet()){
    List<Map> list=groups.get(id);boolean mine=uid.equals(id),allowed=a.owner||mine;
    int done=0;for(Map t:list)if("done".equals(t.get("state")))done++;
@@ -118,15 +120,16 @@ final class PartyBoard {
     boolean doneNow="done".equals(t.get("state"));
     LinearLayout row=a.band(body);row.setGravity(16);
     if(allowed&&unlocked&&!doneNow&&(a.owner||!"pending".equals(t.get("state")))){CheckBox check=new CheckBox(a);check.setContentDescription(v(t,"title")+" पूरा करें");row.addView(check,a.dp(42),a.dp(48));
-     check.setOnClickListener(x->{check.setChecked(false);save(d.getReference(),null,t,"done",v(t,"note"));});}
+     check.setOnClickListener(x->{check.setChecked(false);change(d,t,"done");});}
     else cell(row,doneNow?"✓":"•",36,doneNow?green:a.RED,null);
-    cell(row,v(t,"title")+("working".equals(t.get("state"))?" · स्वीकार":doneNow?"":" · बाकी"),0,doneNow?green:a.INK,null);
+    cell(row,v(t,"title")+("working".equals(t.get("state"))?" · जारी":doneNow?"":" · बाकी"),0,doneNow?green:a.INK,null);
     if(allowed&&party!=null){
      long sum=0;for(DocumentSnapshot r:a.ops.rows)if(!a.ops.extra(r)&&d.getId().equals(r.get("bid"))&&v(t,"key").equals(r.get("key"))&&"खर्च".equals(r.get("kind"))&&!Boolean.TRUE.equals(r.get("void")))sum+=a.num(r,"amount");
      if(sum>0)cell(row,a.money(sum),75,green,()->a.ops.book(party,t));
-     if(unlocked)cell(row,"＋ ₹",50,a.RED,()->a.ops.entry(party,t,"खर्च")).setContentDescription(v(t,"title")+" खर्च जोड़ें");
-     cell(row,"⋮",38,a.INK,()->{
+     if(unlocked)cell(row,"＋ ₹",46,a.RED,()->a.ops.entry(party,t,"खर्च")).setContentDescription(v(t,"title")+" खर्च जोड़ें");
+     cell(row,"एडिट",57,a.INK,()->{
       PopupMenu m=new PopupMenu(a,row);Menu menu=m.getMenu();
+      if(unlocked&&(a.owner||"working".equals(t.get("state")))&&!doneNow)menu.add("काम पूरा करें · समय और नोट").setOnMenuItemClickListener(i->{change(d,t,"done");return true;});
       menu.add("खर्च और बिल").setOnMenuItemClickListener(i->{a.ops.book(party,t);return true;});
       if(mine&&unlocked&&"pending".equals(t.get("state")))menu.add("स्वीकार करें").setOnMenuItemClickListener(i->{accept(d,Collections.singletonList(t),uid);return true;});
       if(a.owner&&unlocked&&!doneNow)menu.add("जिम्मेदारी बदलें").setOnMenuItemClickListener(i->{a.ops.choose(party,t,Collections.emptyList(),"");return true;});
@@ -170,9 +173,20 @@ final class PartyBoard {
   e.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(limit)});return e;
  }
  void change(DocumentSnapshot d,Map t,String state){
-  EditText note=input("नोट (वैकल्पिक) • खर्च या ग्राहक विवरण न लिखें",200);note.setText(v(t,"note"));
-  new AlertDialog.Builder(a).setTitle(v(t,"title")+" • "+label(state)).setView(note).setNegativeButton("वापस",null)
-   .setPositiveButton("सेव करें",(dialog,which)->save(d.getReference(),null,t,state,a.value(note))).show();
+  LinearLayout pane=a.ops.stack();
+  boolean finish="done".equals(state);
+  a.text(pane,v(t,"name")+" · "+(finish?"सेव करने पर काम पूरा होगा":"खर्च और बिल सुरक्षित रहेंगे"),14,a.MUTE,false);
+  EditText when=input("काम का समय (वैकल्पिक)",16);
+  SimpleDateFormat fmt=new SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.US);fmt.setTimeZone(TimeZone.getTimeZone("Asia/Kolkata"));fmt.setLenient(false);
+  if(finish){a.text(pane,"वास्तविक समय · वर्ष-माह-दिन घंटा:मिनट",13,a.MUTE,false);when.setText(fmt.format(new Date()));pane.addView(when);}
+  EditText note=input("नोट (वैकल्पिक)",200);note.setText(v(t,"note").replaceFirst("^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2} · ",""));pane.addView(note);
+  AlertDialog dialog=new AlertDialog.Builder(a).setTitle(v(t,"title")+" · "+(finish?"पूरा करें":"दोबारा खोलें")).setView(a.ops.scroll(pane)).setNegativeButton("वापस",null).setPositiveButton("सेव करें",null).show();
+  dialog.getButton(-1).setOnClickListener(x->{
+   String prefix="";
+   if(finish){try{String raw=a.value(when);Date dt=fmt.parse(raw);if(!fmt.format(dt).equals(raw)||dt.after(new Date()))throw new Exception();prefix=raw+" · ";}catch(Exception e){when.setError("सही समय लिखें");return;}}
+   String value=prefix+a.value(note);if(value.length()>200){note.setError("नोट छोटा करें");return;}
+   dialog.dismiss();save(d.getReference(),null,t,state,value);
+  });
  }
  void duty(DocumentSnapshot b){
   if(!a.owner){open(b);return;}

@@ -250,8 +250,32 @@ final class Ops {
    a.text(r,"जिम्मेदारी "+s(d,"name")+" · "+("Owner".equals(s(d,"mode"))?"भुगतान Owner":s(d,"mode"))+" · दर्ज "+s(d,"author"),13,a.MUTE,false);
    a.text(r,a.prep.stamp(d.getData())+"  "+s(d,"note"),13,a.MUTE,false);
    if(Boolean.TRUE.equals(d.getBoolean("photo"))&&(a.owner||uid().equals(s(d,"actor"))))a.button(r,"बिल फोटो",()->a.desk.receipt(d,"bill"),false);
+   if(!voided&&a.owner&&!lock&&"खर्च".equals(s(d,"kind")))a.button(r,"खर्च सुधारें",()->correct(d),false);
    if(!voided&&a.owner&&!lock)a.text(r,"गलत एंट्री रद्द करें",14,a.RED,true).setOnClickListener(v->new AlertDialog.Builder(a).setMessage("यह एंट्री हिसाब से हटेगी। रिकॉर्ड रहेगा।").setNegativeButton("वापस",null).setPositiveButton("रद्द करें",(x,i)->a.run("सेव…",()->a.await(d.getReference().update("void",true,"voidBy",uid(),"voidAt",FieldValue.serverTimestamp())),ok->a.status.setVisibility(8))).show());
   }
+ }
+ void correct(DocumentSnapshot old){
+  LinearLayout pane=stack();
+  a.text(pane,s(old,"title")+" · "+money(n(old,"amount"))+" · "+s(old,"name"),16,a.INK,true);
+  EditText amt=a.input(pane,"सही रकम ₹",String.valueOf(n(old,"amount")),2);
+  List<String> modes=Arrays.asList("Owner","कैश","ऑनलाइन","उधार");
+  Spinner method=spinner(pane,modes);method.setSelection(Math.max(0,modes.indexOf(s(old,"mode"))));
+  EditText note=a.input(pane,"विवरण",s(old,"note"),1);
+  a.text(pane,"पुरानी एंट्री और उसका बिल हिस्ट्री में रहेंगे।",13,a.MUTE,false);
+  AlertDialog dlg=new AlertDialog.Builder(a).setTitle("खर्च सुधारें").setView(scroll(pane)).setNegativeButton("वापस",null).setPositiveButton("सुधार सेव करें",null).show();
+  dlg.getButton(-1).setOnClickListener(v->{
+   long amount=a.parse(amt);String memo=a.value(note),mode=method.getSelectedItem().toString();
+   if(amount<1||amount>100000000){amt.setError("रकम जाँचें");return;}
+   if(memo.length()>200||memo.startsWith("[अन्य] ")!=extra(old)){note.setError("विवरण जाँचें");return;}
+   if(amount==n(old,"amount")&&memo.equals(s(old,"note"))&&mode.equals(s(old,"mode"))){dlg.dismiss();return;}
+   String actor=uid();DocumentReference next=col("Ledger").document();
+   Map<String,Object> data=new HashMap<>(old.getData());data.putAll(a.map("amount",amount,"mode",mode,"note",memo,"actor",actor,"author","Owner","at",FieldValue.serverTimestamp(),"photo",false));
+   dlg.dismiss();a.run("सुधार सेव हो रहा है…",()->{a.requireSession();return a.await(a.db.runTransaction(tx->{
+    DocumentSnapshot current=tx.get(old.getReference());
+    if(!old.getData().equals(current.getData()))throw new IllegalStateException("Changed");
+    tx.update(old.getReference(),"void",true,"voidBy",actor,"voidAt",FieldValue.serverTimestamp());tx.set(next,data);return true;
+   }));},ok->a.status.setVisibility(8));
+  });
  }
  void close(DocumentSnapshot b,boolean lock){
   new AlertDialog.Builder(a).setTitle(lock?"हिसाब फिर खोलें?":"पार्टी बंद करें?").setMessage(progress(b)+(lock?"":"\nबिल, बकाया और एडवांस जाँच लें। नया खर्च जोड़ने के लिए फिर खोलना होगा।")).setNegativeButton("वापस",null).setPositiveButton("जारी रखें",(x,i)->a.run("सेव…",()->a.await(col("Closing").document(b.getId()).set(a.map("closed",!lock,"at",FieldValue.serverTimestamp(),"by",uid()))),ok->book(b,null))).show();
@@ -293,7 +317,7 @@ final class Ops {
      if(task==null)a.await(ref.set(data));else a.await(a.db.runTransaction(tx->{
       DocumentReference board=col("Prep").document(b.getId());String key=task.get("key").toString();
       Map old=(Map)tx.get(board).get("tasks."+key);
-      if(old==null||!old.get("uid").equals(task.get("uid")))throw new IllegalStateException("Changed");
+      if(old==null||!old.get("uid").equals(task.get("uid"))||!Objects.equals(old.get("rev"),task.get("rev")))throw new IllegalStateException("Changed");
       if(mark&&!"done".equals(old.get("state"))){
        Map updated=new HashMap(old);updated.putAll(a.map("state","done","by",data.get("actor"),"byName",data.get("author"),"at",FieldValue.serverTimestamp(),"rev",((Number)old.get("rev")).longValue()+1));
        tx.update(board,"tasks."+key,updated,"last",key);
