@@ -10,6 +10,14 @@
 <link rel="stylesheet" href="home-service.css?v=3">
 <link rel="stylesheet" href="emi-demand.css?v=7">
 <link rel="stylesheet" href="mhs-home-photo-atlas.css?v=1">
+<style>
+#emi-team{flex:1;min-width:0}
+#emi-team summary{padding:12px 0;color:#851630;font-size:14px;min-height:44px}
+#emi-team + a{padding:12px 0}
+#emi-team .team-links{display:grid;gap:8px;margin:0 0 10px}
+#emi-team .team-links a{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 14px;min-height:44px;font-size:14px;color:#851630;border:1px solid #e4bdc6;background:#fcecef;border-radius:12px}
+#emi-team .team-links span{font-size:20px}
+</style>
 </head>
 <body class="hs-mobile-shell">
 <header class="hs-header"><div class="hs-wrap hs-head-inner">
@@ -40,7 +48,19 @@
 
 <section class="hs-catalog-preview"><div class="hd-title-line"><h2>उपलब्ध सामान</h2><a href="installments.html">सभी देखें ›</a></div><div id="homeCatalog" class="hd-catalog" aria-live="polite"><p class="hd-note">सामान लोड हो रहे हैं…</p></div></section>
 <details class="hs-how"><summary>सामान कैसे मिलेगा?</summary><ol class="hd-process"><li>सामान और किस्त चुनें</li><li>कंपनी से कीमत की पुष्टि</li><li>दस्तावेज और एडवांस के बाद डिलीवरी</li></ol></details>
-<footer class="hs-utility"><div class="hs-utility-links"><a href="./">Catering &amp; Events</a><a href="tel:+918810916070">संपर्क करें</a></div><div class="hs-utility-links"><details><summary>टीम लॉगिन</summary><div class="team-links"></div></details><a href="policies.html#privacy">Privacy Policy</a></div></footer>
+<footer class="hs-utility">
+ <div class="hs-utility-links"><a href="./">Catering &amp; Events</a><a href="tel:+918810916070">संपर्क करें</a></div>
+ <div class="hs-utility-links">
+  <details id="emi-team">
+   <summary>टीम लॉगिन</summary>
+   <div class="team-links">
+    <a href="installment-admin.html">Admin लॉगिन <span aria-hidden="true">›</span></a>
+    <a href="installment-staff.html">Agent लॉगिन <span aria-hidden="true">›</span></a>
+   </div>
+  </details>
+  <a href="policies.html#privacy">Privacy Policy</a>
+ </div>
+</footer>
 </main>
 <nav class="hs-bottom" aria-label="Quick navigation">
 <a href="installments.html" aria-current="page"><span aria-hidden="true">⌂</span>होम</a>
@@ -49,6 +69,10 @@
 <a href="installments.html?tab=account"><span>₹</span>मेरी किस्तें</a><a href="installments.html?tab=profile"><span aria-hidden="true">♙</span>प्रोफाइल</a>
 </nav>
 
+<script>
+document.getElementById('emi-team').addEventListener('toggle',function(){
+ if(this.open)this.scrollIntoView({block:'nearest'});
+});
+</script>
 <script type="module" src="emi-demand-home.mjs?v=16"></script>
 </body></html>
-

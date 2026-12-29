@@ -40,6 +40,17 @@ const remote={
   assert(b.amount.bottom<=b.nav.top+1&&b.advance.bottom<=b.nav.top+1,'Amount fields below initial visible screen');
   assert(b.picks.right<=w+1,'Product cards overflow');
   if(w===390&&process.env.EMI_SCREENSHOT)await page.screenshot({path:process.env.EMI_SCREENSHOT});
+  const team=page.locator('#emi-team summary');
+  await team.tap();
+  for(const href of ['installment-admin.html','installment-staff.html']){
+   const entry=page.locator('#emi-team a[href="'+href+'"]');
+   await entry.waitFor({state:'visible',timeout:3000});
+   await entry.tap({trial:true});
+   const box=await entry.boundingBox();
+   assert(box.height>=44 && box.x>=0 && box.x+box.width<=w+1 && box.y+box.height<=b.nav.top+1,'Team login hidden at '+w);
+  }
+  await team.tap();
+  await page.locator('.hs-main').evaluate(el=>el.scrollTop=0);
  }
  await page.setViewportSize({width:390,height:650});
  await page.locator('[data-pick="फ्रिज"]').click();await page.locator('#hd-amount').fill('20000');assert.equal(await page.locator('#hd-advance').inputValue(),'4000');assert.match(await page.locator('#hd-180').innerText(),/105/);await page.locator('.request>summary').click();assert(await page.locator('#hd-name').isVisible());assert(await page.locator('.hs-bottom').isVisible());await page.locator('#hd-name').click();await page.setViewportSize({width:390,height:355});assert(!(await page.locator('.hs-bottom').isVisible()),'Keyboard should free navigation space');await page.setViewportSize({width:390,height:650});await page.locator('#hd-name').blur();assert(await page.locator('.hs-bottom').isVisible());await page.locator('#hd-submit').scrollIntoViewIfNeeded();assert(await page.locator('#hd-submit').evaluate(e=>e.getBoundingClientRect().bottom<=document.querySelector('.hs-bottom').getBoundingClientRect().top+1),'Submit covered by navigation');await fits();
