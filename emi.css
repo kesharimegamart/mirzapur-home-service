@@ -76,3 +76,34 @@ html:has(.em-dialog[open]){overflow:hidden}
 }
 
 .calendar-day.early,.calendar-legend .early{background:#ddf3f1;color:#136360}.calendar-day.late,.calendar-legend .late{background:#ffe8e8;color:#92263c}
+
+/* Owner agreement: compact mobile form and a dedicated A4 print, never the dashboard. */
+.em-agreement-box{margin:14px 0;padding:14px;border:1px solid #e1cba0;border-radius:15px;background:#fdf9ed}
+.em-agreement-box h3{font-size:18px;color:var(--red);margin:0 0 8px}.em-agreement-box .em-field{margin:8px 0}
+.em-agreement-box .em-field input{width:100%;min-width:0}.em-agreement-box .em-field span{font-size:13px}
+.em-agreement-box .em-muted{font-size:12px;line-height:1.5}.em-agreement-box .em-split{gap:8px}.em-agreement-box input[type=date]{min-height:44px;padding-inline:7px}
+@media print{
+ @page{size:A4;margin:12mm}
+ #emiPrint.agreement-print{display:block!important;width:100%;font:10pt/1.34 system-ui,"Noto Sans Devanagari",Arial,sans-serif;color:#252121}
+ #emiPrint .agr-doc{width:100%;margin:0;padding:0}
+ #emiPrint .agr-head{text-align:center;background:none;color:#201c1c;padding:0;border-bottom:1px solid #8b243b;margin-bottom:3mm}
+ #emiPrint .agr-head h1{font-size:18pt;margin:0 0 1mm;color:#74182d;letter-spacing:.3px}
+ #emiPrint .agr-head h2{font-size:14pt;margin:1.5mm 0 2mm}
+ #emiPrint .agr-head p{margin:0;font-size:9pt;line-height:1.3}
+ #emiPrint .agr-meta{display:flex;justify-content:space-between;gap:6mm;font-size:9.5pt}
+ #emiPrint .agr-doc h3{font-size:11pt;margin:2.4mm 0 1mm;color:#74182d;break-after:avoid}
+ #emiPrint .agr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid #c7bdb7;border-left:1px solid #c7bdb7}
+ #emiPrint .agr-cell{min-width:0;display:grid;grid-template-columns:minmax(0,46%) minmax(0,54%);border-right:1px solid #c7bdb7;border-bottom:1px solid #c7bdb7;padding:1.3mm 1.6mm;gap:1mm;break-inside:avoid}
+ #emiPrint .agr-cell.full{grid-column:1/-1;grid-template-columns:25mm 1fr}
+ #emiPrint .agr-cell b{overflow-wrap:anywhere;font-weight:650}
+ #emiPrint .agr-cell.important{background:#f5f0e9;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ #emiPrint .agr-checks{display:flex;flex-wrap:wrap;gap:2mm 4mm;margin:1.2mm 0;font-size:9.5pt}
+ #emiPrint .agr-check{font-size:11pt;color:#3c332e}
+ #emiPrint .agr-terms{margin:1mm 0 0;padding-left:5mm;font-size:9.5pt;line-height:1.4}
+ #emiPrint .agr-terms li{margin:0 0 1mm;break-inside:avoid}
+ #emiPrint .agr-accept,#emiPrint .agr-copy{font-size:9.5pt;margin:1.5mm 0;line-height:1.4}
+ #emiPrint .agr-accept{font-weight:700}
+ #emiPrint .agr-sign{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9mm;padding-top:18mm;break-inside:avoid;margin:0 2mm;text-align:center}
+ #emiPrint .agr-sign div{border-top:1px solid #3c332e;padding:1.5mm 0;font-weight:650}
+ #emiPrint .agr-doc footer{text-align:center;color:#665b5a;border-top:1px solid #d9d1cc;padding-top:1.8mm;margin-top:3mm;font-size:8.5pt}
+}
