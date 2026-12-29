@@ -66,8 +66,8 @@ export const emiDeliverV3=onCall(opts,async request=>{
   const c=(await tx.get(ref('customers',customerUid))).data();if(!c||(c.accountStatus||'active')!=='active')throw err('failed-precondition','सक्रिय Customer ID नहीं मिली।');
   let dm;if(demandId){dm=await tx.get(ref('mhsEmiDemandV1',demandId));if(!dm.exists||dm.data().customerUid!==customerUid||dm.data().status==='closed')throw err('failed-precondition','रिक्वेस्ट पहले बंद हो चुकी है।');}
   if(productId!=='custom'){const product=(await tx.get(ref(C.catalog,productId))).data();if(!product||product.name!==productName)throw err('failed-precondition','सामान बदल चुका है।');}
-  if(utr&&(await tx.get(ref(C.handover,'online_v12_'+createHash('sha256').update(utr.replaceAll('-','')).digest('hex')))).exists)throw err('already-exists','यह UTR एजेंट के भुगतान में दर्ज है।');
-  if(utr&&(await tx.get(ref(C.utr,utr))).exists)throw err('already-exists','यह UTR पहले जमा है।');
+  
+  if(utr)await availableBankReference(tx,utr);
   const a={customerUid,customerName:txt(c.name||'Customer',100),customerMobile:txt(c.mobile||c.phone,30),address:address||txt([c.deliveryAddress?.house,c.deliveryAddress?.area,c.deliveryAddress?.address,c.deliveryAddress?.landmark].filter(Boolean).join(', '),500),productId,productName,serial,cashPrice:cash,days:q.days,advance,total:q.total,pricingVersion:PRICING_VERSION,paid:advance,startDay,staffUid:'',staffName:'',lastReceiptId:rr.id,docs:{identity:true,cheque:true,photos:true,agreement:true},createdAt:stamp(),updatedAt:stamp()};
   tx.create(account,a);tx.create(ref(C.accountCosts,id),{cost,extraCost:0,updatedAt:stamp()});
   tx.create(rr,{accountId:id,customerUid,amount:advance,paidAfter:advance,method,reference:utr||'',collectorUid:uid,collectorName:'Owner Admin',advance:true,createdAt:stamp()});
@@ -135,6 +135,7 @@ export const emiAgentLimitV5=onCall(opts,async request=>{
  const audit=ref('mhsEmiAgentLimitLogV1');
  return db.runTransaction(async tx=>{
   await active(tx,owner,'admin');
+  if(request.data?.action==='features')return {officeV6:true};
   if(!(await tx.get(ref('staff',staffUid))).exists)throw err('not-found','एजेंट नहीं मिला।');
   const old=(await tx.get(r)).data()||{};
   if(!change)return {limit:old.limit??null,version:old.version||0};
@@ -167,7 +168,7 @@ export const emiCorrectOfficeV5=onCall(opts,async request=>{
   return {id,amount:result.delta};
  });
 });
-export const emiReverseCashReceiptV5=onCall(opts,async request=>{
+async function reverseReceipt(request,method){
  const owner=uidOf(request),p=request.data||{},originalId=checkId(p.originalId),reason=reasonOf(p.reason);
  const rr=ref(C.receipts,originalId),id=adjustmentId('reverse_v15_',owner,p.token),adj=ref(C.receipts,id);
  return db.runTransaction(async tx=>{
@@ -177,16 +178,20 @@ export const emiReverseCashReceiptV5=onCall(opts,async request=>{
   const ar=ref(C.accounts,checkId(old.accountId)),a=(await tx.get(ar)).data();
   const collector=checkId(old.collectorUid),cashRef=ref(C.cash,collector),c=(await tx.get(cashRef)).data();
   const staffRecord=(await tx.get(ref('staff',collector))).data(),adminRecord=(await tx.get(ref('admins',collector))).data();
+  if(old.method!==method||a?.chequeReturnedAt)throw err('failed-precondition','माध्यम या चेक वापसी का रिकॉर्ड जाँचें।');
   const viaAgent=!!staffRecord&&!adminRecord;
+  if(method==='upi'&&viaAgent)throw err('failed-precondition','UPI कलेक्टर जाँचें।');
   if((!staffRecord&&!adminRecord)||(staffRecord&&adminRecord))throw err('failed-precondition','कलेक्टर की पहचान अलग से मिलाएँ।');
-  let result;try{result=receiptReversal(originalId,old,a,viaAgent?c:null,viaAgent);}catch(e){throw financialError(e);}
+  let result;try{result=receiptReversal(originalId,old,a,viaAgent?c:null,viaAgent,method);}catch(e){throw financialError(e);}
   tx.update(rr,{voidedBy:id,voidedAt:stamp(),voidedByAdmin:owner});
-  tx.create(adj,{accountId:old.accountId,customerUid:old.customerUid,amount:-old.amount,paidAfter:result.paid,method:'cash',reference:'',collectorUid:collector,collectorName:old.collectorName,advance:false,createdAt:stamp(),correctionOf:originalId,correctedBy:owner,reason});
+  tx.create(adj,{accountId:old.accountId,customerUid:old.customerUid,amount:-old.amount,paidAfter:result.paid,method,reference:old.reference||'',collectorUid:collector,collectorName:old.collectorName,advance:false,createdAt:stamp(),correctionOf:originalId,correctedBy:owner,reason});
   tx.update(ar,{paid:result.paid,lastReceiptId:id,updatedAt:stamp()});
   if(viaAgent)tx.update(cashRef,{received:result.received,lastReceiptId:id,updatedAt:stamp()});
   return {id};
  });
-});
+}
+export const emiReverseCashReceiptV5=onCall(opts,request=>reverseReceipt(request,'cash'));
+export const emiReverseUpiV6=onCall(opts,request=>reverseReceipt(request,'upi'));
 // Closed past-day snapshots are immutable. All ordinary payments and reversals
 // are server-timestamped on the actual entry day; older totals cannot be backdated.
 export const emiCloseDayV5=onCall({...opts,timeoutSeconds:120},async request=>{
@@ -207,5 +212,63 @@ export const emiCloseDayV5=onCall({...opts,timeoutSeconds:120},async request=>{
   const snapshot={date,id,...totals,byAgent,closedBy:owner};
   tx.create(r,{...snapshot,closedAt:stamp()});
   return {closed:true,snapshot};
+ });
+});
+
+
+// Server transactions keep lifetime totals separate from per-entry limits.
+const bankKey=code=>'online_v12_'+createHash('sha256').update(code).digest('hex');
+async function availableBankReference(tx,code){
+ const [used,office,claim]=await Promise.all([tx.get(ref(C.utr,code)),tx.get(ref(C.handover,bankKey(code))),tx.get(ref(C.claims,code))]);
+ if(used.exists||office.exists||claim.data()?.status==='pending')throw err('already-exists','बैंक रेफरेंस पहले से दर्ज है या जाँच में है।');
+}
+export const emiOfficeV6=onCall(opts,async request=>{
+ const owner=uidOf(request),p=request.data||{},staffUid=checkId(p.staffUid),amount=integer(p.amount,1),key=token(p.token);
+ if(!['cash','online'].includes(p.mode))throw err('invalid-argument','जमा का तरीका चुनें।');
+ const code=p.mode==='online'?reference(p.reference):'',id=code?bankKey(code):'cash_v12_'+key;
+ const cr=ref(C.cash,staffUid),hr=ref(C.handover,id);
+ return db.runTransaction(async tx=>{
+  await active(tx,owner,'admin');
+  const prior=(await tx.get(hr)).data();
+  if(prior){
+   if(prior.requestId===key&&prior.recordedBy===owner&&prior.staffUid===staffUid&&prior.amount===amount)return {id};
+   throw err('already-exists','जमा पहले दर्ज हो चुकी है।');
+  }
+  const c=(await tx.get(cr)).data();
+  if(!c||c.handed!==p.handed||c.received!==p.received||!Number.isSafeInteger(c.received)||!Number.isSafeInteger(c.handed)||c.handed<0||amount>c.received-c.handed)throw err('failed-precondition','एजेंट का नया हिसाब मिलाएँ।');
+  if(code)await availableBankReference(tx,code);
+  tx.create(hr,{staffUid,amount,recordedBy:owner,requestId:key,createdAt:stamp()});
+  tx.update(cr,{handed:c.handed+amount,lastHandoverId:id,updatedAt:stamp()});
+  return {id};
+ });
+});
+export const emiChequeReturnV6=onCall(opts,async request=>{
+ const owner=uidOf(request),p=request.data||{},id=checkId(p.accountId),ar=ref(C.accounts,id);
+ return db.runTransaction(async tx=>{
+  await active(tx,owner,'admin');
+  const a=(await tx.get(ar)).data();
+  if(!a||a.total!==a.paid||a.docs?.cheque!==true||p.confirmed!==true||a.lastReceiptId!==p.revision)throw err('failed-precondition','पूरा भुगतान और चेक वापसी जाँचें।');
+  if(a.chequeReturnedAt)return {id};
+  const recipient=txt(p.recipient,80,true);
+  tx.create(ref('mhsEmiChequeReturnsV1',id),{accountId:id,recipient,recordedBy:owner,createdAt:stamp()});
+  tx.update(ar,{chequeReturnedAt:stamp(),chequeReceivedBy:recipient,updatedAt:stamp()});
+  return {id};
+ });
+});
+// Correct a mistyped reference without changing a signed price, advance or closed totals.
+export const emiFixReferenceV6=onCall(opts,async request=>{
+ const owner=uidOf(request),p=request.data||{},id=checkId(p.receiptId),code=reference(p.reference),reason=reasonOf(p.reason);
+ const rr=ref(C.receipts,id),audit=ref('mhsEmiReferenceLogV1',lockedId(owner,token(p.token)));
+ return db.runTransaction(async tx=>{
+  await active(tx,owner,'admin');
+  const prior=(await tx.get(audit)).data();
+  if(prior){if(prior.receiptId===id&&prior.code===code&&prior.reason===reason)return {id};throw err('already-exists','रिक्वेस्ट पहले दर्ज है।');}
+  const r=(await tx.get(rr)).data();
+  if(!r||r.method!=='upi'||r.voidedBy||r.correctionOf||r.reference!==p.previous||reference(r.reference)===code)throw err('failed-precondition','मूल UPI रसीद और नया रेफरेंस जाँचें।');
+  await availableBankReference(tx,code);
+  tx.create(ref(C.utr,code),{receiptId:id});
+  tx.create(audit,{receiptId:id,code,previous:r.reference,reason,recordedBy:owner,createdAt:stamp()});
+  tx.update(rr,{reference:code,referenceCorrectedAt:stamp()});
+  return {id};
  });
 });

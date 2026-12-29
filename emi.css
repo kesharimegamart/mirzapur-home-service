@@ -142,3 +142,5 @@ html:has(.em-dialog[open]){overflow:hidden}
 .existing-balance{background:#fff3dc;border:1px solid #f1cf8d;padding:12px;border-radius:14px;margin:12px 0;color:#633718}
 .existing-balance label{display:block;margin:12px 0 0}
 #bankResult{margin:12px 0}#lookupUTR{margin:8px 0 14px}
+
+.em-options{grid-column:1/-1}.em-options p{font-size:14px;color:#68565a;line-height:1.6}.em-options>div,.em-age{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}.em-options a,.em-age button{background:#fff9ef;color:#73152d;border:1px solid #ecdcc7;padding:12px 5px;text-align:center;border-radius:14px;font:600 14px/1.4 system-ui;text-decoration:none}.em-age{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.em-age button{font-size:13px;padding:9px 2px}.em-age b{display:block;font-size:20px}.em-age [aria-pressed=true]{background:#78172e;color:white}.em-btn.em-reminder{color:#11654c;border-color:#acdcc7;background:#eefaf4;margin:0 0 18px}.em-options a:focus-visible,.em-age button:focus-visible{outline:3px solid #b0822b}

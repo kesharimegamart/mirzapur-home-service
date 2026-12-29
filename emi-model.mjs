@@ -29,4 +29,5 @@ export const day=(date=Date.now())=>Math.floor((Number(date)+19800000)/86400000)
 export const dateLabel=d=>new Date(d*86400000).toLocaleDateString('en-IN',{timeZone:'UTC',day:'2-digit',month:'short',year:'numeric'});
 export function due(a,today=day()){const q=contractQuote(a),count=q.count??a.days;const dueCount=Math.max(0,Math.min(count,today-a.startDay+1));const installmentPaid=Math.max(0,a.paid-a.advance);const scheduled=dueCount===count?q.remaining:dueCount*q.regular;return {...q,count,balance:a.total-a.paid,completed:a.paid===a.total?count:Math.min(count-1,Math.floor(installmentPaid/q.regular)),dueNow:Math.max(0,scheduled-installmentPaid),overdue:Math.max(0,(today-a.startDay>=count?q.remaining:Math.max(0,dueCount-1)*q.regular)-installmentPaid),lastDay:a.startDay+count-1};}
 export function receiptAmount(a,amount){if(!Number.isSafeInteger(amount)||amount<=0||amount>a.total-a.paid)throw Error('भुगतान बाकी रकम से ज्यादा या शून्य नहीं हो सकता।');return a.paid+amount;}
-export const reference=v=>{const s=String(v||'').trim().toUpperCase();if(!/^[A-Z0-9-]{6,50}$/.test(s))throw Error('सही बैंक UTR / Reference भरें।');return s;};
+export const reference=v=>{const s=String(v||'').trim().toUpperCase().replace(/[\s-]/g,'');if(!/^[A-Z0-9]{6,50}$/.test(s))throw Error('सही बैंक UTR / Reference भरें।');return s;};
+

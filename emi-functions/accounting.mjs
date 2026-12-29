@@ -8,8 +8,8 @@ export function officeAdjustment(old,c,corrected,version){
  if(!delta||!valid(handed)||handed>c.received)throw Error('सुधार के बाद जमा रकम सीमा में होनी चाहिए और बदलाव शून्य नहीं हो सकता।');
  return {delta,handed,version:v+1};
 }
-export function receiptReversal(id,r,a,c,viaAgent){
- if(!a||!r||r.advance||r.method!=='cash'||r.voidedBy||r.correctionOf||r.amount<=0||!valid(r.amount)||a.lastReceiptId!==id||a.paid!==r.paidAfter||a.paid-r.amount<a.advance)throw Error('केवल अंतिम वास्तविक नकद किस्त रसीद रद्द कर सकते हैं।');
+export function receiptReversal(id,r,a,c,viaAgent,method='cash'){
+ if(!a||!r||r.advance||!['cash','upi'].includes(method)||r.method!==method||r.voidedBy||r.correctionOf||r.amount<=0||!valid(r.amount)||a.lastReceiptId!==id||a.paid!==r.paidAfter||a.paid-r.amount<a.advance)throw Error('केवल अंतिम वास्तविक किस्त रसीद रद्द कर सकते हैं।');
  const paid=a.paid-r.amount;
  if(!viaAgent)return {paid};
  if(!c||!valid(c.received)||!valid(c.handed)||c.received-r.amount<c.handed)throw Error('पहले एजेंट की ऑफिस जमा का मिलान करें।');
@@ -41,3 +41,4 @@ export function dayAgentBalances(cashRows,todayReceipts,todayHandovers,laterRece
   return {staffUid:c.id,opening,collected,cashGiven:given-online,onlineGiven:online,closing};
  }).sort((a,b)=>a.staffUid.localeCompare(b.staffUid));
 }
+
