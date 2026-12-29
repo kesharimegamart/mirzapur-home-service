@@ -18,7 +18,7 @@ startWork({f,uid:'u',owner,name:'Test',bookings:()=>[b],today:()=>b.date,home:do
 let click=name=>page.getByRole('button',{name,exact:true}).last().click();
 await click("Open");await click('✓ पूरा करें');assert.equal(await page.evaluate(()=>store['eventPrep/demo'].tasks.water.state),'working');await click('पूरा होने की पुष्टि करें');assert.equal(await page.evaluate(()=>store['eventPrep/demo'].tasks.water.state),'done');
 assert.equal(await page.getByText('फिर खोलें',{exact:true}).count(),owner?1:0);
-if(owner){await click('फिर खोलें');await click('दोबारा खोलें');assert.equal(await page.evaluate(()=>store['eventPrep/demo'].tasks.water.state),'pending');await click('हिसाब');await click('खर्च सुधारें');await page.getByPlaceholder('सही रकम').fill('350');await click('सुधार सेव करें');assert(await page.evaluate(()=>store['eventLedger/base'].void&&store['eventLedger/other'].amount===350));assert((await page.locator('dialog').first().innerText()).includes('₹350'));}
+if(owner){await click('फिर खोलें');await click('दोबारा खोलें');assert.equal(await page.evaluate(()=>store['eventPrep/demo'].tasks.water.state),'pending');await click('हिसाब');await click('खर्च सुधारें');await page.getByPlaceholder('सही रकम').fill('350');await click('सुधार सेव करें');assert(await page.evaluate(()=>store['eventLedger/base'].void&&store['eventLedger/other'].amount===350));console.log('DISPLAY',await page.locator('dialog').allTextContents());await page.locator('dialog').first().getByText(/खर्च ₹350/).first().waitFor();}
 console.log('PASS',owner);await page.close()}
 }finally{await browser.close()}
 })()
