@@ -122,10 +122,10 @@ console.log('PASS V16 cumulative totals, duplicate bank reference, advance refer
 const testAccount='demo-upi-account-16', testReceipt='demo-upi-receipt-16';
 await set(C.accounts,testAccount,{...saleAccount,paid:saleAccount.total,lastReceiptId:testReceipt});
 await set(C.receipts,testReceipt,{...await get(C.receipts,returnData.revision),accountId:testAccount,reference:'DEMO162222'});
-const reversal={...undo,originalId:testReceipt,token:'demo-reversal-token-16'};
-const reversalId=(await call(emiReverseUpiV6,'own3',reversal)).id;
-assert.equal((await call(emiReverseUpiV6,'own3',reversal)).id,reversalId);
+const upiReversal16={...undo,originalId:testReceipt,token:'demo-upiReversal16-token-16'};
+const upiReversalId16=(await call(emiReverseUpiV6,'own3',upiReversal16)).id;
+assert.equal((await call(emiReverseUpiV6,'own3',upiReversal16)).id,upiReversalId16);
 assert.equal((await get(C.accounts,testAccount)).paid,saleAccount.advance);
-assert.equal((await get(C.receipts,testReceipt)).voidedBy,reversalId);
-assert.equal((await get(C.receipts,reversalId)).amount,saleAccount.advance-saleAccount.total);
-console.log('PASS V16 UPI reversal retains original, adjusts balance once and preserves advance');
+assert.equal((await get(C.receipts,testReceipt)).voidedBy,upiReversalId16);
+assert.equal((await get(C.receipts,upiReversalId16)).amount,saleAccount.advance-saleAccount.total);
+console.log('PASS V16 UPI upiReversal16 retains original, adjusts balance once and preserves advance');
