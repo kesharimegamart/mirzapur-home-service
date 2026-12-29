@@ -20,3 +20,7 @@ for(const cash of [1000,9999,1000000,7654321,70000000]){
 const q2=flatQuote(1000000,180,300000);assert.equal(q2.total,1126000);assert.equal(q2.rate,18);
 assert.equal(contractQuote(a).regular,4000);assert.equal(minimumAdvance(1000100),200100);
 console.log('PASS: flat prices at multiple periods and balances; exact rounding and earlier finish; legacy account schedule preserved');
+
+assert.equal(reference('  ref-555 777 '),reference('REF555777'));
+assert.throws(()=>reference('123---'));
+assert.throws(()=>reference('ref/555777'));
