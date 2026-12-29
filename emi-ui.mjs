@@ -2,7 +2,7 @@ import {compactCustomerId,customerEntries,matchingCustomers,customerPickerMarkup
 import {C,DAYS,money,paise,rupees,product,flatQuote,minimumAdvance,contractQuote,due,day,dateLabel,reference} from './emi-model.mjs?v=16';
 import * as api from './emi-data.mjs?v=16';
 import {installmentLedger,paymentOptions,paymentAllocation,receiptTime,monthKey,monthLabel} from './emi-ledger.mjs?v=15';
-import {receivedBy,receiverLabel,calendarMarkup,wireCalendar,receiptMarkup,receiptText,whatsappUrl,receiptFile,downloadFile,printDocument,receiptTable,monthShift,stamp} from './emi-views.mjs?v=16who';
+import {receivedBy,receiverLabel,calendarMarkup,wireCalendar,receiptMarkup,receiptText,whatsappUrl,receiptFile,downloadFile,printDocument,receiptTable,monthShift,stamp} from './emi-views.mjs?v=16office';
 import {agreementCode,agreementData,printAgreement,deliveryAddress,deliveryAccountId,isoDay} from './emi-agreement.mjs?v=9';
 import {DEMANDS,DEMAND_STATES as DS,demandOffer,estimateFromRecord} from './emi-demand-model.mjs?v=emi4';
 import {onAuthStateChanged,getAuth,setPersistence,browserSessionPersistence,signOut,signInWithEmailAndPassword} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
@@ -147,8 +147,8 @@ function receiptFor(a,r){return {...r,customerCopy:role==="customer",accountTota
 const isCorrection=r=>!!(r.voidedBy||r.voided||r.correctionOf||r.correction);
 const correctionLabel=r=>r.voidedBy||r.voided?'रद्द मूल रसीद':r.correctionOf||r.correction?'सुधार एंट्री':'';
 function showReceipt(r,customerMobile=''){
- dialog(correctionLabel(r)||'भुगतान रसीद',receiptMarkup(r)+'<div class="em-control">'+btn('फोटो शेयर करें','receiptShare','light')+btn('फोटो डाउनलोड','receiptDownload','outline')+'</div><div class="em-control"><a class="em-btn wide" target="_blank" rel="noopener" href="'+h(whatsappUrl(r,customerMobile))+'">WhatsApp पर भेजें</a>'+btn('रसीद प्रिंट / PDF','receiptPrint','outline wide')+'</div><p class="em-muted">फोटो शेयर करने पर WhatsApp चुनें और ग्राहक का नंबर चुनकर Send करें।</p>',async()=>modal.close(),'ठीक है');
- let filePromise=null;const file=()=>filePromise||(filePromise=receiptFile(r).catch(e=>{filePromise=null;throw e;}));
+ dialog(correctionLabel(r)||'भुगतान रसीद',receiptMarkup(r)+'<div class="em-control">'+btn('फोटो शेयर करें','receiptShare','light')+btn('फोटो डाउनलोड','receiptDownload','outline')+'</div><div class="em-control"><a class="em-btn wide" target="_blank" rel="noopener" href="'+h(whatsappUrl({...r,customerCopy:true},customerMobile))+'">WhatsApp पर भेजें</a>'+btn('रसीद प्रिंट / PDF','receiptPrint','outline wide')+'</div><p class="em-muted">फोटो शेयर करने पर WhatsApp चुनें और ग्राहक का नंबर चुनकर Send करें।</p>',async()=>modal.close(),'ठीक है');
+ let filePromise=null;const file=()=>filePromise||(filePromise=receiptFile({...r,customerCopy:true}).catch(e=>{filePromise=null;throw e;}));
  bind('receiptDownload',busy(async()=>downloadFile(await file())));
  bind('receiptShare',busy(async()=>{const f=await file();if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f],title:'MHS भुगतान रसीद'});return;}catch(e){if(e.name==='AbortError')return;}}downloadFile(f);$('modalError').textContent='फोटो डाउनलोड हो गई। WhatsApp में फोटो अटैच करके भेजें।';}));
  bind('receiptPrint',()=>printPage('भुगतान रसीद',receiptMarkup(r)));

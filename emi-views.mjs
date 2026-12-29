@@ -17,7 +17,7 @@ export function receiptNumber(id){
 }
 export function receivedBy(r){
  const name=String(r.collectorName||'').trim();
- return name==='Owner Admin'?'ऑफिस (Owner Admin)':name||'नाम दर्ज नहीं है';
+ return /^(owner +)?admin$/i.test(name)?'ऑफिस':name||'नाम दर्ज नहीं है';
 }
 export const receiverLabel=r=>r.correctionOf||r.correction||r.voidedBy||r.voided?'मूल रसीद पर प्राप्तकर्ता':'राशि प्राप्त की';
 function receiptFields(r){
