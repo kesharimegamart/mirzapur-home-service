@@ -1,6 +1,6 @@
 import {onCall,HttpsError} from 'firebase-functions/v2/https';
 import {initializeApp} from 'firebase-admin/app';
-import {getFirestore,FieldValue} from 'firebase-admin/firestore';
+import {getFirestore,FieldValue,FieldPath} from 'firebase-admin/firestore';
 import {createHash} from 'node:crypto';
 import {C,day,MAX,reference,PRICING_VERSION} from './model.mjs';
 import {collectionRow,validPayment,deliveryQuote} from './shared.mjs';
@@ -19,9 +19,16 @@ async function active(tx,uid,role){const s=await (tx?tx.get(ref(role==='admin'?'
 function receiptView(id,r){return {id,accountId:r.accountId,amount:r.amount,collectorName:r.collectorName,method:r.method,createdAt:r.createdAt?.toMillis?.()||Date.now()};}
 export const emiSharedListV3=onCall(opts,async request=>{
  const uid=uidOf(request);await active(null,uid,'staff');
- const snap=await db.collection(C.accounts).limit(2001).get();
- if(snap.size>2000)throw err('resource-exhausted','कलेक्शन सूची बड़ी है; ऑफिस से संपर्क करें।');
- const accounts=snap.docs.map(s=>({id:s.id,...s.data()}));
+ const accounts=[];
+ const scan=db.collection(C.accounts).orderBy(FieldPath.documentId()).limit(400);
+ let cursor;
+ for(;;){
+  const batch=await (cursor?scan.startAfter(cursor):scan).get();
+  for(const x of batch.docs){const a=x.data();if(a.paid<a.total||!a.updatedAt?.toMillis||day(a.updatedAt.toMillis())===day())accounts.push({id:x.id,...a});}
+  if(batch.size<400)break;
+  cursor=batch.docs[batch.docs.length-1];
+  await active(null,uid,'staff');
+ }
  const refs=accounts.filter(a=>a.lastReceiptId&&a.lastReceiptId!=='none').map(a=>ref(C.receipts,a.lastReceiptId));
  const last=new Map();for(let i=0;i<refs.length;i+=100){for(const s of await db.getAll(...refs.slice(i,i+100)))if(s.exists)last.set(s.id,s.data());}
  const now=day(),rows=accounts.map(a=>collectionRow(a.id,a,last.get(a.lastReceiptId),now)).filter(Boolean);
@@ -38,6 +45,8 @@ export const emiSharedCashV3=onCall(opts,async request=>{
   const a=(await tx.get(ar)).data(),c=(await tx.get(cr)).data()||{received:0,handed:0,lastHandoverId:''};
   if(!a)throw err('not-found','खाता नहीं मिला।');
   let paid;try{paid=validPayment(a,amount,p.revision);}catch(e){throw err('failed-precondition',e.message);}
+  const limit=(await tx.get(ref('mhsEmiAgentLimitsV1',uid))).data()?.limit;
+  if(Number.isSafeInteger(limit)&&c.received-c.handed+amount>limit)throw err('failed-precondition','नकद सीमा पार होगी। पहले ऑफिस में जमा करें।');
   const r={accountId:id,customerUid:a.customerUid,amount,paidAfter:paid,method:'cash',reference:'',collectorUid:uid,collectorName:txt(actor.name||'Staff',100),advance:false,createdAt:stamp()};
   tx.update(ar,{paid,lastReceiptId:rid,updatedAt:stamp()});
   tx.create(rr,r);
@@ -57,6 +66,7 @@ export const emiDeliverV3=onCall(opts,async request=>{
   const c=(await tx.get(ref('customers',customerUid))).data();if(!c||(c.accountStatus||'active')!=='active')throw err('failed-precondition','सक्रिय Customer ID नहीं मिली।');
   let dm;if(demandId){dm=await tx.get(ref('mhsEmiDemandV1',demandId));if(!dm.exists||dm.data().customerUid!==customerUid||dm.data().status==='closed')throw err('failed-precondition','रिक्वेस्ट पहले बंद हो चुकी है।');}
   if(productId!=='custom'){const product=(await tx.get(ref(C.catalog,productId))).data();if(!product||product.name!==productName)throw err('failed-precondition','सामान बदल चुका है।');}
+  if(utr&&(await tx.get(ref(C.handover,'online_v12_'+createHash('sha256').update(utr.replaceAll('-','')).digest('hex')))).exists)throw err('already-exists','यह UTR एजेंट के भुगतान में दर्ज है।');
   if(utr&&(await tx.get(ref(C.utr,utr))).exists)throw err('already-exists','यह UTR पहले जमा है।');
   const a={customerUid,customerName:txt(c.name||'Customer',100),customerMobile:txt(c.mobile||c.phone,30),address:address||txt([c.deliveryAddress?.house,c.deliveryAddress?.area,c.deliveryAddress?.address,c.deliveryAddress?.landmark].filter(Boolean).join(', '),500),productId,productName,serial,cashPrice:cash,days:q.days,advance,total:q.total,pricingVersion:PRICING_VERSION,paid:advance,startDay,staffUid:'',staffName:'',lastReceiptId:rr.id,docs:{identity:true,cheque:true,photos:true,agreement:true},createdAt:stamp(),updatedAt:stamp()};
   tx.create(account,a);tx.create(ref(C.accountCosts,id),{cost,extraCost:0,updatedAt:stamp()});
@@ -117,4 +127,21 @@ export const emiCheckRegistrationV4=onCall(opts,async request=>{
  const mobile=verified.slice(-10),variants=[mobile,verified,'91'+mobile,'0'+mobile,Number(mobile)];
  for(const field of ['mobile','phone']){const s=await db.collection('customers').where(field,'in',variants).limit(10).get();if(s.docs.some(d=>d.id!==uid))return {duplicate:true};}
  return {duplicate:false};
+});
+
+export const emiAgentLimitV5=onCall(opts,async request=>{
+ const owner=uidOf(request),staffUid=checkId(request.data?.staffUid);
+ const r=ref('mhsEmiAgentLimitsV1',staffUid),change=request.data?.action==='save';
+ const audit=ref('mhsEmiAgentLimitLogV1');
+ return db.runTransaction(async tx=>{
+  await active(tx,owner,'admin');
+  if(!(await tx.get(ref('staff',staffUid))).exists)throw err('not-found','एजेंट नहीं मिला।');
+  const old=(await tx.get(r)).data()||{};
+  if(!change)return {limit:old.limit??null,version:old.version||0};
+  if(request.data.version!==(old.version||0))throw err('failed-precondition','सेटिंग बदल गई। फिर खोलें।');
+  const limit=request.data.limit===null?null:integer(request.data.limit,0);
+  const next={limit,version:(old.version||0)+1,updatedAt:stamp(),updatedBy:owner};
+  tx.set(r,next);tx.create(audit,{...next,staffUid,previous:old.limit??null});
+  return {limit,version:next.version};
+ });
 });
