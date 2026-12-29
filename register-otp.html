@@ -22,7 +22,7 @@
 
 <form id="registration"><div class="form-segment">Personal Details</div>
 <label for="name">पूरा नाम</label><input id="name" required maxlength="80" autocomplete="name">
-<label for="phone">मोबाइल नंबर</label><input id="phone" required inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" placeholder="10 अंकों का मोबाइल नंबर" autocomplete="tel"><label class="consent"><input id="smsConsent" type="checkbox" required> <span>OTP सत्यापन की सहमति · <a href="policies.html#otp-privacy" target="_blank" rel="noopener">Privacy Policy</a></span></label><button type="button" id="sendOtp">Send OTP / Resend</button><div id="otpCaptcha"></div><p class="hint" id="otpStatus" role="status"></p><label for="otpCode">6 अंकों का OTP</label><input id="otpCode" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code">
+<label for="phone">मोबाइल नंबर</label><small style="display:block;color:#76203b;margin:4px 0 8px">एक नंबर पर एक ही ग्राहक ID बनेगी। पहले से खाता है तो <a href="customer-account.html?from=emi-account">लॉगिन करें</a>।</small><input id="phone" required inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" placeholder="10 अंकों का मोबाइल नंबर" autocomplete="tel"><label class="consent"><input id="smsConsent" type="checkbox" required> <span>OTP सत्यापन की सहमति · <a href="policies.html#otp-privacy" target="_blank" rel="noopener">Privacy Policy</a></span></label><button type="button" id="sendOtp">Send OTP / Resend</button><div id="otpCaptcha"></div><p class="hint" id="otpStatus" role="status"></p><label for="otpCode">6 अंकों का OTP</label><input id="otpCode" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code">
 <div class="form-segment">Delivery Address</div><label for="house">मकान नंबर (वैकल्पिक)</label><input id="house" maxlength="80" autocomplete="address-line1">
 <label for="area">मोहल्ला / कॉलोनी</label><input id="area" required maxlength="100">
 <label for="address">पूरा डिलीवरी पता</label><input id="address" required maxlength="300" autocomplete="street-address">
@@ -42,7 +42,7 @@ import {auth,db,otpSender,clearSession} from './phone-session.js';
 import {customerRegistrationPermission,enablePush} from './push-client.js';
 import {resolveCode} from './identity.js';
 import {EmailAuthProvider,linkWithCredential,getAdditionalUserInfo,deleteUser,signOut} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
-import {doc,getDoc,setDoc,writeBatch,serverTimestamp,Timestamp,onSnapshot} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
+import {doc,getDoc,getDocFromServer,setDoc,writeBatch,serverTimestamp,Timestamp,onSnapshot} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
 const $=id=>document.getElementById(id);
 const form=$('registration'),status=$('status'),submit=$('submit');
 const params=new URLSearchParams(location.search);if(params.get('from')==='checkout'){document.getElementById('receiptContinue').href='customer-account.html?from=checkout';document.getElementById('receiptContinue').textContent='Continue to Checkout →';document.getElementById('existingLogin').href='customer-account.html?from=checkout';}if(['emi-account','emi-profile','emi-demand'].includes(params.get('from'))){document.getElementById('legacySubscription').hidden=true;for(const id of ['receiptContinue','existingLogin'])document.getElementById(id).href='customer-account.html?from='+params.get('from');}const prefill=params.get('ref');
@@ -116,8 +116,8 @@ form.addEventListener('submit',async e=>{
   phoneUser=credential.user;newPhoneUser=getAdditionalUserInfo(credential)?.isNewUser===true;
   if(phoneUser.phoneNumber!=='+91'+mobile)throw Error('मोबाइल सत्यापन मेल नहीं खाता।');
   await phoneUser.getIdToken(true);
-  try{const {getFunctions,httpsCallable}=await import('https://www.gstatic.com/firebasejs/12.6.0/firebase-functions.js');const result=await httpsCallable(getFunctions(auth.app,'asia-south1'),'emiCheckRegistrationV4')({});if(result.data?.duplicate)throw Error('यह मोबाइल पहले से रजिस्टर्ड है। Login या Forgot Password का उपयोग करें।');}catch(e){if(!['functions/not-found','functions/unimplemented','functions/internal','functions/unavailable'].includes(e.code))throw e;}
-  const existing=await getDoc(doc(db,'customers',phoneUser.uid));
+  try{const {getFunctions,httpsCallable}=await import('https://www.gstatic.com/firebasejs/12.6.0/firebase-functions.js');const result=await httpsCallable(getFunctions(auth.app,'asia-south1'),'emiCheckRegistrationV4')({});if(typeof result.data?.duplicate!=="boolean")throw Error("मोबाइल जाँच अधूरी है। फिर कोशिश करें।");if(result.data.duplicate)throw Error('यह मोबाइल पहले से रजिस्टर्ड है। Login या Forgot Password का उपयोग करें।');}catch(e){if(e.code)throw Error('मोबाइल की जाँच पूरी नहीं हुई। नई ID नहीं बनाई गई। फिर कोशिश करें।');throw e;}
+  const existing=await getDocFromServer(doc(db,'customers',phoneUser.uid));
   if(existing.exists())throw Error('यह मोबाइल पहले से रजिस्टर्ड है। Login या Forgot Password का उपयोग करें।');
   if(phoneUser.email||phoneUser.providerData.some(p=>p.providerId==='password'))throw Error('अधूरा पुराना अकाउंट मिला। हमारी सहायता टीम से संपर्क करें।');
   const result=await linkWithCredential(phoneUser,EmailAuthProvider.credential(email,password));
@@ -144,6 +144,7 @@ form.addEventListener('submit',async e=>{
   if(newPhoneUser&&!linked&&phoneUser&&!phoneUser.email&&['auth/email-already-in-use','auth/credential-already-in-use'].includes(err.code)){try{await deleteUser(phoneUser)}catch{}}
   if(phoneUser){await signOut(auth).catch(()=>{});confirmation=null;$('otpCode').value='';}
   status.className='error';
+  if(['auth/email-already-in-use','auth/credential-already-in-use','auth/provider-already-linked'].includes(err.code)){status.textContent='इस नंबर की ID पहले से है। पुराने खाते में लॉगिन करें।';return}
   status.textContent=accountCreated
    ? 'Login अकाउंट बन गया है, लेकिन Customer Profile सेव नहीं हुई: '+(err.code||err.message)+'। दोबारा Register न करें; हमारी सहायता टीम से सहायता लें।'
    : 'Registration विफल: '+(err.code||err.message);

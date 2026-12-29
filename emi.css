@@ -126,3 +126,12 @@ html:has(.em-dialog[open]){overflow:hidden}
 .em-calendar .calendar-day.future{background:white;color:#615657}
 .em-calendar .calendar-day.picked{outline:2px solid #891732}
 }
+@media screen{
+.office-breakdown{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:10px 0 14px;padding:12px;background:#faf5f0;border:1px solid #efe3d9;border-radius:12px;color:#674e4c;font-size:13px}
+.office-breakdown>div+div{border-left:1px solid #e8d7c9;padding-left:12px}
+.office-breakdown strong{display:block;color:#70142c;font-size:18px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;margin-top:3px}
+#cashPreview .em-kpi{margin:8px 0 16px}
+#officeRefBox[hidden]{display:none}
+#officeMode,#handoverAmount,#officeRef{min-height:48px;font-size:16px}
+.em-main details[open] summary{color:#78162d;font-weight:700}
+}
