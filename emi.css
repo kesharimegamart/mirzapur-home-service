@@ -135,3 +135,10 @@ html:has(.em-dialog[open]){overflow:hidden}
 #officeMode,#handoverAmount,#officeRef{min-height:48px;font-size:16px}
 .em-main details[open] summary{color:#78162d;font-weight:700}
 }
+.mhs-daily{background:linear-gradient(120deg,#591125,#8a213c);border-radius:18px;padding:16px;margin:12px 0;color:white;font-size:14px;font-variant-numeric:tabular-nums}
+.mhs-daily .em-row,.mhs-daily h3{color:#fff;margin:0}
+.mhs-daily .em-row+.em-row{margin-top:7px}
+.mhs-daily>strong{display:block;color:#ffde99;font-size:26px;line-height:1.3;padding:4px 0 12px;margin-bottom:11px;border-bottom:1px solid #ffffff38}
+.existing-balance{background:#fff3dc;border:1px solid #f1cf8d;padding:12px;border-radius:14px;margin:12px 0;color:#633718}
+.existing-balance label{display:block;margin:12px 0 0}
+#bankResult{margin:12px 0}#lookupUTR{margin:8px 0 14px}
