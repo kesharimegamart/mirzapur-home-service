@@ -208,6 +208,10 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
  function open(b){
   if(!owner&&!tasks(b).some(t=>t.uid===uid))return;
   closeBoard();const d=box(b.venueName+' · '+b.date.split('-').reverse().join('-'));
+  d.classList.add('prep-page');
+  d.setAttribute('aria-label','पार्टी की तैयारी');
+  const head=d.firstElementChild,back=head.querySelector('button');
+  back.textContent='‹ वापस';head.prepend(back);
   const id=b.id,board=ref('Prep',id),lock=ref('Closing',id);
   const menu=add(d,'details');add(menu,'summary',b.guests+' मेहमान · मेन्यू');add(menu,'div',b.menu||'—').style.whiteSpace='pre-line';
   btn(menu,'खरीद सूची',()=>{
@@ -234,7 +238,10 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
    if(!ledger||closed===undefined||!ts)return;
    root.replaceChildren();const shown=owner?ts:ts.filter(t=>t.uid===uid);if(!owner&&!shown.length){add(root,'p','इस पार्टी में अब आपका कोई काम नहीं है।');return;}const done=shown.filter(t=>t.state==='done').length;
    const top=add(root,'div','','taskline');const working=shown.filter(t=>t.state==='working').length;
-   add(top,'b','बाकी '+(shown.length-working-done)+' · जारी '+working+' · पूरे '+done);
+   const stats=add(top,'div','','prep-stats');
+   for(const [title,count] of [['बाकी',shown.length-working-done],['जारी',working],['पूरे',done]]){
+    const stat=add(stats,'span',title);add(stat,'b',String(count));
+   }
    if(!closed)ready(root,b,shown);if(owner&&!closed)btn(top,'＋ काम सौंपें',()=>assign());
    const bar=add(root,'progress');bar.max=shown.length||1;bar.value=done;
    const total=sum(ledger)+(owner?Number(b.cost||0):0);
@@ -262,9 +269,9 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
      const line=add(r,'div','','job-head');
      add(line,'strong',t.title);add(line,'span',done?'✓ पूरा हुआ':working?'काम जारी':'बाकी');
      const amount=sum(ledger.filter(x=>!incidental(x)&&x.key===t.key));
-     add(r,'small',t.name+' · खर्च '+rupees(amount));
+     add(r,'small','खर्च '+rupees(amount));
      if(t.note)add(r,'p',t.note);
-     const log=add(r,'details');add(log,'summary','समय और विवरण');
+     const log=add(r,'details');add(log,'summary','समय और विवरण');add(log,'small','जिम्मेदारी · '+t.name);
      if(t.assignedAt||t.state==='pending')add(log,'small','सौंपा • '+clock(t.assignedAt||t.at));
      if(t.acceptedAt||working)add(log,'small','स्वीकार • '+clock(t.acceptedAt||t.at));
      add(log,'small','आखिरी बदलाव • '+clock(t.at)+' · '+t.byName+' · संशोधन '+t.rev);
