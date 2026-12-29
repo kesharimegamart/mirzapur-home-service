@@ -225,15 +225,16 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
    const area=add(w,'textarea');area.rows=10;area.placeholder='अन्य सामान और मात्रा';area.value=lines.join('\n');
    btn(w,'कॉपी करें',async()=>{await navigator.clipboard.writeText(area.value);add(w,'small','कॉपी हो गया')});
   });
-  const root=add(d,'div','तैयारी लोड हो रही है…'),opened=new Set([uid]);let ledger,closed,ts;
+  const root=add(d,'div','तैयारी लोड हो रही है…'),opened=new Set([uid]);let ledger,closed,ts,archive=[];
   const bills=f.query(col('Ledger'),f.where('bid','==',id),...(owner?[]:[f.where('who','==',uid)]));
-  const off=[watch(board,s=>{ts=Object.values(s.data()?.tasks||{});paint()}),watch(lock,s=>{closed=!!s.data()?.closed;paint()}),watch(bills,s=>{ledger=s.docs.map(x=>({...x.data(),id:x.id})).filter(x=>!x.void);paint()})];
+  const off=[watch(board,s=>{ts=Object.values(s.data()?.tasks||{});paint()}),watch(lock,s=>{closed=!!s.data()?.closed;paint()}),watch(bills,s=>{archive=s.docs.map(x=>({...x.data(),id:x.id}));ledger=archive.filter(x=>!x.void);paint()})];
   closeBoard=()=>{off.forEach(stop=>stop());if(d.open)d.close()};d.onclose=()=>{off.forEach(stop=>stop());d.remove()};
   function sum(rows,k='खर्च'){return rows.reduce((n,r)=>n+(r.kind===k?r.amount:0),0)}
   function paint(){
    if(!ledger||closed===undefined||!ts)return;
    root.replaceChildren();const shown=owner?ts:ts.filter(t=>t.uid===uid);if(!owner&&!shown.length){add(root,'p','इस पार्टी में अब आपका कोई काम नहीं है।');return;}const done=shown.filter(t=>t.state==='done').length;
-   const top=add(root,'div','','taskline');add(top,'b',done+' पूरे · '+(shown.length-done)+' बाकी');
+   const top=add(root,'div','','taskline');const working=shown.filter(t=>t.state==='working').length;
+   add(top,'b','बाकी '+(shown.length-working-done)+' · जारी '+working+' · पूरे '+done);
    if(!closed)ready(root,b,shown);if(owner&&!closed)btn(top,'＋ काम सौंपें',()=>assign());
    const bar=add(root,'progress');bar.max=shown.length||1;bar.value=done;
    const total=sum(ledger)+(owner?Number(b.cost||0):0);
@@ -256,31 +257,60 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
      add(g,'small','खर्च '+rupees(sum(rows))+' · एडवांस '+rupees(adv)+(bal<0?' · देना ':' · शेष ')+rupees(Math.abs(bal)));
     }
     for(const t of list){
-     const r=add(g,'div','','taskline'),done=t.state==='done';
-     if(allow&&!closed&&!done&&(owner||t.state==='working'))btn(r,'☐',()=>update(t,true)).ariaLabel=t.title+' पूरा करें';
-     const caption=add(r,'span',(done?'✓ ':'')+t.title+(t.note?' · '+t.note:''));
-     const status=add(caption,'small',done?'पूरा हुआ':t.state==='working'?'✓ स्वीकार किया':'स्वीकृति बाकी');
-     status.style.color=done?'#146343':t.state==='working'?'#235486':'#924500';
-     const log=add(caption,'details');add(log,'summary','समय');
+     const r=add(g,'article','','job31'),done=t.state==='done',working=t.state==='working';
+     r.dataset.state=t.state;
+     const line=add(r,'div','','job-head');
+     add(line,'strong',t.title);add(line,'span',done?'✓ पूरा हुआ':working?'काम जारी':'बाकी');
+     const amount=sum(ledger.filter(x=>!incidental(x)&&x.key===t.key));
+     add(r,'small',t.name+' · खर्च '+rupees(amount));
+     if(t.note)add(r,'p',t.note);
+     const log=add(r,'details');add(log,'summary','समय और विवरण');
      if(t.assignedAt||t.state==='pending')add(log,'small','सौंपा • '+clock(t.assignedAt||t.at));
-     if(t.acceptedAt||t.state==='working')add(log,'small','स्वीकार • '+clock(t.acceptedAt||t.at));
-     if(done)add(log,'small','पूरा • '+clock(t.at)+' · '+t.byName);
-     if(!closed&&who===uid&&!done&&t.state==='pending')btn(r,'स्वीकार',()=>accept(b,[t]));
-     if(!allow)continue;
-     const total=sum(ledger.filter(x=>!incidental(x)&&x.key===t.key));
-     if(total)btn(r,rupees(total),()=>history(t));
-     if(!closed)btn(r,'＋ ₹',()=>entry(t)).ariaLabel=t.title+' खर्च जोड़ें';
-     if(owner&&!closed)btn(r,done?'खोलें':'बदलें',()=>done?update(t,false):assign(t));
+     if(t.acceptedAt||working)add(log,'small','स्वीकार • '+clock(t.acceptedAt||t.at));
+     add(log,'small','आखिरी बदलाव • '+clock(t.at)+' · '+t.byName+' · संशोधन '+t.rev);
+     const actions=add(r,'div','','job-actions');
+     if(!closed&&!done){
+      if(!working&&who===uid)btn(actions,'स्वीकार',()=>accept(b,[t]));
+      if(owner||working)btn(actions,'✓ पूरा करें',()=>review(t,true));
+     }
+     if(!closed&&owner&&done)btn(actions,'फिर खोलें',()=>review(t,false));
+     if(!closed)btn(actions,'＋ खर्च',()=>entry(t));
+     btn(actions,closed?'हिसाब देखें':'एडिट / हिसाब',()=>{
+      const w=box(t.title+' · '+t.name);
+      add(w,'p','कुल खर्च '+rupees(amount));
+      if(!closed&&owner&&!done)btn(w,'जिम्मेदारी बदलें',()=>{w.close();return assign(t)});
+      if(!closed&&owner&&done)btn(w,'समय या नोट सुधारने के लिए फिर खोलें',()=>{w.close();review(t,false)});
+      if(!closed&&!done&&(owner||working))btn(w,'समय और नोट भरें · पूरा करें',()=>{w.close();review(t,true)});
+      if(!closed&&!owner&&done)add(w,'small','काम दोबारा खोलने या पुरानी रकम सुधारने के लिए Admin से संपर्क करें।');
+      if(!closed)btn(w,'छूटा खर्च / बिल जोड़ें',()=>{w.close();entry(t)});
+      btn(w,'खर्च और पुराने बिल देखें',()=>{w.close();history(t)});
+     });
     }
    }
   }
-  async function update(t,finish,expense){
+  function review(t,finish){
+   const w=box(t.title+' · '+(finish?'पूरा करें':'फिर खोलें'));
+   add(w,'p',t.name+' · '+(finish?'जाँचकर सेव करें':'काम फिर बाकी दिखेगा। खर्च और बिल सुरक्षित रहेंगे।'));
+   const when=finish?field(add(w,'label','काम पूरा होने का समय (भारत)'),'समय','datetime-local'):null;
+   const now=()=>new Date(Date.now()+19800000).toISOString().slice(0,16);
+   if(when)when.value=now();
+   const note=field(add(w,'label','नोट (वैकल्पिक)'),'काम का विवरण');
+   note.value=(t.note||'').replace(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2} · /,'');
+   add(w,'small','यह नोट टीम को दिखेगा। ग्राहक की निजी जानकारी न लिखें।');
+   btn(w,finish?'पूरा होने की पुष्टि करें':'दोबारा खोलें',async()=>{
+    if(when&&(!when.value||when.value>now()))throw Error('सही समय चुनें');
+    const memo=(when?when.value.replace('T',' ')+' · ':'')+note.value.trim();
+    if(memo.length>200)throw Error('नोट छोटा करें');
+    await update(t,finish,null,memo);w.close();
+   });
+  }
+  async function update(t,finish,expense,memo){
    await f.runTransaction(db,async tx=>{
     if((await tx.get(lock)).data()?.closed)throw Error('पार्टी बंद है');
     if(t){
      const old=(await tx.get(board)).data()?.tasks[t.key];
      if(!old||old.uid!==t.uid||old.rev!==t.rev)throw Error('काम बदल गया है। दोबारा खोलें।');
-     if(finish!=null)tx.update(board,{['tasks.'+t.key]:{...old,rev:old.rev+1,...(!finish?{acceptedAt:null,assignedAt:stamp()}:{}),state:finish?'done':'pending',by:uid,byName:name,at:stamp()},last:t.key});
+     if(finish!=null)tx.update(board,{['tasks.'+t.key]:{...old,note:memo??old.note,rev:old.rev+1,...(!finish?{acceptedAt:null,assignedAt:stamp()}:{}),state:finish?'done':'pending',by:uid,byName:name,at:stamp()},last:t.key});
     }
     if(expense)tx.set(expense.ref,expense.data);
    });
@@ -343,17 +373,44 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
     if(file)try{await attach(row,file)}catch{alert('रकम सेव है। हिसाब में बिल फिर जोड़ें।')}
    });
   }
+  function correct(r){
+   const w=box('खर्च सुधारें · '+r.title);
+   add(w,'p',r.name+' · पहले '+rupees(r.amount));
+   const amt=field(add(w,'label','सही रकम ₹'),'सही रकम','number');amt.value=r.amount;
+   const mode=add(add(w,'label','भुगतान का तरीका'),'select');
+   for(const m of ['Owner','कैश','ऑनलाइन','उधार'])add(mode,'option',m);
+   mode.value=r.mode;
+   const note=field(add(w,'label','विवरण'),'विवरण');note.value=r.note||'';note.maxLength=200;
+   const file=field(add(w,'label','नया बिल (वैकल्पिक)'),'बिल','file');file.accept='image/*';
+   add(w,'small','पुरानी एंट्री और उसका बिल हिस्ट्री में रहेंगे। केवल सही खर्च जुड़ेगा।');
+   const next=f.doc(col('Ledger')),old=ref('Ledger',r.id);
+   btn(w,'सुधार सेव करें',async()=>{
+    const n=Number(amt.value),memo=note.value.trim(),photo=file.files[0];
+    if(!Number.isSafeInteger(n)||n<1||n>100000000||!mode.value)throw Error('रकम और तरीका जाँचें');
+    if(incidental(r)!==incidental({note:memo}))throw Error('अन्य खर्च का प्रकार नहीं बदल सकते');
+    if(!photo&&r.amount===n&&r.mode===mode.value&&r.note===memo){w.close();return}
+    await f.runTransaction(db,async tx=>{
+     const current=(await tx.get(old)).data();
+     if(!current||current.void||!owner||current.kind!=='खर्च'||current.bid!==id||current.amount!==r.amount||(await tx.get(lock)).data()?.closed)throw Error('हिसाब बदल गया या बंद है।');
+     tx.update(old,{void:true,voidAt:stamp(),voidBy:uid});
+     tx.set(next,{...current,void:false,amount:n,mode:mode.value,note:memo,actor:uid,author:name,photo:!!photo,at:stamp()});
+    });
+    w.close();if(photo)try{await attach(next,photo)}catch{alert('रकम सेव है। हिसाब में बिल फिर जोड़ें।')}
+   });
+  }
   function history(t){
    const w=box(t?.title||'पार्टी का हिसाब');
-   for(const r of ledger.filter(x=>!t||(!incidental(x)&&t.key===x.key)).sort((a,b)=>b.at?.seconds-a.at?.seconds)){
+   for(const r of archive.filter(x=>!t||(!incidental(x)&&t.key===x.key)).sort((a,b)=>b.at?.seconds-a.at?.seconds)){
     const line=add(w,'div','','taskline');const text=add(line,'div',(incidental(r)?'अन्य खर्च':r.title)+' · '+r.kind+' '+rupees(r.amount));
+    if(r.void)add(text,'small','रद्द · कुल में शामिल नहीं · '+clock(r.voidAt)+' · Admin');
+    if(!closed&&owner&&!r.void&&r.kind==='खर्च')btn(line,'खर्च सुधारें',()=>{w.close();correct(r)});
     add(text,'small',r.name+' · '+r.mode+' · दर्ज '+r.author+' · '+(r.at?.toDate().toLocaleString('hi-IN')||'')+' '+r.note);
-    if(r.photo&&(owner||r.actor===uid))btn(line,'बिल',async()=>{
+    if(r.photo&&(owner||(!r.void&&r.actor===uid)))btn(line,'बिल',async()=>{
      const snap=await f.getDocFromServer(f.doc(ref('Ledger',r.id),'receipts','bill'));
      if(!alive||!w.open)return;
      if(snap.exists()){
       const view=box('बिल फोटो');add(view,'img').src='data:image/jpeg;base64,'+snap.data().image.toBase64();
-     }else if(r.actor===uid){
+     }else if(!r.void&&r.actor===uid){
       const file=field(w,'फिर चुनें','file');file.accept='image/*';
       file.onchange=async()=>{if(file.files.length)try{await attach(r,file.files[0]);file.remove()}catch{alert('फोटो सेव नहीं हुई')}};file.click();
      }else alert('फोटो आना बाकी है');
