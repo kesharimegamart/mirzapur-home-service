@@ -1,6 +1,6 @@
 import {onCall,HttpsError} from 'firebase-functions/v2/https';
 import {initializeApp} from 'firebase-admin/app';
-import {getFirestore,FieldValue,FieldPath} from 'firebase-admin/firestore';
+import {getFirestore,FieldValue,FieldPath,Timestamp} from 'firebase-admin/firestore';
 import {createHash} from 'node:crypto';
 import {C,day,MAX,reference,PRICING_VERSION} from './model.mjs';
 import {collectionRow,validPayment,deliveryQuote} from './shared.mjs';
@@ -16,7 +16,7 @@ const integer=(v,min=0)=>{if(!Number.isSafeInteger(v)||v<min||v>MAX)throw err('i
 const lockedId=(uid,token)=>createHash('sha256').update(uid+':'+token).digest('hex');
 const token=v=>{if(typeof v!=='string'||!/^[-\w]{16,80}$/.test(v))throw err('invalid-argument','रिक्वेस्ट ID सही नहीं है।');return v;};
 async function active(tx,uid,role){const s=await (tx?tx.get(ref(role==='admin'?'admins':'staff',uid)):ref(role==='admin'?'admins':'staff',uid).get());const p=s.data();if(!p||(role==='admin'?p.active!==true:p.status!=='active'))throw err('permission-denied','सक्रिय टीम लॉगिन आवश्यक है।');return p;}
-function receiptView(id,r){return {id,accountId:r.accountId,amount:r.amount,collectorName:r.collectorName,method:r.method,createdAt:r.createdAt?.toMillis?.()||Date.now()};}
+function receiptView(id,r){return {id,accountId:r.accountId,amount:r.amount,collectorName:r.collectorName,method:r.method,createdAt:r.createdAt?.toMillis?.()||Date.now(),voided:!!r.voidedBy,correction:!!r.correctionOf};}
 export const emiSharedListV3=onCall(opts,async request=>{
  const uid=uidOf(request);await active(null,uid,'staff');
  const accounts=[];
@@ -41,7 +41,7 @@ export const emiSharedCashV3=onCall(opts,async request=>{
  const uid=uidOf(request),p=request.data||{},id=checkId(p.accountId),amount=integer(p.amount,1),key=token(p.token),rid=lockedId(uid,key),rr=ref(C.receipts,rid),ar=ref(C.accounts,id),cr=ref(C.cash,uid);
  await db.runTransaction(async tx=>{
   const actor=await active(tx,uid,'staff'),prior=await tx.get(rr);
-  if(prior.exists){const r=prior.data();if(r.accountId!==id||r.amount!==amount||r.collectorUid!==uid)throw err('already-exists','रिक्वेस्ट पहले इस्तेमाल हुई।');return;}
+  if(prior.exists){const r=prior.data();if(r.voidedBy)throw err('failed-precondition','इस रसीद का सुधार हो चुका है।');if(r.accountId!==id||r.amount!==amount||r.collectorUid!==uid)throw err('already-exists','रिक्वेस्ट पहले इस्तेमाल हुई।');return;}
   const a=(await tx.get(ar)).data(),c=(await tx.get(cr)).data()||{received:0,handed:0,lastHandoverId:''};
   if(!a)throw err('not-found','खाता नहीं मिला।');
   let paid;try{paid=validPayment(a,amount,p.revision);}catch(e){throw err('failed-precondition',e.message);}
@@ -116,7 +116,7 @@ export const emiStaffStatementV4=onCall(opts,async request=>{
  const snap=await db.collection(C.receipts).where('accountId','==',accountId).limit(2001).get();
  if(snap.size>2000)throw err('resource-exhausted','रिकॉर्ड अधिक हैं। ऑफिस से संपर्क करें।');
  const rs=snap.docs.map(s=>({id:s.id,...s.data()})),ledger=installmentLedger(a,rs).filter(r=>monthKey(r.date)===month);
- const receipts=rs.filter(r=>!r.advance&&receiptTime(r)!==null&&monthKey(day(receiptTime(r)))===month).map(r=>({id:r.id,amount:r.amount,collectorName:r.collectorName,method:r.method,createdAt:receiptTime(r),...paymentAllocation(a,r)}));
+ const receipts=rs.filter(r=>!r.advance&&receiptTime(r)!==null&&monthKey(day(receiptTime(r)))===month).map(r=>({id:r.id,amount:r.amount,collectorName:r.collectorName,method:r.method,createdAt:receiptTime(r),voided:!!r.voidedBy,correction:!!r.correctionOf,...paymentAllocation(a,r)}));
  await active(null,uid,'staff');
  return {customerName:a.customerName,customerCode:await getCode(a.customerUid),productName:a.productName,ledger,receipts};
 });
@@ -143,5 +143,69 @@ export const emiAgentLimitV5=onCall(opts,async request=>{
   const next={limit,version:(old.version||0)+1,updatedAt:stamp(),updatedBy:owner};
   tx.set(r,next);tx.create(audit,{...next,staffUid,previous:old.limit??null});
   return {limit,version:next.version};
+ });
+});
+
+/* V15: append-only accounting adjustments; originals remain available for audit. */
+import {officeAdjustment,receiptReversal,dailyTotals,dayAgentBalances} from './accounting.mjs';
+const adjustmentId=(prefix,owner,key)=>prefix+lockedId(owner,token(key));
+const reasonOf=v=>{const s=txt(v,250,true);if(s.length<5)throw err('invalid-argument','सुधार का स्पष्ट कारण लिखें।');return s;};
+const financialError=e=>err('failed-precondition',e.message);
+export const emiCorrectOfficeV5=onCall(opts,async request=>{
+ const owner=uidOf(request),p=request.data||{},originalId=checkId(p.originalId),corrected=integer(p.corrected,0),reason=reasonOf(p.reason);
+ const original=ref(C.handover,originalId),id=adjustmentId(originalId.startsWith('online_v12_')?'online_v12_adjust_':'cash_v15_adjust_',owner,p.token),adj=ref(C.handover,id);
+ return db.runTransaction(async tx=>{
+  await active(tx,owner,'admin');
+  const prior=await tx.get(adj);
+  if(prior.exists){const d=prior.data();if(d.correctionOf!==originalId||d.correctedTo!==corrected||d.reason!==reason)throw err('already-exists','यह रिक्वेस्ट पहले उपयोग हुई।');return {id,amount:d.amount};}
+  const old=(await tx.get(original)).data();if(!old||old.correctionOf)throw err('not-found','मूल जमा नहीं मिली।');
+  const staffUid=checkId(old.staffUid),cashRef=ref(C.cash,staffUid),c=(await tx.get(cashRef)).data();
+  let result;try{result=officeAdjustment(old,c,corrected,p.version);}catch(e){throw financialError(e);}
+  tx.update(original,{correctedTo:corrected,correctionVersion:result.version,lastCorrectionId:id});
+  tx.create(adj,{staffUid,amount:result.delta,recordedBy:owner,createdAt:stamp(),correctionOf:originalId,correctedTo:corrected,reason});
+  tx.update(cashRef,{handed:result.handed,lastHandoverId:id,updatedAt:stamp()});
+  return {id,amount:result.delta};
+ });
+});
+export const emiReverseCashReceiptV5=onCall(opts,async request=>{
+ const owner=uidOf(request),p=request.data||{},originalId=checkId(p.originalId),reason=reasonOf(p.reason);
+ const rr=ref(C.receipts,originalId),id=adjustmentId('reverse_v15_',owner,p.token),adj=ref(C.receipts,id);
+ return db.runTransaction(async tx=>{
+  await active(tx,owner,'admin');
+  const prior=await tx.get(adj);if(prior.exists){const d=prior.data();if(d.correctionOf!==originalId||d.reason!==reason)throw err('already-exists','रिक्वेस्ट पहले उपयोग हुई।');return {id};}
+  const old=(await tx.get(rr)).data();if(!old)throw err('not-found','मूल रसीद नहीं मिली।');
+  const ar=ref(C.accounts,checkId(old.accountId)),a=(await tx.get(ar)).data();
+  const collector=checkId(old.collectorUid),cashRef=ref(C.cash,collector),c=(await tx.get(cashRef)).data();
+  const staffRecord=(await tx.get(ref('staff',collector))).data(),adminRecord=(await tx.get(ref('admins',collector))).data();
+  const viaAgent=!!staffRecord&&!adminRecord;
+  if((!staffRecord&&!adminRecord)||(staffRecord&&adminRecord))throw err('failed-precondition','कलेक्टर की पहचान अलग से मिलाएँ।');
+  let result;try{result=receiptReversal(originalId,old,a,viaAgent?c:null,viaAgent);}catch(e){throw financialError(e);}
+  tx.update(rr,{voidedBy:id,voidedAt:stamp(),voidedByAdmin:owner});
+  tx.create(adj,{accountId:old.accountId,customerUid:old.customerUid,amount:-old.amount,paidAfter:result.paid,method:'cash',reference:'',collectorUid:collector,collectorName:old.collectorName,advance:false,createdAt:stamp(),correctionOf:originalId,correctedBy:owner,reason});
+  tx.update(ar,{paid:result.paid,lastReceiptId:id,updatedAt:stamp()});
+  if(viaAgent)tx.update(cashRef,{received:result.received,lastReceiptId:id,updatedAt:stamp()});
+  return {id};
+ });
+});
+// Closed past-day snapshots are immutable. All ordinary payments and reversals
+// are server-timestamped on the actual entry day; older totals cannot be backdated.
+export const emiCloseDayV5=onCall({...opts,timeoutSeconds:120},async request=>{
+ const owner=uidOf(request),date=request.data?.date;
+ if(!Number.isInteger(date)||date<20000||date>=day())throw err('invalid-argument','केवल पिछली पूर्ण तारीख बंद करें।');
+ const id=new Date(date*86400000).toISOString().slice(0,10),r=ref('mhsEmiDayCloseV1',id),save=request.data?.action==='close';
+ return db.runTransaction(async tx=>{
+  await active(tx,owner,'admin');
+  const old=await tx.get(r);if(old.exists){const {closedAt,...snapshot}=old.data();return {closed:true,snapshot,closedAt:closedAt?.toMillis()||0};}
+  if(!save)return {closed:false};
+  const start=Timestamp.fromMillis(date*86400000-19800000),end=Timestamp.fromMillis((date+1)*86400000-19800000);
+  const query=c=>db.collection(c).where('createdAt','>=',start).where('createdAt','<',end);
+  const later=c=>db.collection(c).where('createdAt','>=',end);
+  const [rs,hs,cashRows,lr,lh]=await Promise.all([tx.get(query(C.receipts)),tx.get(query(C.handover)),tx.get(db.collection(C.cash)),tx.get(later(C.receipts)),tx.get(later(C.handover))]);
+  const rows=s=>s.docs.map(d=>({id:d.id,...d.data()}));
+  const receipts=rows(rs),handovers=rows(hs);
+  let totals,byAgent;try{totals=dailyTotals(receipts,handovers);byAgent=dayAgentBalances(rows(cashRows),receipts,handovers,rows(lr),rows(lh));}catch(e){throw financialError(e);}
+  const snapshot={date,id,...totals,byAgent,closedBy:owner};
+  tx.create(r,{...snapshot,closedAt:stamp()});
+  return {closed:true,snapshot};
  });
 });

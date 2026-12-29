@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {emiAgentLimitV5,emiSharedListV3,emiSharedCashV3,emiDeliverV3,emiSharedListV4,emiSharedCashV4,emiStaffStatementV4,emiCheckRegistrationV4} from './index.mjs';
+import {emiCorrectOfficeV5,emiReverseCashReceiptV5,emiCloseDayV5,emiAgentLimitV5,emiSharedListV3,emiSharedCashV3,emiDeliverV3,emiSharedListV4,emiSharedCashV4,emiStaffStatementV4,emiCheckRegistrationV4} from './index.mjs';
 import {getFirestore} from 'firebase-admin/firestore';
 import {day,C} from './model.mjs';
 const db=getFirestore(), set=(c,id,d)=>db.collection(c).doc(id).set(d), get=async(c,id)=>(await db.collection(c).doc(id).get()).data();
@@ -52,3 +52,38 @@ assert.equal((await emiCheckRegistrationV4.run({auth:{uid:'new4',token:{phone_nu
 assert.equal((await emiCheckRegistrationV4.run({auth:{uid:'new4',token:{phone_number:'+919000004321'}},data:{}})).duplicate,false);
 await assert.rejects(call(emiCheckRegistrationV4,'new4'),/OTP/);
 console.log('PASS V4: 20-day collection, idempotency, shared date ledger, restricted data, legacy phone check');
+
+const officeId='cash_v15_test_handover';
+await set(C.handover,officeId,{staffUid:loser,amount:64000,recordedBy:'own3',createdAt:new Date()});
+const cashBefore=await get(C.cash,loser);await set(C.cash,loser,{...cashBefore,handed:64000,lastHandoverId:officeId});
+const correction={originalId:officeId,corrected:60000,version:0,reason:'Actual cash received',token:'office-correction-test-01'};
+await assert.rejects(call(emiCorrectOfficeV5,loser,correction),/सक्रिय टीम/);
+const corrected=await call(emiCorrectOfficeV5,'own3',correction);
+assert.equal(corrected.amount,-4000);assert.equal((await get(C.cash,loser)).handed,60000);
+assert.equal((await get(C.handover,officeId)).amount,64000);
+assert.equal((await call(emiCorrectOfficeV5,'own3',correction)).id,corrected.id);
+await assert.rejects(call(emiCorrectOfficeV5,'own3',{...correction,token:'office-correction-test-02'}),/बदल गई/);
+const reversal={originalId:received4.id,reason:'Wrong cash entry test',token:'cash-reversal-test-0001'};
+await assert.rejects(call(emiReverseCashReceiptV5,loser,reversal),/सक्रिय टीम/);
+await assert.rejects(call(emiReverseCashReceiptV5,'own3',reversal),/पहले एजेंट/);
+await call(emiCorrectOfficeV5,'own3',{...correction,corrected:0,version:1,token:'office-correction-test-03'});
+const reversed=await call(emiReverseCashReceiptV5,'own3',reversal);
+assert.equal((await get(C.accounts,id)).paid,123200);assert.equal((await get(C.cash,loser)).received,0);
+assert.equal((await get(C.receipts,received4.id)).voidedBy,reversed.id);
+assert.equal((await get(C.receipts,reversed.id)).amount,-64000);
+assert.equal((await call(emiReverseCashReceiptV5,'own3',reversal)).id,reversed.id);
+await assert.rejects(call(emiCloseDayV5,loser,{date:day()-1,action:'close'}),/सक्रिय टीम/);
+await assert.rejects(call(emiCloseDayV5,'own3',{date:day(),action:'close'}),/पिछली/);
+const locked=await call(emiCloseDayV5,'own3',{date:day()-1,action:'close'});assert.equal(locked.closed,true);
+assert.deepEqual((await call(emiCloseDayV5,'own3',{date:day()-1,action:'close'})).snapshot,locked.snapshot);
+console.log('PASS V15: immutable office adjustments and cash reversal, admin only, day closing');
+
+const source=await get(C.accounts,id);
+for(let start=0;start<2005;start+=400){
+ const batch=db.batch();
+ for(let n=start;n<Math.min(start+400,2005);n++)batch.set(db.collection(C.accounts).doc('scale-test-'+String(n).padStart(5,'0')),{...source,paid:source.advance,lastReceiptId:'none'});
+ await batch.commit();
+}
+const scale=await call(emiSharedListV3,loser);
+assert.equal(scale.rows.filter(x=>x.id.startsWith('scale-test-')).length,2005);
+console.log('PASS V15 pagination across 2,005 additional accounts');

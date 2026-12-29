@@ -1,6 +1,6 @@
 import {due,day,flatQuote,MAX} from './model.mjs';
 export function collectionRow(id,a,last,today=day()){
- const q=due(a,today), paidToday=last&&!last.advance&&last.createdAt&&day(last.createdAt.toMillis())===today;
+ const q=due(a,today), paidToday=last&&!last.voidedBy&&!last.correctionOf&&!last.advance&&last.createdAt&&day(last.createdAt.toMillis())===today;
  if(q.balance===0&&!paidToday)return null;
  return {id,customerName:a.customerName||'Customer',mobile:a.customerMobile||'',area:String(a.address||'').slice(0,180),productName:a.productName,daily:q.regular,amountDue:q.dueNow,overdue:q.overdue,todayDue:Math.max(0,q.dueNow-q.overdue),paidToday:!!paidToday,collector:paidToday?last.collectorName:'',lastAmount:paidToday?last.amount:0,closed:q.balance===0,revision:a.lastReceiptId||'none'};
 }

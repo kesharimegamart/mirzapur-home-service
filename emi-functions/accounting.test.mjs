@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import {officeAdjustment,receiptReversal,dailyTotals,dayAgentBalances} from './accounting.mjs';
+import {installmentLedger,paymentAllocation} from './ledger.mjs';
+import {flatQuote} from './model.mjs';
+const c={received:1000000,handed:1000000},old={amount:1000000};
+assert.deepEqual(officeAdjustment(old,c,950000,0),{delta:-50000,handed:950000,version:1});
+assert.throws(()=>officeAdjustment(old,c,1100000,0));
+assert.throws(()=>officeAdjustment({...old,correctedTo:950000,correctionVersion:1},{...c,handed:950000},950000,0));
+assert.deepEqual(officeAdjustment({...old,correctedTo:950000,correctionVersion:1},{...c,handed:950000},970000,1),{delta:20000,handed:970000,version:2});
+const q=flatQuote(500000,90,100000),a={...q,cashPrice:500000,startDay:20400,paid:100000+q.regular,lastReceiptId:'r'};
+const r={id:'r',method:'cash',amount:q.regular,paidAfter:a.paid,createdAt:20400*86400000};
+assert.deepEqual(receiptReversal('r',r,a,{received:q.regular,handed:0},true),{paid:100000,received:0});
+assert.throws(()=>receiptReversal('r',r,a,{received:q.regular,handed:1},true));
+assert.throws(()=>receiptReversal('r',{...r,method:'upi'},a,null,false));
+assert.throws(()=>receiptReversal('r',r,{...a,lastReceiptId:'later'},null,false));
+const reversed={...r,voidedBy:'reverse'},next={...a,paid:100000,lastReceiptId:'reverse'};
+assert.equal(paymentAllocation(next,reversed).count,0);
+assert.equal(installmentLedger(next,[reversed],20400)[0].covered,0);
+assert.equal(installmentLedger(next,[reversed],20400)[0].receipts.length,0);
+const repost={...r,id:'new',createdAt:20401*86400000};
+assert.equal(installmentLedger(a,[reversed,repost],20401)[0].receipts[0].id,'new');
+const totals=dailyTotals([{method:'cash',amount:1000000,collectorUid:'a'},{method:'cash',amount:-50000,collectorUid:'a'}],[{id:'cash_1',staffUid:'a',amount:900000},{id:'online_v12_1',staffUid:'a',amount:100000},{id:'online_v12_adjust_1',staffUid:'a',amount:-50000}]);
+assert.equal(totals.customerCash,950000);assert.equal(totals.officeOnline,50000);assert.equal(totals.officeCash,900000);
+console.log('PASS: partial office handover correction, revision, balance limits, latest cash receipt reversal, retained original, ledger and signed daily totals');
+
+assert.deepEqual(dayAgentBalances([{id:'a',received:1000000,handed:950000}],[{collectorUid:'a',method:'cash',amount:1000000}],[{staffUid:'a',id:'cash_1',amount:950000}],[],[]),[{staffUid:'a',opening:0,collected:1000000,cashGiven:950000,onlineGiven:0,closing:50000}]);
+assert.deepEqual(dayAgentBalances([{id:'a',received:1000000,handed:950000}],[],[],[{collectorUid:'a',method:'cash',amount:1000000}],[{staffUid:'a',id:'cash_1',amount:950000}])[0].closing,0);
