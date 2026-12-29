@@ -107,3 +107,22 @@ html:has(.em-dialog[open]){overflow:hidden}
  #emiPrint .agr-sign div{border-top:1px solid #3c332e;padding:1.5mm 0;font-weight:650}
  #emiPrint .agr-doc footer{text-align:center;color:#665b5a;border-top:1px solid #d9d1cc;padding-top:1.8mm;margin-top:3mm;font-size:8.5pt}
 }
+
+@media screen{
+.em-main .team-total{background:linear-gradient(115deg,#5c1124,#94243c);color:#fff;padding:18px;border-radius:18px;margin-bottom:16px;font-variant-numeric:tabular-nums}
+.team-total div,.team-total span,.team-total b{color:white}
+.team-total>div:first-child strong{display:block;color:#ffe2a5;font-size:28px;margin:4px 0 12px}
+.em-main .em-card{border-radius:18px;box-shadow:0 4px 16px #63213b09}
+.em-main .em-kpi{padding:11px;font-size:14px}
+.em-main .em-kpi strong{font-size:clamp(18px,5vw,24px);font-variant-numeric:tabular-nums}
+.em-main details summary{padding:10px 0;cursor:pointer}
+.em-main [data-cash]:disabled{background:#f4f1ee;color:#715e59;opacity:1}
+.em-nav{box-shadow:0 -4px 14px #45152509}
+.em-nav .selected{background:#821632;color:#fff}
+.em-calendar .calendar-day{min-height:36px;padding:2px;aspect-ratio:auto}
+.em-calendar .calendar-day small{display:none}
+.em-calendar .calendar-day:is(.paid,.early){background:#def3e6;color:#15603b}
+.em-calendar .calendar-day:is(.partial,.late,.today,.unpaid,.overdue){background:#ffe5e6;color:#9a1831}
+.em-calendar .calendar-day.future{background:white;color:#615657}
+.em-calendar .calendar-day.picked{outline:2px solid #891732}
+}
