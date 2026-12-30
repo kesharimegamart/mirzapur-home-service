@@ -114,21 +114,29 @@ const sdk=(defaults)=>`
  assert.equal(await page.locator('#venueCards .venue-card').count(),3);assert.equal(await page.locator('.hero .actions a').count(),2);
  if(width<=600){assert.ok(layout.header<=60);assert.ok(layout.hero<=240);assert.ok(layout.venuesTop<430);await page.locator('.mobile-nav summary').click();assert.ok(await page.locator('.mobile-nav[open]').count());await page.locator('.mobile-nav summary').click();}
  
- // The unified service switch must work in both directions without crowding the venue home.
- await page.locator('.service-switch a[href="home-service.html"]').click();
- await page.waitForURL('**/home-service.html');
- assert.equal(await page.locator('.hs-actions a').count(),4);
- assert.equal(await page.locator('.hs-login').innerText(),'Customer Login');
- assert.equal(await page.locator('.hs-login').getAttribute('href'),'customer-account.html');
- assert.equal(await page.locator('.service-switch a[aria-current="page"]').innerText(),'Home Service');
- await page.locator('#deliveryPlans .hs-plan').first().waitFor();
- assert.match(await page.locator('#deliveryPlans').innerText(),/Test Delivery Plan/);
- await page.locator('#customPackageList .hs-package').first().waitFor();
- assert.equal(await page.locator('#customPackageList .hs-package').count(),1);
- assert.match(await page.locator('#customPackageList').innerText(),/Test Custom Package/);
- assert.ok(!(await page.locator('#customPackageList').innerText()).includes('Hidden Package'));
- await check('home service packages');
- await page.locator('.service-switch a[href="./"]').click();
+ // The retired Home Service page redirects to Catering. Keep coverage for both configurations.
+ const homeService=page.locator('.service-switch a[href="home-service.html"]');
+ if(await homeService.count()){
+  await page.locator('.service-switch a[href="home-service.html"]').click();
+  await page.waitForURL('**/home-service.html');
+  assert.equal(await page.locator('.hs-actions a').count(),4);
+  assert.equal(await page.locator('.hs-login').innerText(),'Customer Login');
+  assert.equal(await page.locator('.hs-login').getAttribute('href'),'customer-account.html');
+  assert.equal(await page.locator('.service-switch a[aria-current="page"]').innerText(),'Home Service');
+  await page.locator('#deliveryPlans .hs-plan').first().waitFor();
+  assert.match(await page.locator('#deliveryPlans').innerText(),/Test Delivery Plan/);
+  await page.locator('#customPackageList .hs-package').first().waitFor();
+  assert.equal(await page.locator('#customPackageList .hs-package').count(),1);
+  assert.match(await page.locator('#customPackageList').innerText(),/Test Custom Package/);
+  assert.ok(!(await page.locator('#customPackageList').innerText()).includes('Hidden Package'));
+  await check('home service packages');
+  await page.locator('.service-switch a[href="./"]').click();
+ }else{
+  assert.equal(await page.locator('.service-switch a[aria-current="page"]').getAttribute('href'),'./');
+  assert.equal(await page.locator('.service-switch a[href="installment-request.html"]').count(),1);
+  assert.ok(await page.locator('a[href="event-admin.html"]:visible').count());
+  await page.goto('http://mhs.local/home-service.html',{waitUntil:'domcontentloaded'});
+ }
  await page.waitForURL('http://mhs.local/');
  await page.getByText('₹60,000',{exact:false}).waitFor();
  await page.locator('.venue-card').first().getByRole('link',{name:'हॉल / लॉन देखें'}).click();await page.locator('#venue option').first().waitFor({state:'attached'});await page.waitForFunction(()=>document.querySelector('#venue').value==='mango');await page.getByText('Capacity: 300 guests',{exact:true}).waitFor();await check('booking');
@@ -318,6 +326,13 @@ const sdk=(defaults)=>`
   await page.locator('[data-close29="notice29"]').click();
   assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').some(e=>/agent-catering-quote|master-services-admin/.test(e.name))),false);
   await check('agent dashboard');
+  for(const selector of ['#homeSearch45','#quickPay45','#quickExpenses','#exit45']){
+   assert.ok(await page.locator(selector).isVisible(),selector);
+  }
+  await page.locator('#quickPay45').click();
+  assert.equal(await page.locator('#filter').inputValue(),'due');
+  assert.equal(await page.locator('#records [data-filter45="due"]').getAttribute('aria-pressed'),'true');
+  await check('agent payment list');
   await page.goto('http://mhs.local/event-admin.html?tab=booking&role=agent',{waitUntil:'domcontentloaded'});
   await page.locator('#booking:not([hidden])').waitFor();
   await page.locator('#bVenue').selectOption('mango');

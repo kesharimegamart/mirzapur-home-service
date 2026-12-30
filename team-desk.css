@@ -135,8 +135,8 @@ body[data-role=owner] .schedule45{order:-1}
 #eventLogin #loginSubmit{margin-top:0}
 #home .dashboard .metric:nth-child(3){background:#fff;color:#721c39}
 #home .dashboard .metric:nth-child(4){background:#fff;color:#654732}
-#home .dash-greeting{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px}
-#home #qrHome{display:inline-flex;align-items:center;justify-content:center;gap:5px;color:var(--wine);font-size:12px;padding:6px 9px;border:1px solid var(--line45);background:#fff;width:auto;margin:0;min-height:40px;border-radius:11px}
+#home .dash-greeting{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
+#home #qrHome{display:inline-flex;align-items:center;justify-content:center;gap:5px;color:var(--wine);font-size:14px;padding:10px;border:1px solid var(--line45);background:#fff;width:100%;margin:0;min-height:46px;border-radius:13px}
 #calendar .panel>.grid{grid-template-columns:1fr}
 #calendar .panel>.grid input{max-width:100%;width:100%;min-width:0}
 #rateHint45{padding:9px 12px;border-left:3px solid #bd841e;background:#fff7ea;color:#74421e;margin:10px 0 0;border-radius:6px;font-size:14px}
