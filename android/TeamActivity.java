@@ -151,11 +151,12 @@ public final class TeamActivity extends Activity {
   run("लाइव बुकिंग ला रहे हैं…",()->{fetch();return true;},x->{
    status.setVisibility(View.GONE);
    homeMetrics=ops.stack();main.addView(homeMetrics);
-   homeWork=ops.stack();main.addView(homeWork);
-   LinearLayout quickCard=card(main);text(quickCard,"जल्दी करें",17,INK,true);
+   LinearLayout quickCard=card(main);
+   LinearLayout shortcuts=band(quickCard);quick(shortcuts,"बुकिंग खोजें",this::records);quick(shortcuts,"＋ पेमेंट लें",()->showRecords(1));
    LinearLayout r=band(quickCard);quick(r,"＋ नई बुकिंग",this::newBooking);quick(r,owner?"＋ काम सौंपें":"＋ खर्च जोड़ें",owner?this::records:this::spendingShortcut);
    LinearLayout r2=band(quickCard);quick(r2,"कंपनी QR",this::companyQR);quick(r2,"कैटरिंग कोटेशन",this::startQuote);
    if(owner){LinearLayout r3=band(quickCard);quick(r3,"＋ खर्च जोड़ें",this::spendingShortcut);quick(r3,"बिजनेस रिपोर्ट",desk::reports);}
+   homeWork=ops.stack();main.addView(homeWork);
    homeWallet=ops.stack();main.addView(homeWallet);
    LinearLayout list=card(main);LinearLayout heading=band(list);heading.setGravity(Gravity.CENTER_VERTICAL);TextView h=text(heading,"आने वाली बुकिंग",17,INK,true);h.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));TextView all=text(heading,"सभी देखें ›",13,RED,true);all.setPadding(dp(6),dp(10),0,dp(10));all.setOnClickListener(v->records());
    bookings.sort(Comparator.comparing(b->str(b,"date")));int shown=0;for(DocumentSnapshot b:bookings){if(!"confirmed".equals(str(b,"status"))||(!desk.today(b)&&str(b,"date").compareTo(today())<0))continue;compactBooking(list,b);if(++shown==5)break;}
@@ -175,14 +176,18 @@ public final class TeamActivity extends Activity {
   homeMetrics.removeAllViews();homeWork.removeAllViews();homeWallet.removeAllViews();
   List<DocumentSnapshot> boards=duty.loaded?duty.docs:ops.boards;
   long paid=0,total=0,cost=0,bal=0,spent=0;int count=0,todayCount=0,pending=0;
-  for(DocumentSnapshot b:bookings)if(!"cancelled".equals(str(b,"status"))){count++;if(desk.today(b)&&"confirmed".equals(str(b,"status")))todayCount++;paid+=num(b,"advance");total+=num(b,"amount")+num(b,"extras");if(owner)cost+=ops.cost(b);}
+  for(DocumentSnapshot b:bookings)if(!"cancelled".equals(str(b,"status"))){
+   if(confirmedOrCompleted(b)){count++;total+=Math.max(0,remainingBill(b));}
+   if(desk.today(b)&&"confirmed".equals(str(b,"status")))todayCount++;
+   paid+=num(b,"advance");if(owner)cost+=ops.cost(b);
+  }
   for(DocumentSnapshot r:ops.rows)if(!Boolean.TRUE.equals(r.getBoolean("void"))&&user.getUid().equals(str(r,"who"))){bal+=ops.balance(r);if("खर्च".equals(str(r,"kind")))spent+=num(r,"amount");}
   Map<String,DocumentSnapshot> byId=new HashMap<>();for(DocumentSnapshot b:bookings)byId.put(b.getId(),b);
   for(DocumentSnapshot d:boards){DocumentSnapshot b=byId.get(d.getId());if(b==null||!currentParty(b))continue;Map tasks=(Map)d.get("tasks");if(tasks==null)continue;for(Object raw:tasks.values()){Map t=(Map)raw;if((owner||user.getUid().equals(t.get("uid")))&&!"done".equals(t.get("state")))pending++;}}
   LinearLayout m1=band(homeMetrics),m2=band(homeMetrics);
   if(owner){
-   metric(m1,"जमा रकम",money(paid),0xffe4f4e9,0xff146343);metric(m1,"बकाया",money(total-paid),0xffffefd1,0xff875109);
-   metric(m2,"कुल बुकिंग",""+count,0xfffce1e9,RED);metric(m2,"दर्ज खर्च",ops.ledgerReady?money(cost):"—",0xffe8eef9,0xff2d4d8a);
+   metric(m1,"जमा रकम",money(paid),0xffe4f4e9,0xff146343);metric(m1,"बकाया",money(total),0xffffefd1,0xff875109);
+   metric(m2,"पक्की / पूरी",""+count,0xfffce1e9,RED);metric(m2,"दर्ज खर्च",ops.ledgerReady?money(cost):"—",0xffe8eef9,0xff2d4d8a);
   }else{
    metric(m1,bal<0?"मुझे मिलना है":"मेरे पास रकम",ops.ledgerReady?money(Math.abs(bal)):"—",0xffe4f4e9,0xff146343);
    metric(m1,"बाकी काम",ops.ready||duty.loaded?""+pending:"—",0xffffefd1,0xff875109);
@@ -196,7 +201,7 @@ public final class TeamActivity extends Activity {
    for(Object raw:tasks.values()){Map t=(Map)raw;if(!owner&&!user.getUid().equals(t.get("uid")))continue;if("done".equals(t.get("state")))done++;else{rest++;names.add(String.valueOf(t.get("title")));if("pending".equals(t.get("state"))&&user.getUid().equals(t.get("uid")))accept.add(t);if(owner&&Duty.pending(t,user.getUid(),true)&&Duty.age(t)>=900000){late++;delayed.computeIfAbsent(String.valueOf(t.get("name")),k->new ArrayList<>()).add(String.valueOf(t.get("title")));}}}
    if(rest==0&&(!owner||done==0))continue;
    LinearLayout item=ops.stack();item.setPadding(0,dp(9),0,dp(7));c.addView(item);
-   TextView location=text(item,str(b,"venueName")+" · "+indian(str(b,"date")),16,INK,true);location.setOnClickListener(v->prep.open(b));
+   TextView location=text(item,str(b,"name")+" · "+str(b,"venueName")+" · "+indian(str(b,"date")),16,INK,true);location.setOnClickListener(v->prep.open(b));
    text(item,num(b,"guests")+" मेहमान · "+done+" पूरे · "+rest+" बाकी",13,MUTE,false);
    if(late>0){text(item,late+" काम 15 मिनट से स्वीकार नहीं हुए",13,0xffa35d21,true);for(Map.Entry<String,List<String>> g:delayed.entrySet())text(item,g.getKey()+" · "+g.getValue().size()+" काम",13,INK,false);}
    else if(!owner&&!names.isEmpty()){TextView jobs=text(item,android.text.TextUtils.join(" · ",names),13,MUTE,false);jobs.setMaxLines(2);}
@@ -214,7 +219,8 @@ public final class TeamActivity extends Activity {
   LinearLayout day=ops.stack();day.setGravity(17);day.setBackground(bg(0xfff9e9eb,10));row.addView(day,dp(47),dp(49));String d=str(b,"date"),month="";try{month=new SimpleDateFormat("MMM",Locale.ENGLISH).format(new SimpleDateFormat("yyyy-MM-dd",Locale.US).parse(d));}catch(Exception ignored){}
   text(day,d.length()==10?d.substring(8):"–",18,RED,true).setGravity(17);text(day,month,10,RED,false).setGravity(17);
   LinearLayout name=ops.stack();name.setPadding(dp(9),0,dp(4),0);row.addView(name,new LinearLayout.LayoutParams(0,-2,1));text(name,str(b,"name"),15,INK,true).setMaxLines(2);text(name,str(b,"venueName")+" · "+num(b,"guests")+" मेहमान",12,MUTE,false).setMaxLines(2);
-  LinearLayout right=ops.stack();right.setGravity(Gravity.END);row.addView(right);long due=num(b,"amount")+num(b,"extras")-num(b,"advance");text(right,due>0?money(due):"पूरा जमा",14,due>0?0xff875109:0xff146343,true);text(right,due>0?"बकाया ›":"विवरण ›",11,MUTE,false);
+  LinearLayout right=ops.stack();right.setGravity(Gravity.END);row.addView(right);long due=num(b,"amount")+num(b,"extras")-num(b,"advance");text(right,due>0?money(due):"पूरा जमा",14,due>0?0xff875109:0xff146343,true);text(right,due>0?"पेमेंट लें ›":"विवरण ›",12,MUTE,false);
+  if(due>0){right.setMinimumHeight(dp(48));right.setPadding(dp(8),dp(4),dp(8),dp(4));right.setBackground(bg(0xffe5f4ec,10));right.setOnClickListener(v->{if(!busy)payment(b);});}
   row.setFocusable(true);row.setContentDescription(str(b,"name")+" बुकिंग विवरण");row.setOnClickListener(v->detail(b));
   View border=new View(this);border.setBackgroundColor(0xffefe4dd);parent.addView(border,-1,dp(1));
  }
@@ -241,9 +247,64 @@ public final class TeamActivity extends Activity {
   LinearLayout words=new LinearLayout(this);words.setOrientation(1);words.setPadding(dp(9),0,dp(3),0);r.addView(words,new LinearLayout.LayoutParams(0,-2,1));text(words,str(b,"name"),16,INK,true).setMaxLines(2);text(words,str(b,"venueName")+" · "+str(b,"event"),12,MUTE,false).setMaxLines(2);text(words,num(b,"guests")+" मेहमान · "+indian(date),11,MUTE,false);
   long bill=num(b,"amount")+num(b,"extras"),paid=num(b,"advance");String state=str(b,"status");boolean full=bill>0&&paid>=bill;TextView tag=text(r,state.equals("cancelled")?"रद्द":full?"पूरा जमा":paid>0?"आंशिक":"बकाया",11,full?0xff17664a:RED,true);tag.setGravity(17);tag.setPadding(dp(6),dp(6),dp(6),dp(6));tag.setBackground(bg(full?0xffddf4e8:0xffffe7d8,8));text(c,"बकाया "+money(bill-paid)+"   ·   "+(state.equals("confirmed")?(paid==0?"पक्की · बिना एडवांस":"पक्की"):state.equals("completed")?"पूर्ण":state.equals("cancelled")?"रद्द":"लंबित"),12,RED,true);
   if(history&&!str(b,"createdByName").isEmpty())text(c,"बुकिंग: "+str(b,"createdByName"),11,MUTE,false);if(history&&b.get("days") instanceof List&&((List<?>)b.get("days")).size()>1)text(c,span(b),12,MUTE,false);
+  if(history&&confirmedOrCompleted(b)&&remainingBill(b)>0){
+   String dateDue=str(b,"dueDate");
+   button(c,"पेमेंट लें · "+money(remainingBill(b))+(dateDue.isEmpty()?"":" · "+indian(dateDue)),()->payment(b),false);
+  }
   if(!state.equals("cancelled"))ops.controls(c,b);c.setContentDescription(str(b,"name")+" बुकिंग विवरण");c.setFocusable(true);c.setOnClickListener(v->detail(b));
  }
- void records(){page("बुकिंग रिकॉर्ड",true);run("रिकॉर्ड ला रहे हैं…",()->{fetch();return true;},x->{status.setVisibility(View.GONE);if(!owner)button(main,"सभी पार्टियाँ देखें",()->ops.parties(true),false);EditText search=input(main,"नाम / मोबाइल / वेन्यू खोजें","",1);Spinner filter=select(main,"बुकिंग स्थिति",new String[]{"सभी","pending","confirmed","completed","cancelled"});LinearLayout list=new LinearLayout(this);list.setOrientation(1);main.addView(list);Runnable render=()->{list.removeAllViews();String q=value(search).toLowerCase(Locale.ROOT);bookings.sort((a,b)->str(b,"date").compareTo(str(a,"date")));for(DocumentSnapshot b:bookings){String hay=(str(b,"name")+" "+str(b,"mobile")+" "+str(b,"venueName")+" "+str(b,"date")).toLowerCase(Locale.ROOT);if(!hay.contains(q)||filter.getSelectedItemPosition()>0&&!str(b,"status").equals(String.valueOf(filter.getSelectedItem())))continue;bookingCard(list,b,true);}if(list.getChildCount()==0)text(list,"कोई रिकॉर्ड नहीं मिला।",16,MUTE,false);};search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){render.run();}public void afterTextChanged(android.text.Editable e){}});filter.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> a,View v,int pos,long id){render.run();}public void onNothingSelected(AdapterView<?> a){}});render.run();});}
+ long remainingBill(DocumentSnapshot b){return num(b,"amount")+num(b,"extras")-num(b,"advance");}
+ boolean confirmedOrCompleted(DocumentSnapshot b){return "confirmed".equals(str(b,"status"))||"completed".equals(str(b,"status"));}
+ void records(){showRecords(0);}
+ void showRecords(int initial){
+  lastDetail=null;page("बुकिंग रिकॉर्ड",true);
+  run("रिकॉर्ड ला रहे हैं…",()->{fetch();return true;},x->{
+   status.setVisibility(View.GONE);
+   EditText search=input(main,"नाम, मोबाइल, तारीख, जगह या एजेंट","",1);
+   Spinner filter=select(main,"बुकिंग की स्थिति",new String[]{"सभी","बकाया","तारीख बीती","आज की पार्टी","पूछताछ","पक्की","पूरी","रद्द"});
+   filter.setSelection(initial);
+   if(!owner)button(main,"सभी पार्टियाँ देखें",()->ops.parties(true),false);
+   TextView count=text(main,"",13,MUTE,true);
+   LinearLayout list=ops.stack();main.addView(list);
+   Runnable render=()->{
+    list.removeAllViews();int selected=filter.getSelectedItemPosition(),matches=0;
+    String q=value(search).toLowerCase(Locale.ROOT);
+    for(int n=0;n<10;n++)q=q.replace((char)('०'+n),(char)('0'+n));
+    String digits=q.replaceAll("[+() .-]","").replaceFirst("^91(?=[0-9]{10}$)","");
+    String[] states={"pending","confirmed","completed","cancelled"};
+    List<DocumentSnapshot> sorted=new ArrayList<>(bookings);
+    sorted.sort((a,b)->{
+     if(selected==1||selected==2){
+      String da=str(a,"dueDate"),dbDay=str(b,"dueDate");
+      int order=(da.isEmpty()?"9999":da).compareTo(dbDay.isEmpty()?"9999":dbDay);
+      if(order!=0)return order;
+     }
+     return str(b,"date").compareTo(str(a,"date"));
+    });
+    for(DocumentSnapshot b:sorted){
+     String due=str(b,"dueDate");
+     if((selected==1||selected==2)&&(!confirmedOrCompleted(b)||remainingBill(b)<=0))continue;
+     if(selected==2&&(due.isEmpty()||due.compareTo(today())>=0))continue;
+     if(selected==3&&(!desk.today(b)||!"confirmed".equals(str(b,"status"))))continue;
+     if(selected>=4&&!str(b,"status").equals(states[selected-4]))continue;
+     String data=(str(b,"name")+" "+str(b,"mobile")+" "+str(b,"venueName")+" "+str(b,"event")+" "+str(b,"createdByName")+" "+span(b)+" "+indian(str(b,"date"))+" "+b.getId()+" "+String.valueOf(b.get("days"))).toLowerCase(Locale.ROOT);
+     if(!data.contains(q)&&!(digits.matches("[0-9]+")&&str(b,"mobile").contains(digits)))continue;
+     bookingCard(list,b,true);matches++;
+    }
+    count.setText(matches==0?"कोई बुकिंग नहीं मिली।":matches+" बुकिंग");
+   };
+   search.addTextChangedListener(new android.text.TextWatcher(){
+    public void beforeTextChanged(CharSequence s,int a,int c,int f){}
+    public void onTextChanged(CharSequence s,int a,int b,int c){render.run();}
+    public void afterTextChanged(android.text.Editable e){}
+   });
+   filter.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+    public void onItemSelected(AdapterView<?> a,View v,int pos,long id){render.run();}
+    public void onNothingSelected(AdapterView<?> a){}
+   });
+   render.run();
+  });
+ }
  void calendar(){page("उपलब्धता कैलेंडर",true);run("लाइव वेन्यू और रिकॉर्ड ला रहे हैं…",()->{fetch();return true;},x->{status.setVisibility(View.GONE);if(venues.isEmpty()){text(main,"सक्रिय वेन्यू नहीं मिले।",15,MUTE,false);return;}String[] names=new String[venues.size()];for(int i=0;i<names.length;i++)names[i]=str(venues.get(i),"name");Spinner venue=select(main,"वेन्यू चुनें",names);LinearLayout result=card(main);text(result,"खाली / बुक तारीखें देखें",17,INK,true);button(main,"महीने का कैलेंडर खोलें",()->{DocumentSnapshot selected=venues.get(venue.getSelectedItemPosition());new BookingCalendar(this,selected.getId(),str(selected,"name"),today(),true,(d,b)->{result.removeAllViews();text(result,d+"  ·  "+(b?"बुक है":"खाली है"),19,b?RED:0xff17664a,true);for(DocumentSnapshot booking:bookings){Object days=booking.get("days");if(str(booking,"venueId").equals(selected.getId())&&(str(booking,"date").equals(d)||days instanceof List&&((List<?>)days).contains(d))){text(result,str(booking,"name")+" · "+str(booking,"status"),15,INK,true);button(result,"रिकॉर्ड खोलें",()->detail(booking),false);}}}).show();},true);});}
  void pickDate(EditText f){Calendar c=Calendar.getInstance(TimeZone.getTimeZone("Asia/Kolkata"));DatePickerDialog d=new DatePickerDialog(this,(v,y,m,day)->f.setText(String.format(Locale.US,"%04d-%02d-%02d",y,m+1,day)),c.get(1),c.get(2),c.get(5));d.show();}
  boolean confirmOnOpen=false;
@@ -371,7 +432,7 @@ if(existing==null&&dayCount==1&&!kind.equals("venue")&&foodRate[0]>=0){long rent
   if(!str(b,"dueDate").isEmpty())text(main,"भुगतान की तारीख  ·  "+indian(str(b,"dueDate")),13,MUTE,true);
   LinearLayout row=band(main);quick(row,"कॉल",()->launch(new Intent(Intent.ACTION_DIAL,Uri.parse("tel:"+str(b,"mobile")))));quick(row,"WhatsApp",()->launch(new Intent(Intent.ACTION_VIEW,Uri.parse("https://wa.me/91"+str(b,"mobile")+"?text="+Uri.encode(summary(b))))));quick(row,"PDF",()->print(summary(b)));
   if(owner&&state.equals("pending"))button(main,"✓ बुकिंग Confirm करें",()->{confirmOnOpen=true;openBooking(b);},true);
-  if(!state.equals("cancelled"))button(main,"＋ जमा रकम जोड़ें",()->payment(b),true);
+  if(!state.equals("cancelled")&&remainingBill(b)>0)button(main,"＋ जमा रकम जोड़ें",()->payment(b),true);
   desk.booking(b);
   StringBuilder history=new StringBuilder();Object entries=b.get("history");if(entries instanceof List)for(Object obj:(List<?>)entries)if(obj instanceof Map){Map<?,?> entry=(Map<?,?>)obj;Object change=entry.get("change");if(change instanceof Number&&((Number)change).longValue()!=0){String when=String.valueOf(entry.get("recordedAt"));history.append(indian(when.substring(0,Math.min(10,when.length())))).append("   ·   ").append(money(((Number)change).longValue())).append("\n");}}fold(main,"भुगतान का इतिहास",history.toString());fold(main,"मेन्यू और सेवाएँ",publicMenu(b));fold(main,"अतिरिक्त सेवाएँ",listed(b,"services"));StringBuilder items=new StringBuilder(),fac=new StringBuilder();for(String line:listed(b,"facilities").split("\n"))(line.contains("Kitchen Utensil")?items:fac).append(line).append("\n");
   fold(main,"सुविधाएँ",fac.toString());fold(main,"किचन और बर्तन",items.toString());fold(main,"नियम",listed(b,"terms"));fold(main,"विशेष निर्देश",str(b,"notes"));
@@ -380,15 +441,16 @@ if(existing==null&&dayCount==1&&!kind.equals("venue")&&foodRate[0]>=0){long rent
  void expenses(DocumentSnapshot booking){if(!owner)return;if(tools==null)tools=new OwnerTools(this);OwnerTools o=tools;page("खर्च और मुनाफा",true);ArrayList<Map<String,Object>> items=new ArrayList<>();boolean finalized=false;Object history=booking.get("history");if(history instanceof List)for(Object entry:(List<?>)history)if(entry instanceof Map&&"expenses".equals(((Map<?,?>)entry).get("kind"))){items=o.objects(((Map<?,?>)entry).get("items"));finalized=Boolean.TRUE.equals(((Map<?,?>)entry).get("finalized"));}if(items.isEmpty()&&num(booking,"cost")>0)items.add(map("name","Previous recorded cost","amount",num(booking,"cost")));final ArrayList<Map<String,Object>> rows=items;LinearLayout overview=card(main);text(overview,str(booking,"name"),20,INK,true);text(overview,"तय बिल "+money(num(booking,"amount"))+" · जमा "+money(num(booking,"advance")),14,MUTE,false);LinearLayout list=card(main);text(list,"वास्तविक खर्च",18,INK,true);LinearLayout entries=new LinearLayout(this);entries.setOrientation(1);list.addView(entries);LinearLayout bill=card(main);text(bill,"अतिरिक्त बिल",18,INK,true);EditText extras=input(bill,"अतिरिक्त रकम ₹",""+num(booking,"extras"),2),reason=o.multi(bill,"अतिरिक्त बिल का कारण",str(booking,"extraReason"));CheckBox complete=o.check(bill,"सभी खर्च फाइनल",finalized);TextView totals=text(overview,"",17,RED,true);Runnable calculate=()->{long cost=0;for(Map<String,Object> item:rows)cost+=o.n(item,"amount",0);long x=Math.max(0,parse(extras)),total=num(booking,"amount")+x;totals.setText("कुल खर्च "+money(cost)+"\nकुल बिल "+money(total)+"\nबकाया "+money(total-num(booking,"advance"))+"\nमुनाफा "+money(total-cost));};Runnable render=new Runnable(){public void run(){entries.removeAllViews();for(Map<String,Object> item:rows){LinearLayout p=card(entries);text(p,o.val(item,"name")+" · "+money(o.n(item,"amount",0)),15,INK,true);button(p,"बदलें",()->expenseItem(rows,item,()->{complete.setChecked(false);run();}),false);}calculate.run();}};render.run();button(list,"＋ खर्च जोड़ें",()->expenseItem(rows,null,()->{complete.setChecked(false);render.run();}),false);extras.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int f){}public void onTextChanged(CharSequence s,int st,int b,int c){complete.setChecked(false);calculate.run();}public void afterTextChanged(android.text.Editable e){}});button(main,"खर्च सुरक्षित करें",()->{try{long extra=o.integer(extras,0,1000000000),cost=0;String explanation=value(reason);o.need(rows.size()<=60&&explanation.length()<=1000&&(extra==0||!explanation.isEmpty())&&num(booking,"amount")+extra>=num(booking,"advance"),"अतिरिक्त बिल, भुगतान और कारण जाँचें।");for(Map<String,Object> item:rows)cost+=o.n(item,"amount",0);long finalCost=cost;boolean done=complete.isChecked();run("वास्तविक खर्च सेव कर रहे हैं…",()->{requireSession();if(!owner)throw new IllegalArgumentException("Owner अनुमति जरूरी है।");await(db.runTransaction(tx->{DocumentSnapshot latest=tx.get(booking.getReference());if(!latest.exists()||!Objects.equals(latest.getTimestamp("updatedAt"),booking.getTimestamp("updatedAt")))throw new FirebaseFirestoreException("Record changed",FirebaseFirestoreException.Code.ABORTED);ArrayList<Object> h=new ArrayList<>();Object raw=latest.get("history");if(raw instanceof List)for(Object event:(List<?>)raw)if(!(event instanceof Map&&"expenses".equals(((Map<?,?>)event).get("kind"))))h.add(event);h.add(map("kind","expenses","recordedAt",now(),"items",rows,"finalized",done));if(h.size()>500)throw new FirebaseFirestoreException("History limit",FirebaseFirestoreException.Code.ABORTED);String uid=user.getUid();Map<String,Object> updates=map("cost",finalCost,"extras",extra,"extraReason",extra==0?"":explanation,"history",h,"updatedAt",FieldValue.serverTimestamp(),"updatedBy",uid);tx.update(booking.getReference(),updates);tx.update(db.collection("eventStaffBookings").document(booking.getId()),map("extras",extra,"extraReason",extra==0?"":explanation,"updatedAt",FieldValue.serverTimestamp(),"updatedBy",uid));return true;}));return true;},x->records());}catch(Exception e){line(e.getMessage());}},true);}
  void expenseItem(ArrayList<Map<String,Object>> rows,Map<String,Object> item,Runnable render){LinearLayout form=new LinearLayout(this);form.setOrientation(1);form.setPadding(dp(16),0,dp(16),dp(16));EditText name=input(form,"खर्च का नाम",item==null?"":String.valueOf(item.get("name")),1),amount=input(form,"रकम ₹",item==null?"":String.valueOf(item.get("amount")),2);AlertDialog d=new AlertDialog.Builder(this).setTitle("खर्च विवरण").setView(form).setNegativeButton("वापस",null).setNeutralButton("हटाएँ",(x,i)->{rows.remove(item);render.run();}).setPositiveButton("जोड़ें",null).create();d.setOnShowListener(v->d.getButton(-1).setOnClickListener(w->{String n=value(name);long cost=parse(amount);if(n.isEmpty()||n.length()>100||cost<0||rows.size()>=60&&item==null){line("खर्च का नाम और रकम जाँचें।");return;}Map<String,Object> next=map("name",n,"amount",cost);if(item==null)rows.add(next);else rows.set(rows.indexOf(item),next);d.dismiss();render.run();}));d.show();}
  void adjust(DocumentSnapshot booking){if(!owner)return;page("रकम और खर्च",true);text(main,str(booking,"name"),22,INK,true);EditText agreed=input(main,"अंतिम तय रकम ₹",""+num(booking,"amount"),2),cost=input(main,"पुराने खर्च ₹ • नए खर्च हिसाब में देखें",""+num(booking,"cost"),2);cost.setEnabled(false);button(main,"बदलाव सेव करें",()->{long newAmount=parse(agreed),newCost=parse(cost);if(newAmount<=0||newCost<0){line("रकम जाँचें।");return;}run("सुरक्षित बदलाव कर रहे हैं…",()->{requireSession();if(!owner)throw new IllegalArgumentException("Owner की अनुमति जरूरी है।");String uid=user.getUid();DocumentReference ref=db.collection("eventBookings").document(booking.getId());await(db.runTransaction(tx->{DocumentSnapshot old=tx.get(ref);if(!old.exists()||!Objects.equals(old.getTimestamp("updatedAt"),booking.getTimestamp("updatedAt"))||newAmount+num(old,"extras")<num(old,"advance"))throw new FirebaseFirestoreException("Booking changed",FirebaseFirestoreException.Code.ABORTED);Map<String,Object> update=map("amount",newAmount,"cost",newCost,"updatedAt",FieldValue.serverTimestamp(),"updatedBy",uid,"history",FieldValue.arrayUnion(map("recordedAt",now(),"received",num(old,"advance"),"change",0L,"amount",newAmount,"extras",num(old,"extras"),"status",str(old,"status"))));tx.update(ref,update);tx.update(db.collection("eventStaffBookings").document(booking.getId()),map("amount",newAmount,"updatedAt",FieldValue.serverTimestamp(),"updatedBy",uid));return true;}));return true;},ok->records());},true);}
- void companyQR(){
+ void companyQR(){companyQR(0);}
+ void companyQR(long charge){
  DocumentReference ref=db.collection("eventConfig").document("upi");
  run("UPI…",()->{requireSession();return await(ref.get(Source.SERVER));},d->{
  LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(32,16,32,16);
  String id=d.exists()?str(d,"vpa"):"",payee=d.exists()?str(d,"payee"):"";
  String label=payee.isEmpty()?"Mirzapur Catering":payee;
- if(!id.isEmpty())text(box,label,20,INK,true);
+ if(!id.isEmpty())text(box,label+(charge>0?" · "+money(charge):""),20,INK,true);
  if(!id.isEmpty()){try{
- com.google.zxing.common.BitMatrix code=new com.google.zxing.qrcode.QRCodeWriter().encode("upi://pay?pa="+android.net.Uri.encode(id)+"&pn="+android.net.Uri.encode(label)+"&cu=INR",com.google.zxing.BarcodeFormat.QR_CODE,600,600);
+ com.google.zxing.common.BitMatrix code=new com.google.zxing.qrcode.QRCodeWriter().encode("upi://pay?pa="+android.net.Uri.encode(id)+"&pn="+android.net.Uri.encode(label)+(charge>0?"&am="+charge+".00":"")+"&cu=INR",com.google.zxing.BarcodeFormat.QR_CODE,600,600);
  android.graphics.Bitmap img=android.graphics.Bitmap.createBitmap(600,600,android.graphics.Bitmap.Config.RGB_565);
  for(int y=0;y<600;y++)for(int x=0;x<600;x++)img.setPixel(x,y,code.get(x,y)?0xff000000:0xffffffff);
  ImageView view=new ImageView(this);view.setAdjustViewBounds(true);view.setImageBitmap(img);box.addView(view);
@@ -396,7 +458,66 @@ if(existing==null&&dayCount==1&&!kind.equals("venue")&&foodRate[0]>=0){long rent
  text(box,id.isEmpty()?"UPI ID सेट नहीं है":id+" • भुगतान से पहले नाम जाँचें",16,INK,true);
  android.app.AlertDialog.Builder dlg=new android.app.AlertDialog.Builder(this).setTitle("कंपनी UPI").setView(box).setNegativeButton("बंद",null);
  if(owner){EditText payName=input(box,"भुगतान पाने वाले का नाम",payee,1),field=input(box,"कंपनी UPI ID",id,1);dlg.setPositiveButton("सेव",(di,which)->{String v=value(field),pn=value(payName).trim();if(pn.isEmpty()||pn.length()>80){line("नाम डालें • अधिकतम 80 अक्षर");return;}if(!v.matches("^[A-Za-z0-9._-]{2,80}@[A-Za-z0-9.-]{2,40}$")){line("UPI ID जाँचें");return;}run("सेव…",()->{requireSession();return await(ref.set(map("vpa",v,"payee",pn)));},ok->companyQR());});}android.widget.ScrollView sheet=new android.widget.ScrollView(this);sheet.addView(box);dlg.setView(sheet);dlg.show();});}
- void payment(DocumentSnapshot b){page("जमा रकम जोड़ें",true);button(main,"UPI QR",this::companyQR,false);text(main,str(b,"name")+" · बकाया "+money(num(b,"amount")+num(b,"extras")-num(b,"advance")),18,INK,true);EditText input=input(main,"रकम ₹","",2);Spinner method=select(main,"भुगतान माध्यम",new String[]{"Cash","UPI","Bank Transfer","Other"});EditText paymentDay=input(main,"भुगतान की तारीख",today(),1);paymentDay.setFocusable(false);button(main,"भुगतान की तारीख चुनें",()->new BookingCalendar(this,"","भुगतान की तारीख",value(paymentDay),true,(d,bk)->paymentDay.setText(d)).show(),false);button(main,"पेमेंट सेव करें",()->{long amt=parse(input);if(amt<=0||value(paymentDay).compareTo(today())>0){line("रकम और भुगतान की तारीख जाँचें");return;}String paidDate=value(paymentDay),mode=(String)method.getSelectedItem();run("पेमेंट सेव कर रहे हैं…",()->{requireSession();boolean own=owner;String uid=user.getUid();DocumentReference primary=db.collection("eventBookings").document(b.getId()),projection=db.collection("eventStaffBookings").document(b.getId());await(db.runTransaction(tx->{DocumentSnapshot old=tx.get(own?primary:projection);long prior=num(old,"advance"),total=num(old,"amount")+num(old,"extras");if(!old.exists()||str(old,"status").equals("cancelled")||amt>total-prior)throw new FirebaseFirestoreException("Payment unavailable",FirebaseFirestoreException.Code.ABORTED);Map<String,Object> entry=map("kind","payment","recordedAt",now(),"date",paidDate,"method",mode,"change",amt,"received",prior+amt,"amount",num(old,"amount"),"extras",num(old,"extras"),"status",str(old,"status"),"recordedBy",uid),change=map("advance",prior+amt,"updatedAt",FieldValue.serverTimestamp(),"updatedBy",uid);Map<String,Object> primaryChange=new HashMap<>(change);primaryChange.put("history",FieldValue.arrayUnion(entry));tx.update(primary,primaryChange);tx.update(projection,change);return true;}));return true;},ok->{line("पेमेंट सेव हुआ।");records();});},true);}
+ void payment(DocumentSnapshot b){
+  long due=remainingBill(b);
+  if(due<=0||"cancelled".equals(str(b,"status"))){line("इस बुकिंग पर पेमेंट बाकी नहीं है।");return;}
+  if(currentPage.equals("बुकिंग रिकॉर्ड")||currentPage.equals("टीम डैशबोर्ड"))lastDetail=null;
+  page("जमा रकम जोड़ें",true);
+  LinearLayout box=card(main);
+  text(box,str(b,"name")+" · "+str(b,"mobile"),18,INK,true);
+  text(box,str(b,"venueName")+" · "+indian(str(b,"date")),14,MUTE,false);
+  text(box,"बकाया "+money(due),22,RED,true);
+  EditText input=input(box,"अभी मिले ₹","",2);
+  TextView left=text(box,"ग्राहक से मिली रकम लिखें।",15,INK,true);
+  input.addTextChangedListener(new android.text.TextWatcher(){
+   public void beforeTextChanged(CharSequence s,int a,int c,int f){}
+   public void onTextChanged(CharSequence s,int a,int p,int c){
+    long n=parse(input);left.setText(n>0&&n<=due?"इसके बाद बकाया "+money(due):"₹1 से "+money(due)+" तक भरें।");
+   }
+   public void afterTextChanged(android.text.Editable e){}
+  });
+  Spinner method=select(box,"माध्यम",new String[]{"Cash","UPI","Bank Transfer","Other"});
+  LinearLayout actions=band(box);
+  quick(actions,"पूरा बकाया भरें",()->input.setText(String.valueOf(due)));
+  quick(actions,"UPI QR",()->{long n=parse(input);method.setSelection(1);companyQR(n>0&&n<=due?n:0);});
+  EditText paymentDay=input(box,"भुगतान की तारीख",today(),1);
+  paymentDay.setFocusable(false);
+  paymentDay.setOnClickListener(v->new BookingCalendar(this,"","भुगतान की तारीख",value(paymentDay),true,(d,bk)->paymentDay.setText(d)).show());
+  button(box,"पेमेंट सेव करें",()->{
+   long amt=parse(input);
+   if(amt<=0||amt>due||value(paymentDay).compareTo(today())>0){line("रकम और भुगतान की तारीख जाँचें।");return;}
+   String paidDate=value(paymentDay),mode=(String)method.getSelectedItem(),receiver=owner?"ऑफिस":memberName,at=now();
+   run("पेमेंट सेव कर रहे हैं…",()->{
+    requireSession();boolean own=owner;String uid=user.getUid();
+    DocumentReference primary=db.collection("eventBookings").document(b.getId()),projection=db.collection("eventStaffBookings").document(b.getId());
+    await(db.runTransaction(tx->{
+     DocumentSnapshot old=tx.get(own?primary:projection);
+     if(!old.exists()||!sameBill(b,old))throw new FirebaseFirestoreException("बुकिंग उपलब्ध नहीं या बकाया बदल गया है। बुकिंग दोबारा खोलें।",FirebaseFirestoreException.Code.ABORTED);
+     long prior=num(old,"advance");
+     Map<String,Object> entry=map("kind","payment","recordedAt",at,"date",paidDate,"method",mode,"change",amt,"received",prior+amt,"amount",num(old,"amount"),"extras",num(old,"extras"),"status",str(old,"status"),"recordedBy",uid),change=map("advance",prior+amt,"updatedAt",FieldValue.serverTimestamp(),"updatedBy",uid);
+     Map<String,Object> primaryChange=new HashMap<>(change);primaryChange.put("history",FieldValue.arrayUnion(entry));
+     tx.update(primary,primaryChange);tx.update(projection,change);return true;
+    }));
+    return true;
+   },ok->{
+    lastDetail=null;
+    String slip="MIRZAPUR CATERING & EVENTS\nभुगतान रसीद\n"+str(b,"name")+" · "+str(b,"venueName")+
+     "\nकार्यक्रम "+indian(span(b))+"\nभुगतान "+indian(paidDate)+" · "+mode+"\nअभी जमा "+money(amt)+
+     "\nकुल रकम "+money(num(b,"amount")+num(b,"extras"))+"\nकुल जमा "+money(num(b,"advance")+amt)+
+     "\nउस समय बकाया "+money(due-amt)+"\nरकम ली · "+receiver+"\nबुकिंग "+b.getId()+"\nसंदर्भ "+at.replaceAll("[^0-9]","");
+    page("पेमेंट सेव हो गया",true);
+    TextView copy=text(card(main),slip,16,INK,false);copy.setTextIsSelectable(true);
+    if(str(b,"mobile").matches("[6-9][0-9]{9}"))button(main,"WhatsApp पर रसीद भेजें",()->launch(new Intent(Intent.ACTION_VIEW,Uri.parse("https://wa.me/91"+str(b,"mobile")+"?text="+Uri.encode(slip)))),true);
+    button(main,"रसीद कॉपी करें",()->{((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("रसीद",slip));line("रसीद कॉपी हो गई।");},false);
+    button(main,"बुकिंग सूची",this::records,false);
+   });
+  },true);
+ }
+ boolean sameBill(DocumentSnapshot shown,DocumentSnapshot fresh){
+  for(String key:new String[]{"name","mobile","date","venueId","status"})if(!str(shown,key).equals(str(fresh,key)))return false;
+  for(String key:new String[]{"amount","advance","extras"})if(num(shown,key)!=num(fresh,key))return false;
+  return true;
+ }
  void print(String content){
   PrintManager mgr=(PrintManager)getSystemService(PRINT_SERVICE);
   mgr.print("Mirzapur booking",new PrintDocumentAdapter(){
