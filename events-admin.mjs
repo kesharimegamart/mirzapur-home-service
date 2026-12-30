@@ -1,4 +1,4 @@
-import {startWork} from './party-work21.mjs?v=32screen';
+import {startWork} from './party-work21.mjs?v=33notes';
 import {startDutyVoice} from './duty-voice30.mjs?v=30';
 let endWork=null,dutyVoice30=null;
 import {serviceDays,datesOf,spanTime,rangeLabel,splitMenus,joinMenus} from './event-days.mjs?v=1';
@@ -366,10 +366,10 @@ async function reload(){
  const session=epoch,uid=user.uid,isOwner=owner;
  const venueQuery=isOwner?f.collection(db,'eventVenues'):f.query(f.collection(db,'eventVenues'),f.where('active','==',true));
  const bookingQuery=isOwner?f.collection(db,'eventBookings'):f.collection(db,'eventStaffBookings');
- const [vs,bs,cfg]=await Promise.all([f.getDocsFromServer(venueQuery),f.getDocsFromServer(bookingQuery),f.getDocFromServer(f.doc(db,'businessSettings','public'))]);
+ const [mirrors,vs,bs,cfg]=await Promise.all([isOwner?f.getDocsFromServer(f.collection(db,'eventStaffBookings')):null,f.getDocsFromServer(venueQuery),f.getDocsFromServer(bookingQuery),f.getDocFromServer(f.doc(db,'businessSettings','public'))]);
  if(session!==epoch||auth.currentUser?.uid!==uid)return false;
  if(isOwner){
- const mirrors=await f.getDocsFromServer(f.collection(db,'eventStaffBookings'));
+
  const seen=new Map(mirrors.docs.map(d=>[d.id,d.data()]));
  for(const snap of bs.docs){const b=snap.data(),m=seen.get(snap.id);
  if(!m||m.advance!==b.advance||!m.updatedAt?.isEqual?.(b.updatedAt))
@@ -464,10 +464,11 @@ auth.onAuthStateChanged(async u=>{
  if(!u){loginBusy(false,loginFailure||'Mobile / Email और Password से लॉगिन करें।');loginFailure='';return}
  loginBusy(true,'Checking account access…');
  try{
-  if(!await monitorDevice(u,fresh,session))return;
+
   // Both documents are only readable by the signed-in user; no role guessed from the login ID.
-  const [role,memberSnap]=await Promise.all([f.getDocFromServer(f.doc(db,'admins',u.uid)),f.getDocFromServer(f.doc(db,'eventTeam',u.uid))]);
+  const [deviceOK,role,memberSnap]=await Promise.all([monitorDevice(u,fresh,session),f.getDocFromServer(f.doc(db,'admins',u.uid)),f.getDocFromServer(f.doc(db,'eventTeam',u.uid))]);
   if(session!==epoch||auth.currentUser?.uid!==u.uid)return;
+  if(!deviceOK)return;
   const access=loginRole(role.data(),memberSnap.data(),u.email);
   if(!access)throw Error('Account access is inactive. Contact Owner.');
   owner=access.owner;teamRole=access.member;user=u;rememberTeam(true);history.replaceState({teamPage:'home'},'',location.href);configureRole();
