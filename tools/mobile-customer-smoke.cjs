@@ -326,6 +326,28 @@ const sdk=(defaults)=>`
   await page.locator('[data-close29="notice29"]').click();
   assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').some(e=>/agent-catering-quote|master-services-admin/.test(e.name))),false);
   await check('agent dashboard');
+  if(width<=600){
+   await page.locator('#deskViews [data-desk="cash"]').click();
+   assert.ok(await page.locator('#walletHome').isVisible());
+   assert.ok(await page.locator('#workHome').isHidden());
+   await page.locator('#deskViews [data-desk="schedule"]').click();
+   assert.ok(await page.locator('#schedulePanel').isVisible());
+   await page.locator('#home [data-page="booking"]').click();
+   await page.locator('#bName').fill('Test mobile');
+   await page.locator('#bMobile').fill('+91 98765 10001');
+   await page.locator('[data-jump="amountPanel"]').click();
+   await page.locator('#bAdvance').fill('5000');
+   await page.locator('[data-nav-target="calendar"]').click();
+   await page.locator('[data-nav-target="home"]').click();
+   assert.equal(await page.locator('#startLabel').innerText(),'बुकिंग जारी रखें');
+   await page.locator('[data-nav-target="booking"]').click();
+   assert.equal(await page.locator('#bName').inputValue(),'Test mobile');
+   assert.equal(await page.locator('#bMobile').inputValue(),'9876510001');
+   assert.equal(await page.locator('#bAdvance').inputValue(),'5000');
+   assert.equal(await page.evaluate(()=>!!window.__mockBookingWrites),false);
+   await page.locator('[data-nav-target="home"]').click();
+   await check('team mobile shortcuts and in-page draft');
+  }
   for(const selector of ['#homeSearch45','#quickPay45','#quickExpenses','#exit45']){
    assert.ok(await page.locator(selector).isVisible(),selector);
   }

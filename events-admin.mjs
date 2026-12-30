@@ -1,9 +1,9 @@
 import {normal,balance,total,selectRows,displayDate,receiptText,sameBill,collectible} from './team-desk.mjs?v=1';
-import {startWork} from './party-work21.mjs?v=45desk';
+import {startWork} from './party-work21.mjs?v=47mobile';
 import {startDutyVoice} from './duty-voice30.mjs?v=30';
 let endWork=null,dutyVoice30=null;
 import {serviceDays,datesOf,spanTime,rangeLabel,splitMenus,joinMenus} from './event-days.mjs?v=1';
-import {GENERATOR_RATE,generatorRateLabel} from './generator-policy.mjs?v=1';
+import {GENERATOR_RATE} from './generator-policy.mjs?v=1';
 import{BRAND,VENUES,EVENTS,SLOTS,OFFSITE_ID,OFFSITE_VENUE,isOffsite,money,today,escape as E,lines,totalFor,packageBreakdown,serviceEvents,serviceApplies,slotKeys,booked,validateBooking,agreement,wa,safeMedia,BOOKING_TERMS,bookingTerms,paymentDueDate,readFacility,facilityText,unnamedFacility,facilityDraft,generatorText,readGenerator,customSlot,readCustomTime,displayBookingTime,KITCHEN_UTENSILS,readUtensil,utensilText,bookingMessage,EXPENSE_CATEGORIES,expenseReport,expenseTotals,expenseUpdate,paymentEntry,reservedSlot,smsMessage}from './events-model.mjs?v=21credit';
 import{SERVICE_PRESETS,SERVICE_UNITS,serviceDefinition,unitOf,includedItems,bookingServiceChoices,renderExtraChoices,updateExtraInput,readSelections,selectedServices}from './venue-packages.mjs?v=3-generator';
 import{initializeApp,deleteApp}from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js';
@@ -29,14 +29,67 @@ function creator(b){return b?.createdByUid?{createdByUid:b.createdByUid,createdB
 function staffNewCreator(){return {createdByUid:user.uid,createdByName:teamRole.name,createdByRole:teamRole.role}}
 function newCreator(){return owner?{createdByUid:user.uid,createdByName:'Owner Admin',createdByRole:'owner'}:staffNewCreator()}
 function allowedPage(p){return owner?pages.includes(p):staffPages.includes(p)}
+// Keep unfinished work only in the current signed-in page. Never persist customer data here.
+let draftOpen=false;
+function noteDraft(active){
+ draftOpen=active;
+ $('startLabel').textContent=active?(editId?'बदलाव जारी रखें':'बुकिंग जारी रखें'):'नई बुकिंग';
+ $('bookingTitle').textContent=(editId?'बुकिंग बदलें':'नई बुकिंग')+(active?' · सेव बाकी है':'');
+}
+function replaceDraft(){
+ return !saving&&(!draftOpen||confirm('अभी भरी जानकारी सेव नहीं हुई है। इसे हटाकर आगे बढ़ें?'));
+}
+for(const type of ['input','change'])$('bookingForm').addEventListener(type,()=>{if(!draftOpen)noteDraft(true)});
+$('bookingForm').addEventListener('click',e=>{
+ if(!draftOpen&&e.target.closest('#repeat45,#bAddFacility,#bAddUtensil,#calculateMenuQuote'))noteDraft(true);
+});
+function navigate(p){
+ if(dataReady&&p==='booking'&&currentPage!=='booking'&&!draftOpen&&!saving)reset();
+ page(p);
+}
+function showDesk(view){
+ $('home').dataset.desk=view;
+ for(const button of $('deskViews').children)button.setAttribute('aria-pressed',button.dataset.desk===view);
+}
+$('deskViews').onclick=e=>{
+ const button=e.target.closest('button[data-desk]');
+ if(button)showDesk(button.dataset.desk);
+};
+function openDeskSection(dest){
+ const mobile=$('deskViews').offsetHeight>0;
+ showDesk(dest==='walletHome'?'cash':'work');
+ (mobile?$('deskViews'):$(dest)).scrollIntoView({block:mobile?'start':'center',behavior:'instant'});
+}
+const bookLinks=[...$('bookJumps').children];
+function bookPosition(){
+ if(currentPage!=='booking'||!$('bookJumps').offsetHeight)return;
+ const top=$('bookJumps').getBoundingClientRect().bottom+18;
+ const atEnd=Math.ceil(scrollY+innerHeight)>=document.documentElement.scrollHeight-2;
+ const active=atEnd?bookLinks.at(-1):bookLinks.filter(link=>$(link.dataset.jump).getBoundingClientRect().top<=top).at(-1)||bookLinks[0];
+ for(const link of bookLinks){
+  const state=String(active===link);
+  if(link.getAttribute('aria-pressed')!==state)link.setAttribute('aria-pressed',state);
+ }
+}
+for(const link of bookLinks)link.onclick=()=>{
+ const target=$(link.dataset.jump);
+ target.scrollIntoView({block:'start',behavior:'instant'});
+ bookPosition();
+};
+window.addEventListener('scroll',bookPosition,{passive:true});
+window.addEventListener('resize',bookPosition);
 function configureRole(){
  document.querySelectorAll('[data-owner]').forEach(x=>x.hidden=!owner);
  document.body.dataset.role=owner?'owner':'agent';
  $('roleIdentity').textContent=owner?'एडमिन · ऑफिस':teamRole.name+' · एजेंट';
- mobileNav=mountEventNavigation($('mobileNavigation'),{owner,quotes:true,current:currentPage,onNavigate:p=>{if(dataReady&&p==='booking'&&(currentPage!=='booking'||editId))reset();page(p)}});
+ mobileNav=mountEventNavigation($('mobileNavigation'),{owner,quotes:true,current:currentPage,onNavigate:navigate});
  for(const option of $('bStatus').options){const allowed=owner||option.value==='pending'||(option.value==='confirmed'&&teamRole.canConfirm);option.disabled=!allowed;option.hidden=!allowed}
  $('zeroAdvanceHint').hidden=!owner;
- $('bookingTitle').textContent='नई बुकिंग';
+ if(!dataReady){
+  showDesk(owner?'schedule':'work');
+  $('workTab').textContent=owner?'टीम के काम':'मेरे काम';
+  $('deskViews').prepend($('deskViews').querySelector('[aria-pressed=true]'));
+ }
  $('home').querySelector('h1').textContent=owner?'आज का काम':'नमस्ते, '+teamRole.name; $('profileName29').textContent=$('roleIdentity').textContent; $('dashDate').textContent=new Date().toLocaleDateString('hi-IN',{timeZone:'Asia/Kolkata',weekday:'short',day:'numeric',month:'short'});
 }
 
@@ -67,10 +120,11 @@ async function openCateringQuote(){
 function importCateringQuote(d){
  if(!user||!dataReady)return;
  const v=d.venueId?venues.find(x=>x.id===d.venueId&&x.active&&x.ready):OFFSITE_VENUE;if(!v){status('Venue unavailable.',true);return}
+ if(!replaceDraft())return;
  reset();set('bVenue',v.id);applyVenue();set('bEvent',d.event);set('bType','complete');set('bGuests',d.guests);set('bDate',d.date);set('bDue',paymentDueDate(d.date));
  set('bSlot',d.preferredSlot);set('bStartTime',d.start);set('bEndTime',d.end);set('bTime',d.timing.time);updateCustomTime();
  set('bName',d.name);set('bMobile',d.mobile);set('bAddress',d.venueId?'':d.address);set('bMenu',d.menu.join('\n'));set('bNotes','Meal: '+d.meal+' | Catering: '+d.mode+' | Service Package: '+d.level);
- priorIncluded=includedItems(v,d.event);facilityChoices(d.facilities,false);serviceChoices(d.services);set('bCatering',d.catering);quote();availability();page('booking');bookingFeedback('Catering quote loaded. Confirm customer details, final amount and advance.');
+ priorIncluded=includedItems(v,d.event);facilityChoices(d.facilities,false);serviceChoices(d.services);set('bCatering',d.catering);quote();availability();noteDraft(true);page('booking');bookingFeedback('कोटेशन आ गया है। ग्राहक का नाम, तय रकम और जमा जाँच लें।');
 }
 let loggingOut=false;
 function rememberTeam(active){try{if(active)localStorage.setItem('mhsTeamActive','1');else localStorage.removeItem('mhsTeamActive')}catch{}}
@@ -78,6 +132,7 @@ window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 window.addEventListener('popstate',e=>{if(user&&dataReady)page(allowedPage(e.state?.teamPage)?e.state.teamPage:'home',true)});
 function page(p,back=false){
  if(!user||!allowedPage(p))return;
+ if(p==='catering'&&!replaceDraft())return;
  if(p!==currentPage&&!$('status').classList.contains('error'))status('');
  if(!back&&dataReady&&p!==currentPage&&p!=='catering')history.pushState({teamPage:p},'',location.href);
  currentPage=p;if(p==='catering'){location.assign('catering-admin.html?panel=1');return}
@@ -86,7 +141,7 @@ function page(p,back=false){
  for(const b of $('nav').querySelectorAll('button'))b.classList.toggle('active',b.dataset.page===p);
  $('loadingData').hidden=dataReady;
  if(!dataReady)return;
- if(p==='booking'){startSlots();availability();const previous=catalogue;loadMenu().then(()=>{if(currentPage==='booking'&&dataReady&&catalogue&&catalogue!==previous&&!editId){const selection=readSelections($('bServices'),bookingChoices);if(selection){const saved=selectedServices(bookingChoices,selection);serviceChoices(saved);quote()}}})}
+ if(p==='booking'){requestAnimationFrame(bookPosition);startSlots();availability();const previous=catalogue;loadMenu().then(()=>{if(currentPage==='booking'&&dataReady&&catalogue&&catalogue!==previous&&!editId){const selection=readSelections($('bServices'),bookingChoices);if(selection){const saved=selectedServices(bookingChoices,selection);serviceChoices(saved);quote()}}})}
  if(p==='quote'){if(!agentQuote)$('agentQuoteRoot').textContent='मेन्यू आ रहा है…';openCateringQuote()}
  if(p==='extras'&&owner&&!masterEditor){
   const session=epoch;
@@ -103,12 +158,12 @@ function page(p,back=false){
  if(p==='team'){set('teamSearch45','');loadTeam()}
  window.scrollTo({top:0,behavior:'smooth'})
 }
-document.addEventListener('click',e=>{const closer=e.target.closest('[data-close29]');if(closer)$(closer.dataset.close29).close();if(e.target.closest('#booking29 [data-work]'))$('booking29').close();const p=e.target.closest('[data-page]');if(p){if(p.dataset.page==='booking'&&(currentPage!=='booking'||editId))reset();page(p.dataset.page)}const b=e.target.closest('[data-booking]');if(b){const r=rows.find(x=>x.id===b.dataset.booking);if(r){if(b.dataset.action==='details'){ $('booking29').dataset.id=r.id;$('bookingDetail29').innerHTML=rec(r);if(!$('booking29').open)$('booking29').showModal();$('booking29').scrollTop=0;return} if($('booking29').open)$('booking29').close();if(b.dataset.action==='edit'&&owner){fillBooking(r);page('booking')}else if(b.dataset.action==='expenses'&&owner)openExpenses(r);else if(b.dataset.action==='payment')openPayment(r);else if(!b.dataset.action)showAgreement(r)}}const v=e.target.closest('[data-venue]');if(v&&owner)openVenue(venues.find(x=>x.id===v.dataset.venue))});
+document.addEventListener('click',e=>{const closer=e.target.closest('[data-close29]');if(closer)$(closer.dataset.close29).close();if(e.target.closest('#booking29 [data-work]'))$('booking29').close();const p=e.target.closest('[data-page]');if(p)navigate(p.dataset.page);const b=e.target.closest('[data-booking]');if(b){const r=rows.find(x=>x.id===b.dataset.booking);if(r){if(b.dataset.action==='details'){ $('booking29').dataset.id=r.id;$('bookingDetail29').innerHTML=rec(r);if(!$('booking29').open)$('booking29').showModal();$('booking29').scrollTop=0;return} if($('booking29').open)$('booking29').close();if(b.dataset.action==='edit'&&owner){if(!replaceDraft())return;reset();fillBooking(r);page('booking')}else if(b.dataset.action==='expenses'&&owner)openExpenses(r);else if(b.dataset.action==='payment')openPayment(r);else if(!b.dataset.action)showAgreement(r)}}const v=e.target.closest('[data-venue]');if(v&&owner)openVenue(venues.find(x=>x.id===v.dataset.venue))});
 function setSelectors(){const list=[...venues.map(v=>[v.id,v.name]),[OFFSITE_ID,'ग्राहक की जगह / कैटरिंग']];for(const id of ['bVenue','cVenue']){let old=V(id);$(id).innerHTML=opts(list,old)}}
 const presets=['AC Guest Rooms','AC Hall','Chairs','Tables','VIP Chairs','Helpers','Waiters','Lady Waiters','Halwai','Dinner Plates','Quarter Plates','Bowls','Water Glasses','Spoons','Serving Bowls','Buffet Counters','Stage','Lighting','Crockery'];
 $('bPresetFacility').innerHTML='<option value="">Select facility</option>'+presets.map(x=>'<option>'+E(x)+'</option>').join('');
 function bookingFeedback(t='',bad=false){$('bookingFeedback').textContent=t;$('bookingFeedback').classList.toggle('error',bad)}
-function reset(){$('repeat45').hidden=true;editId='';originalStatus='';amountManual=false;originalManual=false;dueManual=false;$('bookingForm').reset();set('bCost',0);set('bExtras',0);set('bExtraReason','');$('bookingTitle').textContent='नई बुकिंग';
+function reset(){$('repeat45').hidden=true;editId='';originalStatus='';amountManual=false;originalManual=false;dueManual=false;$('bookingForm').reset();set('bCost',0);set('bExtras',0);set('bExtraReason','');noteDraft(false);
  bookingFeedback();setSelectors();set('bDate',today());$('dailyMenus').replaceChildren();set('bDays','1');spanUI();set('bSlot','evening');set('bTime','6 PM – 6 AM');set('bStartTime','11:00');set('bEndTime','17:00');updateCustomTime();set('bGuests',100);set('bCatering','');set('bDue',paymentDueDate(V('bDate')));$('bCatering').readOnly=false;for(const d of $('bookingForm').querySelectorAll('details'))d.open=false;applyVenue();calc()}
 function applyVenue(){const v=venue();if(!v)return;const offsite=v.id===OFFSITE_ID;for(const o of $('bType').options)o.disabled=offsite&&o.value!=='complete';if(offsite)set('bType','complete');$('bAddress').required=offsite;$('addressTitle45').textContent=offsite?'पूरा पता (ज़रूरी)':'पता (वैकल्पिक)';if(offsite)$('bAddress').closest('details').open=true;$('bEvent').innerHTML=opts((v.events?.length?v.events:EVENTS).map(x=>[x,x]),V('bEvent'));priorIncluded=includedItems(v,V('bEvent'));facilityChoices(priorIncluded,false);set('bTerms',bookingTerms(v.terms||[]).join('\n'));serviceChoices();quote();availability()}
 function facilityChoices(selected=[],historic=true){
@@ -147,7 +202,7 @@ function renderFacilities(){
 $('bFacilityChoices').oninput=e=>{const t=e.target;if(t.dataset.facilityQty!==undefined)facilityRows[+t.dataset.facilityQty].qty=t.value;if(t.dataset.facilityName!==undefined){const i=+t.dataset.facilityName,row=facilityRows[i];row.name=t.value;const checked=!!row.name.trim()&&!unnamedFacility(row.name);row.checked=checked;$('bFacilityChoices').querySelector('[data-facility-check="'+i+'"]').checked=checked;countFacilities();}};
 $('bFacilityChoices').onchange=e=>{const t=e.target;if(t.dataset.facilityCheck!==undefined){const i=+t.dataset.facilityCheck,row=facilityRows[i];row.checked=t.checked;$('bFacilityChoices').querySelector('[data-facility-qty="'+i+'"]').disabled=!t.checked&&!row.needsName;countFacilities()}else if(t.dataset.facilityQty!==undefined)facilityRows[+t.dataset.facilityQty].qty=t.value;};
 $('bAddFacility').onclick=()=>{const name=V('bCustomFacility').trim()||V('bPresetFacility');if(!name)return;if(unnamedFacility(name)){bookingFeedback('सिर्फ संख्या नहीं, सुविधा का नाम लिखें।',true);$('bCustomFacility').focus();return;}const normal=x=>x.toLocaleLowerCase().trim();const existing=facilityRows.find(x=>normal(x.name)===normal(name));if(existing)existing.checked=true;else facilityRows.push({name,qty:'',checked:true});set('bCustomFacility','');set('bPresetFacility','');renderFacilities();const i=facilityRows.findIndex(x=>normal(x.name)===normal(name));$('bFacilityChoices').querySelector('[data-facility-qty="'+i+'"]')?.focus()};
-function updateGenerator(){const mode=V('bGenerator'),included=mode==='included';$('generatorFields').hidden=!mode;$('generatorHoursField').hidden=!included;$('bGeneratorHours').disabled=!included;$('bGeneratorHours').required=included;$('bGeneratorRate').disabled=!mode;$('generatorSummary').textContent=included?(V('bGeneratorHours')?V('bGeneratorHours')+' hrs included':'Included'):mode==='excluded'?(V('bGeneratorRate')!==''?generatorRateLabel(V('bGeneratorRate'))+' extra':'Extra charge'):''}
+function updateGenerator(){const mode=V('bGenerator'),included=mode==='included';$('generatorFields').hidden=!mode;$('generatorHoursField').hidden=!included;$('bGeneratorHours').disabled=!included;$('bGeneratorHours').required=included;$('bGeneratorRate').disabled=!mode;$('generatorSummary').textContent=included?(V('bGeneratorHours')?V('bGeneratorHours')+' घंटे शामिल':'शामिल'):mode==='excluded'?(V('bGeneratorRate')!==''?money(N('bGeneratorRate'))+' प्रति घंटा':'अलग से शुल्क'):''}
 for(const id of ['bGenerator','bGeneratorHours','bGeneratorRate'])$(id).addEventListener('input',updateGenerator);
 function facilitySnapshot(){const bad=facilityRows.find(x=>x.checked&&(!x.name.trim()||unnamedFacility(x.name)));if(bad){$('bFacilityChoices').closest('details').open=true;throw Error('चुनी हुई सुविधा की संख्या '+bad.qty+' है। उसका नाम भरें या टिक हटाएँ।')}const result=[...facilityRows.filter(x=>x.checked).map(facilityText),...utensilRows.filter(x=>x.checked).map(utensilText)];const g=generatorText(V('bGenerator'),V('bGeneratorHours'),V('bGeneratorRate'));if(g)result.push(g);if(result.length>100)throw Error('अधिकतम 100 सुविधाएँ रखें।');return result}
 function syncEventFacilities(){
@@ -182,17 +237,17 @@ function quote(){let v=venue();if(!v)return;const type=V('bType'),combined=type!
  const p=packageBreakdown(v,type,guests,extras,food),known=!combined||V('bCatering')!=='';
  $('packageEstimate').textContent=editId?'सेव पैकेज '+money(N('bOriginal')):known?'अनुमानित रकम '+money(p.total):'जगह और अतिरिक्त सेवाएँ '+money(p.venue+p.extras)+' · खाने का रेट बाकी है';
  if(!editId){
- $('bPriceBreakdown').textContent=combined?(known?'Catering '+money(p.catering)+' + Venue '+money(p.venue)+' + Extras '+money(p.extras):'Enter final agreed amount directly or calculate menu quote.'):'';
+ $('bPriceBreakdown').textContent=combined?(known?'खाना '+money(p.catering)+' + जगह '+money(p.venue)+' + अतिरिक्त '+money(p.extras):'तय रकम भरें या मेन्यू से हिसाब निकालें।'):'';
  if(!originalManual)set('bOriginal',known?p.total:0);
  if(!amountManual)set('bAmount',originalManual&&N('bOriginal')>0?N('bOriginal'):known&&p.total>0?p.total:'');
  }
  calc()}
-$('calculateMenuQuote').onclick=async()=>{if(editId)return;await loadMenu();const target=$('menuQuoteStatus');if(!catalogue){target.textContent='Live menu unavailable. Enter the catering quote manually.';return}try{
- const names=lines(V('bMenu')),ids=names.map(name=>catalogue.items.findIndex(x=>x.name===name&&x.enabled!==false));if(!names.length||ids.some(i=>i<0))throw Error('Select exact menu items under Menu, Terms & Notes first.');
- const n=N('bGuests');if(!Number.isSafeInteger(n)||n<catalogue.minimum)throw Error('Check minimum guests.');
+$('calculateMenuQuote').onclick=async()=>{if(editId)return;await loadMenu();const target=$('menuQuoteStatus');if(!catalogue){target.textContent='मेन्यू अभी नहीं खुला। खाने की रकम खुद भरें।';return}try{
+ const names=lines(V('bMenu')),ids=names.map(name=>catalogue.items.findIndex(x=>x.name===name&&x.enabled!==false));if(!names.length||ids.some(i=>i<0))throw Error('पहले सुविधाएँ खोलकर मेन्यू से खाने की चीज़ें चुनें।');
+ const n=N('bGuests');if(!Number.isSafeInteger(n)||n<catalogue.minimum)throw Error('कम से कम '+catalogue.minimum+' मेहमान भरें।');
  const {quote:cateringQuote}=await import('./catering-model.mjs?v=5');
  const q=cateringQuote(catalogue,{n,ids:[...new Set(ids)],mode:'full',plates:'china',team:'normal',buffet:true,level:0});
- set('bCatering',q.total);target.textContent='Standard catering estimate (crockery, regular waiters, buffet). Adjust for custom service.';quote();
+ set('bCatering',q.total);target.textContent='इस अनुमान में क्रॉकरी, सामान्य वेटर और बुफे हैं। बाकी सेवाओं के हिसाब से रकम जाँच लें।';quote();
  }catch(e){target.textContent=e.message}};
 function calc(){const quoted=N('bOriginal'),agreed=N('bAmount'),diff=quoted-agreed;const adjustment=$('negotiatedAdjustment');adjustment.hidden=!(quoted>0&&agreed>0&&diff!==0);adjustment.textContent=diff>0?'छूट '+money(diff):diff<0?'रेट में बढ़ोतरी +'+money(-diff):'';const bal=agreed+N('bExtras')-N('bAdvance');$('bBalance').textContent=money(bal);$('quickAmount').textContent=money(N('bAmount'));$('quickBalance').textContent=money(bal)}
 const multi=()=>N('bDays')>1;
@@ -252,9 +307,12 @@ $('bAmount').oninput=()=>{amountManual=true;calc()};$('bOriginal').oninput=()=>{
 $('bDate').onchange=()=>{spanUI();if(!editId&&!dueManual)set('bDue',paymentDueDate(V('bDate')));availability()};
 $('bSlot').onchange=()=>{if(V('bSlot')!=='custom')set('bTime',V('bSlot')==='morning'?'6 AM – 6 PM':V('bSlot')==='evening'?'6 PM – 6 AM':'6 AM – next day 6 AM');updateCustomTime();availability()};
 for(const id of ['bStartTime','bEndTime'])$(id).addEventListener('input',()=>{updateCustomTime();availability()});
-$('resetBooking').onclick=reset;
+$('resetBooking').onclick=()=>{
+ if(!replaceDraft())return;
+ reset();window.scrollTo({top:0,behavior:'instant'});
+};
 $('bMobile').oninput=()=>{
- const input=normal(V('bMobile')),btn=$('repeat45');
+ const input=normal(V('bMobile')).replace(/[()\s.-]/g,'').replace(/^(?:\+?91|0)(?=[6-9]\d{9}$)/,''),btn=$('repeat45');
  if(input!==V('bMobile'))set('bMobile',input);
  btn.hidden=true;
  if(editId||!/^\d{10}$/.test(input))return;
@@ -412,6 +470,7 @@ function renderCalendar(){
   $('allDates45').onclick=()=>{selectedDate='';renderCalendar()};
   if($('bookDate45'))$('bookDate45').onclick=()=>{
    if(!dateFree45(selectedDate)){renderCalendar();return}
+   if(!replaceDraft())return;
    reset();set('bVenue',v.id);applyVenue();set('bDate',selectedDate);$('bDate').dispatchEvent(new Event('change',{bubbles:true}));page('booking');
   };
  }
@@ -491,7 +550,7 @@ async function reload(){
  const live=vs.docs.map(d=>({...d.data(),id:d.id}));
  venues=isOwner?[...live,...VENUES.filter(v=>!live.some(x=>x.id===v.id))]:live.filter(v=>v.ready);
  rows=bs.docs.map(d=>({...d.data(),id:d.id}));settings=cfg.data();
- watchDesk(uid,isOwner,session);setupDuty(uid,session);endWork?.();endWork=startWork({db,f,uid,owner:isOwner,name:isOwner?'Owner':teamRole.name,home:$('workHome'),records:null,metrics:$('metrics'),walletRoot:$('walletHome'),toolsRoot:$('workTools'),expenseButton:$('quickExpenses'),bookings:()=>rows,today,onPending:keys=>dutyVoice30?.update(keys)});
+ watchDesk(uid,isOwner,session);setupDuty(uid,session);endWork?.();endWork=startWork({db,f,uid,owner:isOwner,name:isOwner?'Owner':teamRole.name,home:$('workHome'),records:null,metrics:$('metrics'),walletRoot:$('walletHome'),toolsRoot:$('workTools'),expenseButton:$('quickExpenses'),onSection:openDeskSection,bookings:()=>rows,today,onPending:keys=>dutyVoice30?.update(keys)});
  set('waNumber',settings?.serviceWhatsApp||'');$('waEnabled').checked=settings?.whatsappEnabled===true;
  setSelectors();
  // Render only the visible view; the hidden panels are rendered when opened.
@@ -576,7 +635,7 @@ auth.onAuthStateChanged(async u=>{
  }
  // A different account on this device must never inherit another role's form or dialog.
  if(user&&user.uid!==u?.uid){$('admin').hidden=true;location.reload();return}
- const session=++epoch;clearDuty();stopDesk();endWork?.();endWork=null;
+ const session=++epoch;noteDraft(false);$('bookingForm').reset();set('homeSearch45','');$('homeResults45').replaceChildren();clearDuty();stopDesk();endWork?.();endWork=null;
  unsubSlots?.();unsubTeam?.();unsubSlots=unsubTeam=null;
  agentQuote=null;masterEditor?.dispose();masterEditor=null;$('masterServicesRoot').replaceChildren();$('agentQuoteRoot').replaceChildren();owner=false;teamRole=null;user=null;rows=[];slots={};venues=[];teamRows=[];settings=null;catalogue=null;menuLoadedAt=0;menuPending=null;dataReady=false;slotsReady=false;loadingCore=false;currentPage='home';activeAgreement=null;
  for(const d of document.querySelectorAll('dialog[open]'))d.close();
@@ -715,8 +774,32 @@ $('expenseForm').onsubmit=async e=>{
 };
 
 let paymentBooking=null,paymentSaving=false;
+const quickAmounts=[...$('amountChoices').children];
+const methodLabels={Cash:'नकद',UPI:'UPI','Bank Transfer':'बैंक',Other:'अन्य'};
+for(const {value} of $('paymentMethod').options){
+ const button=document.createElement('button');
+ button.type='button';button.dataset.method=value;button.textContent=methodLabels[value]||value;
+ button.onclick=()=>{if(!paymentSaving){set('paymentMethod',value);previewPayment()}};
+ $('methodChoices').append(button);
+}
+$('paymentMethod').onchange=previewPayment;
+for(const button of quickAmounts)button.onclick=()=>{
+ if(paymentSaving||!paymentBooking)return;
+ set('paymentAmount',button.dataset.amount||balance(paymentBooking));
+ previewPayment();
+};
 function previewPayment(){
  const amount=N('paymentAmount'),due=balance(paymentBooking),valid=Number.isSafeInteger(amount)&&amount>0&&amount<=due;
+ for(const button of quickAmounts){
+  const preset=Number(button.dataset.amount||due);
+  button.hidden=button.id!=='full45'&&preset>=due;
+  button.disabled=paymentSaving;
+  button.setAttribute('aria-pressed',valid&&amount===preset);
+ }
+ for(const button of $('methodChoices').children){
+  button.disabled=paymentSaving;
+  button.setAttribute('aria-pressed',button.dataset.method===V('paymentMethod'));
+ }
  $('balance45').textContent=valid?'इस पेमेंट के बाद बकाया '+money(due-amount):V('paymentAmount')?'₹1 से '+money(due)+' तक पूरी रकम लिखें।':'ग्राहक से मिली रकम लिखें।';
  $('balance45').classList.toggle('error',!!V('paymentAmount')&&!valid);
  $('savePayment').disabled=paymentSaving||!valid;
@@ -727,10 +810,10 @@ function openPayment(b){
  paymentBooking={...b};$('paymentForm').reset();set('paymentDate',today());$('paymentDate').max=today();$('paymentAmount').max=balance(b);
  $('paymentBooking').textContent=[b.name,b.venueName,period45(b),b.mobile].join(' · ');
  $('paymentBalance').textContent=money(balance(b));$('paymentFeedback').textContent='';
- previewPayment();$('paymentModal').showModal();$('paymentAmount').focus();
+ previewPayment();$('paymentModal').showModal();$('paymentModal').scrollTop=0;
+ if(!matchMedia('(max-width:699px), (pointer:coarse)').matches)$('paymentAmount').focus();
 }
 $('paymentAmount').oninput=previewPayment;
-$('full45').onclick=()=>{set('paymentAmount',balance(paymentBooking));previewPayment()};
 $('closePayment').onclick=()=>{if(!paymentSaving)$('paymentModal').close()};
 $('paymentModal').oncancel=e=>{if(paymentSaving)e.preventDefault()};
 function receipt(b,h,receiver){
@@ -869,7 +952,7 @@ async function companyQR(){
  qr.addData('upi://pay?pa='+encodeURIComponent(vpa)+'&pn='+encodeURIComponent(label)+(addAmount?'&am='+amount.toFixed(2):'')+'&cu=INR');qr.make();$('qrOutput').innerHTML=qr.createSvgTag({scalable:true});}
  }catch{$('qrNotice').textContent='QR लोड नहीं हुआ। फिर कोशिश करें।'}
 }
-$('qrShow').onclick=()=>{set('paymentMethod','UPI');companyQR()};$('qrHome').onclick=companyQR;
+$('qrShow').onclick=()=>{set('paymentMethod','UPI');previewPayment();companyQR()};$('qrHome').onclick=companyQR;
 $('qrSave').onclick=async()=>{
  const vpa=V('qrVpa').trim(),payee=V('qrName').trim();if(!owner)return;if(!payee||payee.length>80)return $('qrNotice').textContent='भुगतान पाने वाले का नाम डालें';
  if(!/^[A-Za-z0-9._-]{2,80}@[A-Za-z0-9.-]{2,40}$/.test(vpa))return $('qrNotice').textContent='सही UPI ID डालें';

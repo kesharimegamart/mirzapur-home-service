@@ -38,7 +38,7 @@ const label=v=>(v<0?'देना है ':'शेष ')+rupees(Math.abs(v));
 export function partyList({briefs,bookings,boards,uid,owner,allBookings=false}){
  return [...new Map([...briefs,...bookings].map(b=>[b.id,b])).values()].filter(b=>b.status!=='cancelled'&&(allBookings||Object.values(boards[b.id]?.tasks||{}).some(t=>owner||t.uid===uid))).sort((a,b)=>a.date.localeCompare(b.date));
 }
-export function startWork({db,f,uid,owner,name,home,records,bookings,today,metrics,walletRoot,toolsRoot,expenseButton,onPending}){
+export function startWork({db,f,uid,owner,name,home,records,bookings,today,metrics,walletRoot,toolsRoot,expenseButton,onSection,onPending}){
  let alive=true,briefs=[],boards={},stops=[],closeBoard=()=>{};
  const col=n=>f.collection(db,'event'+n),ref=(n,id)=>f.doc(col(n),id),stamp=f.serverTimestamp;
  const tasks=b=>Object.values(boards[b.id]?.tasks||{});
@@ -154,7 +154,7 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
    for(const [i,[t,v]] of data.entries()){
     const dest=(owner?['','due','','walletHome']:['walletHome','workHome','walletHome','today'])[i];
     const el=add(metrics,dest?'button':'div','','metric');add(el,'span',t);add(el,'strong',String(v));
-    if(dest){el.type='button';if(dest.endsWith('Home'))el.onclick=()=>document.getElementById(dest)?.scrollIntoView({block:'center',behavior:'smooth'});else el.dataset.filter45=dest}
+    if(dest){el.type='button';if(dest.endsWith('Home'))el.onclick=()=>onSection?onSection(dest):document.getElementById(dest)?.scrollIntoView({block:'center',behavior:'smooth'});else el.dataset.filter45=dest}
    }
   }
   const past=document.createElement('details');add(past,'summary',owner?'पूरी / पुरानी पार्टियाँ':'पूरे काम और पुरानी पार्टियाँ');
@@ -171,7 +171,16 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
    btn(header,owner?'तैयारी ›':'मेरे काम ›',()=>open(b));
    const bar=add(row,'progress');bar.max=ts.length||1;bar.value=done;bar.setAttribute?.('aria-label','तैयारी');
    if(!old){
-    if(!owner)add(row,'small',remaining.map(t=>t.title).join(' · '),'tasknames29');
+    if(!owner){
+     const pending=remaining.filter(t=>t.state!=='working');
+     const started=remaining.filter(t=>t.state==='working');
+     if(pending.length)add(row,'small',pending.map(t=>t.title).join(' · '),'tasknames29');
+     if(started.length){
+      const quick=add(row,'div','','task-costs');
+      for(const t of started.slice(0,2))btn(quick,'＋ खर्च · '+t.title,()=>open(b,{task:t.key}));
+      if(started.length>2)btn(quick,'सभी कामों में खर्च जोड़ें',()=>open(b,{choose:true}));
+     }
+    }
     ready(row,b,ts,true);
     if(owner){
      const grouped=new Map();
@@ -193,7 +202,7 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
   if(past.children.length>1)home.append(past);
   if(expenseButton)expenseButton.onclick=()=>{
    const eligible=(owner?all:list).filter(b=>!closedIds.has(b.id)&&b.status!=='cancelled');
-   if(eligible.length===1){open(eligible[0]);return}
+   if(eligible.length===1){open(eligible[0],{choose:true});return}
    const w=box('खर्च के लिए पार्टी चुनें');
    if(!eligible.length){add(w,'p','अभी कोई खुली पार्टी नहीं है।');return}
    const find=field(w,'नाम, मोबाइल या जगह खोजें','search');
@@ -203,7 +212,7 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
     const q=find.value.trim().toLowerCase();
     const matches=eligible.filter(b=>[b.name,b.venueName,b.mobile,b.date].join(' ').toLowerCase().includes(q));
     if(!matches.length)add(results,'p','कोई पार्टी नहीं मिली।');
-    for(const b of matches)btn(results,(b.name?b.name+' · ':'')+b.venueName+' · '+b.date.split('-').reverse().join('/'),()=>{w.close();open(b)});
+    for(const b of matches)btn(results,(b.name?b.name+' · ':'')+b.venueName+' · '+b.date.split('-').reverse().join('/'),()=>{w.close();open(b,{choose:true})});
    };
    find.oninput=paint;paint();
   };
@@ -220,7 +229,7 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
    }
   }
  }
- function open(b){
+ function open(b,expenseIntent=null){
   if(!owner&&!tasks(b).some(t=>t.uid===uid))return;
   closeBoard();const d=box((b.name?b.name+' · ':'')+b.venueName+' · '+b.date.split('-').reverse().join('-'));
   d.classList.add('prep-page');
@@ -314,6 +323,24 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
      });
     }
    }
+   // Resolve a shortcut only once, after all fresh assignment, closing and ledger snapshots arrive.
+   if(expenseIntent&&d.open){
+    const intent=expenseIntent;expenseIntent=null;
+    if(closed)return;
+    if(owner){entry();return}
+    const mine=shown.filter(t=>t.uid===uid&&t.state==='working');
+    if(intent.task){
+     const match=mine.find(t=>t.key===intent.task);
+     if(match)entry(match);
+    }else if(mine.length===1)entry(mine[0]);
+    else if(mine.length>1){
+     const pick=box('खर्च किस काम का है?');
+     for(const task of mine)btn(pick,task.title,()=>{
+      const latest=ts.find(t=>t.key===task.key&&t.uid===uid&&t.state==='working');
+      pick.close();if(!closed&&latest&&d.open)entry(latest);
+     });
+    }
+   }
   }
   function editTaskNote(t){
    const w=box(t.title+' · नोट');
@@ -401,9 +428,11 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
   }
   function entry(t,person,kind='खर्च',other=false){
    const w=box(other?'अन्य खर्च':(t?.title||person?.name||'पार्टी')+' · '+kind);
+   w.classList.add('expense-entry');
+   add(w,'small',(b.name||b.venueName)+' · '+b.date.split('-').reverse().join('/'));
    const amount=field(w,'रकम ₹','number');amount.inputMode='numeric';amount.focus();
    const title=!t&&!person?field(w,'काम का नाम'):null;
-   const mode=add(w,'select');
+   const mode=add(w,'select');mode.setAttribute('aria-label','भुगतान का तरीका');
    for(const m of person?['कैश','ऑनलाइन']:[...(owner?['Owner']:[]),'कैश','ऑनलाइन','उधार'])add(mode,'option',m);
    const note=field(w,other?'खर्च का नाम':'विवरण (वैकल्पिक)');note.maxLength=other?120:200;
    const photo=person?null:field(add(w,'label','बिल फोटो (वैकल्पिक)'),'फोटो','file');if(photo)photo.accept='image/*';

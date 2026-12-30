@@ -157,3 +157,89 @@ body[data-role=owner] .schedule45{order:-1}
 #teamInstallHelp .installed46{display:flex;align-items:center;gap:12px;background:#fff5eb;border-radius:12px;padding:12px}
 #teamInstallHelp .installed46 small{display:block;color:#725c60}
 @media(display-mode:standalone){.admin-shell [data-team-install]{display:none!important}}
+
+/* Direct actions share the same form and role checks at every size. */
+.switch47,#methodChoices{display:none}
+#workHome .task-costs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 0}
+#workHome .task-costs button{flex:1 1 120px;min-height:44px;background:#f8ebec;color:#851731;white-space:normal;overflow-wrap:anywhere}
+dialog.expense-entry>button:last-child{min-height:46px;width:100%;margin:10px 0 0;font-size:16px}
+dialog.expense-entry{overflow-y:auto;max-height:90dvh;overscroll-behavior:contain}
+dialog.expense-entry :is(input:not([type=checkbox]),select){min-height:46px;font-size:16px;min-width:0;max-width:100%}
+#paymentModal{max-height:94dvh;overscroll-behavior:contain;overflow-y:auto}
+#paymentModal #amountChoices,#paymentModal #methodField,#paymentModal #methodChoices{grid-column:1/-1}
+#paymentModal #amountChoices{display:flex;gap:6px}
+#paymentModal :is(#amountChoices,#methodChoices) button{
+ flex:1 1 0;min-width:0;min-height:44px;padding:6px 1px;color:#781e33;background:#fff9f5;font-size:14px;
+ border:1px solid #e8d6cc;border-radius:11px;margin:0;white-space:normal;line-height:1.35;box-shadow:none
+}
+#paymentModal #amountChoices #full45{flex-grow:1.25}
+#paymentModal #amountChoices [hidden]{display:none}
+#paymentModal :is(#amountChoices,#methodChoices) [aria-pressed=true]{color:#fff;background:var(--wine);border-color:var(--wine)}
+#paymentModal #qrShow{align-self:end;margin:0;min-height:46px;font-size:14px;padding-inline:4px}
+#paymentModal :is(input,select){margin:4px 0 0;max-width:100%;width:100%;min-width:0;min-height:46px}
+#paymentModal .grid label{min-width:0}
+#paymentModal .status:empty{display:none}
+@media screen and (max-width:699px){
+ #admin .admin-session{padding:7px 0;margin:0 0 8px}
+ #home .dash-greeting{margin:8px 0}
+ #admin button{-webkit-tap-highlight-color:transparent}
+ #admin button:active:not(:disabled){filter:brightness(.94)}
+ #home .go45{margin:9px 0;gap:6px}
+ #home .go45 button{min-height:66px;padding:7px 2px;gap:5px}
+ #home #metrics{gap:6px;margin:0 0 9px}
+ #home #metrics .metric{padding:7px 10px;min-height:58px;gap:3px}
+ #home #metrics .metric span{padding-right:10px}
+ #home #metrics .metric strong{font-size:clamp(17px,4.8vw,21px)}
+ #home #desk29 aside{margin:7px 0!important;padding:8px 11px!important;font-size:13px}
+ #admin .switch47{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;background:#f2e6dd;
+  border-radius:14px;padding:4px;margin:8px 0 10px;position:sticky;top:0;z-index:6;scroll-margin-top:6px
+ }
+ #admin .switch47 button{
+  min-height:44px;min-width:0;font-size:14px;color:#66434a;background:none;
+  border:0;border-radius:11px;box-shadow:none;line-height:1.25;padding:5px 1px;white-space:normal;font-weight:650
+ }
+ #admin .switch47 [aria-pressed=true]{background:white;color:var(--wine);box-shadow:0 1px 5px #59233326}
+ #home .columns45,#home .schedule45,#home .jobs45{gap:10px}
+ #home .schedule45{order:-1}
+ #home:not([data-desk=schedule]) .schedule45,
+ #home:not([data-desk=work]) #workHome,
+ #home:not([data-desk=cash]) :is(#workTools,#walletHome){display:none}
+ #home[data-desk=cash] #qrHome{order:1}
+ #home :is(summary,.job29,.row45,button){scroll-margin-top:62px;scroll-margin-bottom:82px}
+ #booking #bookingTitle{margin:8px 0 6px;font-size:20px;line-height:1.4}
+ #bookingForm>.panel{margin:8px 0;scroll-margin-top:60px}
+ #bookingForm>.panel h2{font-size:17px;margin-bottom:10px}
+ #bookingForm :is(input,select,textarea,summary,button){scroll-margin-top:66px}
+ #bookingForm .panel :is(input,select,textarea,summary,button){scroll-margin-bottom:192px}
+ #bookingForm .grid label{min-width:0}
+ #bookingForm .grid :is(input,select){max-width:100%}
+ #bookingForm #customerPanel label:has(#bDate),#bookingForm #customerPanel #oneTiming:has(#bSlot){grid-column:auto}
+ #bookingForm #amountPanel label:has(#bStatus){grid-column:1/-1}
+ #bookingForm #customerPanel label:has(#bDays){grid-column:1}
+ #bookingForm #repeat45{grid-column:1/-1;white-space:normal;min-height:44px}
+ #bookingForm #bSlot{font-size:14px}
+ #bookingForm .booking-save{padding-top:6px}
+ #bookingForm .booking-save-summary{margin-bottom:6px}
+ #paymentModal{width:min(100%,480px);margin:auto auto 0;padding:16px 16px max(16px,env(safe-area-inset-bottom));border-radius:22px 22px 0 0}
+ #paymentModal #methodField{display:none}
+ #paymentModal #methodChoices{display:flex;gap:6px}
+ #paymentModal header{margin:0;padding:0}
+ #paymentModal #paymentBooking{margin:8px 0 6px;line-height:1.5;font-size:14px;overflow-wrap:anywhere}
+ #paymentModal .sum{padding:7px 0;margin:0 0 4px}
+ #paymentModal .grid{gap:9px}
+ #paymentModal #balance45{margin-top:10px;padding:10px}
+ #paymentModal #paymentAmount{font-size:20px}
+ #paymentModal #savePayment{margin-top:10px}
+}
+@media screen and (max-width:375px){
+ #admin .switch47 button{font-size:13px}
+ #paymentModal{padding-inline:12px}
+ #paymentModal :is(#amountChoices,#methodChoices) button{font-size:12px}
+ #bookingForm #customerPanel #oneTiming:has(#bSlot){grid-column:1/-1}
+ #bookingForm #customerPanel label:has(#bDays){grid-column:1/-1}
+}
+@media screen and (max-height:510px){
+ #admin .switch47{position:static}
+ #bookingForm:focus-within .booking-save{position:static}
+}
