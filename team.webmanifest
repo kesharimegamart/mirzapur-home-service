@@ -1,12 +1,24 @@
 {
- "name":"Mirzapur Catering & Events • Team",
- "short_name":"MCE Team",
- "id":"/event-admin.html",
- "start_url":"/event-admin.html",
- "scope":"/event-admin.html",
- "display":"standalone",
- "lang":"hi",
- "theme_color":"#891c34",
- "background_color":"#faf6ef",
- "icons":[{"src":"events-logo.svg","sizes":"any","type":"image/svg+xml"}]
+  "name": "Mirzapur Catering & Events • Team",
+  "short_name": "MCE Team",
+  "id": "/event-admin.html",
+  "start_url": "/event-admin.html",
+  "scope": "/event-admin.html",
+  "display": "standalone",
+  "lang": "hi",
+  "theme_color": "#891c34",
+  "background_color": "#faf6ef",
+  "icons": [
+    {
+      "src": "team-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "team-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "description": "मिर्जापुर कैटरिंग टीम की बुकिंग, पेमेंट और पार्टी के काम"
 }

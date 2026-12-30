@@ -150,3 +150,10 @@ body[data-role=owner] .schedule45{order:-1}
 #admin .row45 .pay45 b{font-variant-numeric:tabular-nums;white-space:normal;overflow-wrap:anywhere}
 #home .job29-head small{font-size:12px}
 @media (max-width:360px){#home .go45 button{font-size:12px}#admin .row45 .pay45{padding-inline:5px}}
+#gate .install46{display:grid;gap:4px;justify-items:center;margin:12px 0 -9px}
+.admin-shell [data-team-install]{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:15px;min-height:46px;padding:8px 10px;border-radius:12px;color:var(--wine);background:#fff7ed;border:1px solid #ebd6b8;width:100%}
+#gate .install46 a[data-apk]{font-size:13px!important;color:#71585d!important;gap:5px!important}
+#teamInstallHelp p{line-height:1.7}
+#teamInstallHelp .installed46{display:flex;align-items:center;gap:12px;background:#fff5eb;border-radius:12px;padding:12px}
+#teamInstallHelp .installed46 small{display:block;color:#725c60}
+@media(display-mode:standalone){.admin-shell [data-team-install]{display:none!important}}
