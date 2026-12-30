@@ -1210,6 +1210,14 @@ match /mhsEmiCostV1/{id}{
  allow read: if emiAdmin();
  allow create,update: if emiAdmin() && request.resource.data.keys().hasOnly(['cost','updatedAt']) && emiInt(request.resource.data.cost) && request.resource.data.updatedAt==request.time;
 }
+match /mhsEmiPrintV1/{id}{
+ allow read: if emiAdmin();
+ allow create: if emiAdmin() && exists(/databases/$(database)/documents/mhsEmiAccountV1/$(id))
+  && request.resource.data.keys().hasOnly(['agreementDate','billDate','billNo','warranty','createdBy','createdAt'])
+  && request.resource.data.agreementDate is string && request.resource.data.agreementDate.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+  && emiText(request.resource.data.billDate,10) && emiText(request.resource.data.billNo,60) && emiText(request.resource.data.warranty,120)
+  && request.resource.data.createdBy==request.auth.uid && request.resource.data.createdAt==request.time;
+}
 match /mhsEmiAccountCostV1/{id}{
  allow read: if emiAdmin();
  allow create: if emiAdmin() && request.resource.data.keys().hasOnly(['cost','extraCost','updatedAt']) && emiInt(request.resource.data.cost) && emiInt(request.resource.data.extraCost) && request.resource.data.updatedAt==request.time;

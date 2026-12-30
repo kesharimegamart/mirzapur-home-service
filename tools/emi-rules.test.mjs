@@ -32,6 +32,15 @@ try{
  let b=writeBatch(A);b.update(d(A,C.apps,'a'),{status:'approved',reviewedAt:time()});b.set(d(A,C.accounts,'a'),account);b.set(d(A,C.receipts,'r0'),receipt(120000,120000,'owner',true));await assertSucceeds(b.commit());
  await assertSucceeds(getDocs(query(collection(U,C.accounts),where('customerUid','==','customer'))));
  await assertFails(getDocs(query(collection(S,C.accounts),where('staffUid','==','staff'))));
+ const printRecord={agreementDate:'2026-12-30',billNo:'SAMPLE',billDate:'2026-12-30',warranty:'12 months',createdBy:'owner',createdAt:time()};
+ const prints='mhsEmiPrintV1';
+ await assertFails(setDoc(d(A,prints,'missing'),printRecord));
+ await assertFails(setDoc(d(A,prints,'a'),{...printRecord,chequeNumber:'forbidden'}));
+ await assertFails(setDoc(d(S,prints,'a'),{...printRecord,createdBy:'staff'}));
+ await assertSucceeds(setDoc(d(A,prints,'a'),printRecord));
+ await assertSucceeds(getDoc(d(A,prints,'a')));
+ await assertFails(updateDoc(d(A,prints,'a'),{billNo:'overwrite'}));
+ for(const x of [S,U,guest])await assertFails(getDoc(d(x,prints,'a')));
  await assertFails(getDoc(d(S,C.accounts,'a')));
  await assertFails(getDoc(d(O,C.accounts,'a')));await assertFails(getDoc(d(X,C.accounts,'a')));
  await assertFails(updateDoc(d(U,C.accounts,'a'),{paid:686400,updatedAt:time()}));
