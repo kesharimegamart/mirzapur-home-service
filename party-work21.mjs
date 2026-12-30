@@ -145,12 +145,17 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
   const current=list.filter(active),pendingCount=current.reduce((n,b)=>n+tasks(b).filter(t=>(owner||t.uid===uid)&&t.state!=='done').length,0);
   if(metrics){
    const bs=bookings().filter(b=>b.status!=='cancelled'),num=(b,k)=>Number(b[k]||0),sum=k=>bs.reduce((n,b)=>n+num(b,k),0),mine=cash(accounts.filter(r=>r.who===uid));
+   const due=bs.filter(b=>['confirmed','completed'].includes(b.status)).reduce((n,b)=>n+Math.max(0,num(b,'amount')+num(b,'extras')-num(b,'advance')),0);
    const todayN=bs.filter(b=>b.status==='confirmed'&&b.date<=today()&&lastDay(b)>=today()).length;
    const data=owner?[
-    ['जमा रकम',rupees(sum('advance'))],['बकाया',rupees(sum('amount')+sum('extras')-sum('advance'))],['कुल बुकिंग',bs.length],['दर्ज खर्च',ledgerReady?rupees(sum('cost')+cash(accounts).spent):'—']
+    ['जमा रकम',rupees(sum('advance'))],['बकाया',rupees(due)],['पक्की / पूरी',bs.filter(b=>['confirmed','completed'].includes(b.status)).length],['दर्ज खर्च',ledgerReady?rupees(sum('cost')+cash(accounts).spent):'—']
    ]:[ [mine.left<0?'मुझे मिलना है':'मेरे पास शेष',ledgerReady?rupees(Math.abs(mine.left)):'—'],['मेरे बाकी काम',prepReady?pendingCount:'—'],['मेरा दर्ज खर्च',ledgerReady?rupees(mine.spent):'—'],['आज की बुकिंग',todayN]];
    metrics.replaceChildren();
-   for(const [t,v] of data){const el=add(metrics,'div','','metric');add(el,'span',t);add(el,'strong',String(v))}
+   for(const [i,[t,v]] of data.entries()){
+    const dest=(owner?['','due','','walletHome']:['walletHome','workHome','walletHome','today'])[i];
+    const el=add(metrics,dest?'button':'div','','metric');add(el,'span',t);add(el,'strong',String(v));
+    if(dest){el.type='button';if(dest.endsWith('Home'))el.onclick=()=>document.getElementById(dest)?.scrollIntoView({block:'center',behavior:'smooth'});else el.dataset.filter45=dest}
+   }
   }
   const past=document.createElement('details');add(past,'summary',owner?'पूरी / पुरानी पार्टियाँ':'पूरे काम और पुरानी पार्टियाँ');
   const more=document.createElement('details');add(more,'summary','और पार्टियाँ');
@@ -160,7 +165,8 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
    const done=ts.length-remaining.length,old=!active(b)||!remaining.length;
    const row=add(old?past:visible++<3?home:more,'div','','job29');
    const header=add(row,'div','','job29-head');
-   const info=add(header,'div',b.venueName+' · '+b.date.split('-').reverse().join('-'));
+   const info=add(header,'div',b.name||b.venueName);
+   add(info,'small',(b.name?b.venueName+' · ':'')+b.date.split('-').reverse().join('/'));
    add(info,'small',b.guests+' मेहमान · '+done+' पूरे · '+remaining.length+' बाकी');
    btn(header,owner?'तैयारी ›':'मेरे काम ›',()=>open(b));
    const bar=add(row,'progress');bar.max=ts.length||1;bar.value=done;bar.setAttribute?.('aria-label','तैयारी');
@@ -189,8 +195,17 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
    const eligible=(owner?all:list).filter(b=>!closedIds.has(b.id)&&b.status!=='cancelled');
    if(eligible.length===1){open(eligible[0]);return}
    const w=box('खर्च के लिए पार्टी चुनें');
-   if(!eligible.length)add(w,'p','अभी कोई खुली पार्टी नहीं है।');
-   for(const b of eligible)btn(w,b.venueName+' · '+b.date,()=>{w.close();open(b)});
+   if(!eligible.length){add(w,'p','अभी कोई खुली पार्टी नहीं है।');return}
+   const find=field(w,'नाम, मोबाइल या जगह खोजें','search');
+   const results=add(w,'div','','pick45');
+   const paint=()=>{
+    results.replaceChildren();
+    const q=find.value.trim().toLowerCase();
+    const matches=eligible.filter(b=>[b.name,b.venueName,b.mobile,b.date].join(' ').toLowerCase().includes(q));
+    if(!matches.length)add(results,'p','कोई पार्टी नहीं मिली।');
+    for(const b of matches)btn(results,(b.name?b.name+' · ':'')+b.venueName+' · '+b.date.split('-').reverse().join('/'),()=>{w.close();open(b)});
+   };
+   find.oninput=paint;paint();
   };
   if(records){
    records.replaceChildren();
@@ -207,7 +222,7 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
  }
  function open(b){
   if(!owner&&!tasks(b).some(t=>t.uid===uid))return;
-  closeBoard();const d=box(b.venueName+' · '+b.date.split('-').reverse().join('-'));
+  closeBoard();const d=box((b.name?b.name+' · ':'')+b.venueName+' · '+b.date.split('-').reverse().join('-'));
   d.classList.add('prep-page');
   d.setAttribute('aria-label','पार्टी की तैयारी');
   const head=d.firstElementChild,back=head.querySelector('button');
@@ -481,6 +496,6 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
  if(f.where)stops.push(watch(owner?col('Ledger'):f.query(col('Ledger'),f.where('who','==',uid)),s=>{accounts=s.docs.map(d=>d.data());ledgerReady=true;ledgerError=false;cards()},()=>{ledgerReady=false;ledgerError=true;accounts=[];cards()}));
  const click=e=>{const id=e.target.closest('[data-work]')?.dataset.work,b=bookings().find(x=>x.id===id);if(b&&alive)open(b)};
  document.addEventListener('click',click);
- const cleanup=()=>{alive=false;document.removeEventListener('click',click);stops.forEach(stop=>stop());closeBoard();document.querySelectorAll('dialog.work20').forEach(w=>w.remove());home.replaceChildren();records?.replaceChildren();metrics?.replaceChildren();walletRoot?.replaceChildren();toolsRoot?.replaceChildren();if(expenseButton)expenseButton.onclick=null};cleanup.refresh=cards;return cleanup;
+ const cleanup=()=>{alive=false;document.removeEventListener('click',click);stops.forEach(stop=>stop());closeBoard();document.querySelectorAll('dialog.work20').forEach(w=>w.remove());home.replaceChildren();records?.replaceChildren();metrics?.replaceChildren();walletRoot?.replaceChildren();toolsRoot?.replaceChildren();if(expenseButton)expenseButton.onclick=null};cleanup.refresh=cards;cleanup.canWork=id=>alive&&(owner||tasks({id}).some(t=>t.uid===uid));return cleanup;
 }
 

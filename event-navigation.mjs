@@ -23,6 +23,11 @@ export function mountEventNavigation(root,{owner,onNavigate,current='home',quote
  const tabs=quotes&&!owner?[...primary.slice(0,2),['quote','Catering'],...primary.slice(2)]:primary;
  const options=quotes&&owner?[['quote','Catering Quote'],['extras','Service Rates'],...extra]:extra;
  root.innerHTML='<nav class="app-bottom-nav" aria-label="Main navigation">'+tabs.map(x=>button(...x)).join('')+(owner?button('more','More'):'')+'</nav>'+(owner?'<dialog class="app-more-sheet" aria-labelledby="appMoreTitle"><div class="app-more-header"><h2 id="appMoreTitle">More</h2><button type="button" class="app-more-close" aria-label="Close menu">×</button></div><div class="app-more-grid">'+options.map(x=>button(...x,'app-more-option')).join('')+'</div></dialog>':'');
+ if(quotes){
+  const labels={home:'होम',booking:'बुकिंग',calendar:'कैलेंडर',records:'सूची',quote:'कोटेशन',more:'और',extras:'सर्विस रेट',venues:'जगहें',catering:'कैटरिंग',team:'टीम',settings:'सेटिंग'};
+  for(const item of root.querySelectorAll('[data-nav-target]'))item.querySelector('span').textContent=labels[item.dataset.navTarget];
+  if(owner)root.querySelector('h2').textContent='अन्य काम';
+ }
  const sheet=root.querySelector('.app-more-sheet'),more=root.querySelector('[data-nav-target="more"]');
  function setCurrent(page){
   root.querySelectorAll('[data-nav-target]').forEach(b=>{
