@@ -209,3 +209,13 @@ html:has(.em-dialog[open]){overflow:hidden}
  @media(max-width:420px){.em-head .em-brand{font-size:14px;gap:6px}.em-head .em-brand small{font-size:9px;letter-spacing:.5px}.em-head .em-brand img{width:33px;height:33px}.desk-actions,.desk-inbox,.desk-totals{gap:5px}.desk-actions .em-btn,.desk-inbox .em-btn{font-size:13px}.desk-inbox .em-btn{gap:3px}.desk-totals .em-kpi strong{letter-spacing:-.45px}}
  @media(max-width:355px){.desk-inbox .em-btn{flex-direction:column}.em-main .desk-totals .em-kpi{padding:9px 5px}.em-head .em-header-actions{gap:3px}.em-head .em-brand img{display:none}}
 }
+
+#agentPhone{border:1px solid #ecdbd7;background:#fffaf6;border-radius:14px;margin:14px 0;padding:1px 14px}
+#agentPhone>summary{cursor:pointer;font-weight:700;text-align:center;color:var(--red)}
+#agentPhone form[hidden],#phoneMessage:empty{display:none}
+#agentPhone button{margin:6px 0 12px}
+#agentPhone input:not([type=checkbox]){font-size:16px}
+#phoneCheck input{letter-spacing:.3em;text-align:center}
+#phoneMessage{color:#792039;font-size:14px}
+.sms-optin{display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.55;color:#58464b;margin-block:12px}
+.sms-optin input[type=checkbox]{flex:0 0 19px;width:19px;min-height:19px;margin:1px 0;accent-color:var(--red)}
