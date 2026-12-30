@@ -2,7 +2,7 @@ import {money,DAYS,paise,minimumAdvance,rupees,flatQuote,C} from './emi-model.mj
 import {DEMANDS,demandEstimate,demandDetails} from './emi-demand-model.mjs?v=emi4';
 import {auth,db} from './firebase-config.js';
 import {onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
-import {doc,collection,getDocFromServer,getDocsFromServer,query,where,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
+import {doc,collection,getDocFromServer,getDocsFromServer,limit,query,where,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
 const $=id=>document.getElementById('hd-'+id),form=$('form'),fields=['item','amount','advance','details','name','mobile','area'],KEY='mhs-emi-demand-draft-v1';
 let profile=null,ready=false,submitting=false,activeUid='',authGeneration=0;
 const selected=()=>Number(form.querySelector('input[name="hd-days"]:checked').value);
@@ -22,6 +22,11 @@ function pick(name){
  form.scrollIntoView();$(name?'amount':'item').focus({preventScroll:true});
 }
 document.querySelectorAll('[data-pick]').forEach(el=>el.onclick=()=>pick(el.dataset.pick));
+document.getElementById('homeAccount')?.addEventListener('click',event=>{
+ if(profile||!($('item').value||$('amount').value))return;
+ try{sessionStorage.setItem(KEY,JSON.stringify({at:Date.now(),info:data()}));}catch{return}
+ event.preventDefault();location.href='customer-account.html?from=emi-demand';
+});
 const requestedItem=new URLSearchParams(location.search).get('item');
 if(!$('item').value&&requestedItem&&Array.from(document.querySelectorAll('[data-pick]')).some(b=>b.dataset.pick===requestedItem))pick(requestedItem);
 $('item').oninput=()=>document.querySelectorAll('[data-pick]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.pick===$('item').value)));
@@ -42,5 +47,5 @@ onAuthStateChanged(auth,async user=>{const gen=++authGeneration;profile=null;act
 form.addEventListener('submit',async e=>{e.preventDefault();if(submitting)return;setStatus('');try{if(!ready)throw Error('खाता लोड हो रहा है। दोबारा कोशिश करें।');const info=data();demandDetails(info,activeUid||'login-required');if(!profile){try{sessionStorage.setItem(KEY,JSON.stringify({at:Date.now(),info}));}catch{}location.href='customer-account.html?from=emi-demand';return;}submitting=true;$('submit').disabled=true;$('submit').textContent='भेज रहे हैं…';const uid=activeUid,request=demandDetails(info,uid),ref=doc(collection(db,DEMANDS));await runTransaction(db,async t=>{if(auth.currentUser?.uid!==uid)throw Error('लॉगिन बदल गया।');t.set(ref,{...request,createdAt:serverTimestamp()});});if(auth.currentUser?.uid!==uid)return;try{sessionStorage.removeItem(KEY);}catch{}form.reset();setMin(true);$('name').value=request.name;$('mobile').value=request.mobile;$('area').value=request.area;estimate();setStatus('✓ मांग भेज दी गई। कंपनी आपसे संपर्क करेगी। आपकी मांग का रिकॉर्ड अपने Customer Account में देखें।');}catch(e){setStatus(e.code==='permission-denied'?'मांग भेजने की अनुमति नहीं मिली। Customer Login जाँचें।':e.message||'मांग नहीं भेजी जा सकी। फिर कोशिश करें।',true);}finally{submitting=false;$('submit').disabled=false;$('submit').textContent=profile?'मेरी रिक्वेस्ट भेजें':'लॉगिन करके रिक्वेस्ट भेजें';}});
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-(async function loadCatalog(attempt=0){const root=document.getElementById('homeCatalog');if(!root)return;try{const snap=await getDocsFromServer(query(collection(db,C.catalog),where('active','==',true)));root.innerHTML=snap.docs.slice(0,15).map(x=>{const p=x.data();try{const q=flatQuote(p.cash,180);return '<a class="hd-item" href="installments.html?product='+encodeURIComponent(x.id)+'">'+(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.photo)?'<img src="'+esc(p.photo)+'" alt="'+esc(p.name)+'" loading="lazy">':'')+'<strong>'+esc(p.name)+'</strong><span>'+money(q.regular)+' / दिन</span><small>एडवांस '+money(q.advance)+'</small></a>';}catch{return ''}}).join('');if(!root.children.length)root.closest('section').hidden=true;}catch{if(attempt<2){setTimeout(()=>loadCatalog(attempt+1),600*(attempt+1));return}root.innerHTML='<p>सूची अभी उपलब्ध नहीं है। ऊपर सामान चुनकर किस्त निकालें।</p><button type="button">फिर कोशिश करें</button>';root.querySelector('button').onclick=()=>{root.textContent='सूची खुल रही है…';loadCatalog()};}})();
+(async function loadCatalog(attempt=0){const root=document.getElementById('homeCatalog');if(!root)return;try{const snap=await getDocsFromServer(query(collection(db,C.catalog),where('active','==',true),limit(15)));root.innerHTML=snap.docs.slice(0,15).map(x=>{const p=x.data();try{const q=flatQuote(p.cash,180);return '<a class="hd-item" href="installments.html?product='+encodeURIComponent(x.id)+'">'+(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.photo)?'<img src="'+esc(p.photo)+'" alt="'+esc(p.name)+'" loading="lazy">':'')+'<strong>'+esc(p.name)+'</strong><span>'+money(q.regular)+' / दिन</span><small>एडवांस '+money(q.advance)+'</small></a>';}catch{return ''}}).join('');if(!root.children.length)root.closest('section').hidden=true;}catch{if(attempt<2){setTimeout(()=>loadCatalog(attempt+1),600*(attempt+1));return}root.innerHTML='<p>सूची अभी उपलब्ध नहीं है। ऊपर सामान चुनकर किस्त निकालें।</p><button type="button">फिर कोशिश करें</button>';root.querySelector('button').onclick=()=>{root.textContent='सूची खुल रही है…';loadCatalog()};}})();
 

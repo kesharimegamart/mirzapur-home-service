@@ -30,7 +30,7 @@ export function agreementData(a,details={},opts={}){
  const chequeAmount=raw?paise(raw):null;
  if(chequeAmount!==null&&chequeAmount<=0)throw Error('चेक की राशि सही भरें।');
  if(isNew&&chequeAmount!==null&&chequeAmount>q.remaining)throw Error('चेक की राशि मूल शेष देय रकम से अधिक नहीं हो सकती।');
- const agreementDate=readDate(details.agreementDate||isoDay(created),'समझौता दिनांक',true);
+ const agreementDate=readDate(details.agreementDate||(isNew?isoDay(created):''),'समझौता दिनांक',true);
  const billDate=readDate(details.billDate,'बिल दिनांक');
  const chequeDate=readDate(details.chequeDate,'चेक दिनांक');
  return {
@@ -47,7 +47,7 @@ export function agreementMarkup(d){
  const s=AGREEMENT_SELLER;
  const pricing=d.currentRate?'नकद कीमत का न्यूनतम 20% एडवांस; शेष नकद कीमत पर चुनी अवधि के लिए 3% प्रति माह फ्लैट अतिरिक्त शुल्क।':'किस्त, एडवांस और कुल कीमत ऊपर दर्ज मूल समझौते के अनुसार हैं।';
  const ownership=d.isNew?'पूरा भुगतान होने पर सामान का स्वामित्व ग्राहक को हस्तांतरित होगा।':'पूर्व हस्ताक्षरित समझौते की स्वामित्व संबंधी शर्तें यथावत रहेंगी।';
- return '<article class="agr-doc"><header class="agr-head"><h1>'+h(s.brand)+'</h1><p><b>'+h(s.firm)+'</b> · Proprietor: '+h(s.proprietor)+'<br>GSTIN: '+h(s.gstin)+'<br>'+h(s.address)+'</p><h2>किस्तों पर सामान बिक्री समझौता'+(d.isNew?'':' · खाते की प्रति')+'</h2></header><div class="agr-meta"><span>समझौता नं. <b>'+h(d.code)+'</b></span><span>दिनांक <b>'+h(d.agreementDate)+'</b></span></div>'
+ return '<article class="agr-doc"><header class="agr-head"><h1>'+h(s.brand)+'</h1><p><b>'+h(s.firm)+'</b> · Proprietor: '+h(s.proprietor)+'<br>GSTIN: '+h(s.gstin)+'<br>'+h(s.address)+'</p><h2>किस्तों पर सामान बिक्री समझौता'+(d.isNew?'':' · खाते की प्रति')+'</h2></header><div class="agr-meta"><span>समझौता नं. <b>'+h(d.code)+'</b></span><span>समझौता दिनांक <b>'+h(d.agreementDate)+'</b></span></div>'+(d.isNew?'':'<p>प्रति प्रिंट की तारीख '+h(dateLabel(day()))+'</p>')
  +'<h3>ग्राहक और सामान</h3><div class="agr-grid">'+line('ग्राहक का नाम',d.customerName)+line('ग्राहक ID / मोबाइल',[d.customerCode,d.mobile].filter(Boolean).join(' · '))+line('डिलीवरी पता',d.address,'full')+line('सामान / मॉडल',d.product+(d.serial?' · '+d.serial:''))+line('बिक्री बिल नं. / दिनांक',[d.billNo,d.billDate].filter(Boolean).join(' · '))+'</div>'
  +'<h3>किस्त का पूरा हिसाब</h3><div class="agr-grid">'+line(d.isNew?'नकद कीमत (GST सहित)':'दर्ज नकद कीमत',money(d.cash))+line('एडवांस / माध्यम',money(d.advance)+' · '+d.method)+line('अवधि',d.months+' माह')+line('अतिरिक्त शुल्क',money(d.extra))+line(d.isNew?'कुल कीमत (GST सहित)':'दर्ज कुल कीमत',money(d.total),'important')+line('एडवांस के बाद कुल देय',money(d.remaining),'important')+line('रोज की किस्त',money(d.regular),'important')+line('कुल किस्तें / अंतिम किस्त',d.count+' / '+money(d.last))+line('पहली किस्त',d.first)+line('अंतिम किस्त की तारीख',d.lastDay)+'</div>'
  +'<h3>दस्तावेज व सिक्योरिटी चेक</h3><div class="agr-checks">'+check('मास्क्ड आधार / अन्य मान्य ID',d.docs.identity)+check('दो फोटो',d.docs.photos)+check('भरा हुआ चेक',d.docs.cheque)+'</div><div class="agr-grid">'+line('बैंक / चेक नंबर',[d.chequeBank,d.chequeNumber].filter(Boolean).join(' · '))+line('चेक राशि / दिनांक',[d.chequeAmount===null?'':money(d.chequeAmount),d.chequeDate].filter(Boolean).join(' · '))+'</div><div class="agr-checks">'+check('सामान व बिक्री बिल प्राप्त',d.delivered)+'</div>'
