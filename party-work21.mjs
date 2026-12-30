@@ -270,7 +270,12 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
      add(line,'strong',t.title);add(line,'span',done?'✓ पूरा हुआ':working?'काम जारी':'बाकी');
      const amount=sum(ledger.filter(x=>!incidental(x)&&x.key===t.key));
      add(r,'small','खर्च '+rupees(amount));
-     if(t.note)add(r,'p',t.note);
+     if(owner&&!closed){
+      const edit=btn(r,t.note?'✎ नोट बदलें':'＋ नोट लिखें',()=>editTaskNote(t));
+      edit.style.cssText='float:right;width:auto;min-height:36px;padding:5px 12px;background:#f8e6e8;color:#83152c;border:0;border-radius:12px;font-size:14px';
+     }
+     if(t.note)add(r,'p',t.note).style.cssText='clear:both;white-space:pre-wrap;overflow-wrap:anywhere';
+     add(r,'div').style.clear='both';
      const log=add(r,'details');add(log,'summary','समय और विवरण');add(log,'small','जिम्मेदारी · '+t.name);
      if(t.assignedAt||t.state==='pending')add(log,'small','सौंपा • '+clock(t.assignedAt||t.at));
      if(t.acceptedAt||working)add(log,'small','स्वीकार • '+clock(t.acceptedAt||t.at));
@@ -286,7 +291,7 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
       const w=box(t.title+' · '+t.name);
       add(w,'p','कुल खर्च '+rupees(amount));
       if(!closed&&owner&&!done)btn(w,'जिम्मेदारी बदलें',()=>{w.close();return assign(t)});
-      if(!closed&&owner&&done)btn(w,'समय या नोट सुधारने के लिए फिर खोलें',()=>{w.close();review(t,false)});
+      if(!closed&&owner&&done)btn(w,'समय सुधारने के लिए फिर खोलें',()=>{w.close();review(t,false)});
       if(!closed&&!done&&(owner||working))btn(w,'समय और नोट भरें · पूरा करें',()=>{w.close();review(t,true)});
       if(!closed&&!owner&&done)add(w,'small','काम दोबारा खोलने या पुरानी रकम सुधारने के लिए Admin से संपर्क करें।');
       if(!closed)btn(w,'छूटा खर्च / बिल जोड़ें',()=>{w.close();entry(t)});
@@ -294,6 +299,21 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
      });
     }
    }
+  }
+  function editTaskNote(t){
+   const w=box(t.title+' · नोट');
+   const prefix=(t.note||'').match(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2} · /)?.[0]||'';
+   const input=add(w,'textarea');
+   input.rows=4;input.maxLength=200-prefix.length;input.value=(t.note||'').slice(prefix.length);
+   input.placeholder='इस काम के लिए निर्देश लिखें';input.setAttribute('aria-label','काम का नोट');
+   input.style.cssText='width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:12px;border-radius:12px;border:1px solid #dbcaca';
+   add(w,'small','यह नोट टीम को दिखेगा। ग्राहक की निजी जानकारी न लिखें।');
+   btn(w,'नोट सेव करें',async()=>{
+    const value=prefix+input.value.trim();
+    if(value!==(t.note||''))await update(t,null,null,value);
+    w.close();
+   });
+   input.focus();
   }
   function review(t,finish){
    const w=box(t.title+' · '+(finish?'पूरा करें':'फिर खोलें'));
@@ -317,6 +337,10 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
     if(t){
      const old=(await tx.get(board)).data()?.tasks[t.key];
      if(!old||old.uid!==t.uid||old.rev!==t.rev)throw Error('काम बदल गया है। दोबारा खोलें।');
+     if(owner&&finish==null&&memo!=null&&!expense){
+      if(memo.length>200)throw Error('नोट छोटा करें');
+      tx.update(board,{['tasks.'+t.key]:{...old,note:memo,rev:old.rev+1,by:uid,byName:name,at:stamp()},last:t.key});
+     }
      if(finish!=null)tx.update(board,{['tasks.'+t.key]:{...old,note:memo??old.note,rev:old.rev+1,...(!finish?{acceptedAt:null,assignedAt:stamp()}:{}),state:finish?'done':'pending',by:uid,byName:name,at:stamp()},last:t.key});
     }
     if(expense)tx.set(expense.ref,expense.data);
