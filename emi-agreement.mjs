@@ -30,7 +30,7 @@ export function agreementData(a,details={},opts={}){
  const chequeAmount=raw?paise(raw):null;
  if(chequeAmount!==null&&chequeAmount<=0)throw Error('चेक की राशि सही भरें।');
  if(isNew&&chequeAmount!==null&&chequeAmount>q.remaining)throw Error('चेक की राशि मूल शेष देय रकम से अधिक नहीं हो सकती।');
- const agreementDate=readDate(details.agreementDate||(isNew?isoDay(created):''),'समझौता दिनांक',true);
+ const agreementDate=readDate(details.agreementDate||(isNew?isoDay(created):''),'समझौता दिनांक',isNew)||'मूल प्रति देखें';
  const billDate=readDate(details.billDate,'बिल दिनांक');
  const chequeDate=readDate(details.chequeDate,'चेक दिनांक');
  return {

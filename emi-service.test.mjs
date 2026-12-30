@@ -8,7 +8,7 @@ const sample={...q,id:'demo',productName:'Sample',customerName:'Test',cashPrice:
 assert.deepEqual(presetChoices(paymentOptions(sample)),[{days:1,amount:1000,final:true}]);
 assert.equal(presetChoices(paymentOptions({...sample,paid:q.advance})).length,4);
 assert.deepEqual(presetChoices(paymentOptions({...sample,paid:q.total})),[]);
-assert.throws(()=>agreementData(sample,{}),/दिनांक/);
+assert.equal(agreementData(sample,{}).agreementDate,'मूल प्रति देखें');
 const fields=printFields({agreementDate:'2025-01-01',billNo:'b1',warranty:'1y',chequeNumber:'omitted',chequeAmount:'omitted'});
 assert.deepEqual(Object.keys(fields),['agreementDate','billDate','billNo','warranty']);
 const saved=agreementData(sample,fields);

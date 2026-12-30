@@ -4,7 +4,7 @@ import {C,DAYS,money,paise,rupees,product,flatQuote,minimumAdvance,contractQuote
 import * as api from './emi-data.mjs?v=16';
 import {installmentLedger,paymentOptions,paymentAllocation,receiptTime,monthKey,monthLabel} from './emi-ledger.mjs?v=15';
 import {receivedBy,receiverLabel,calendarMarkup,wireCalendar,receiptMarkup,receiptText,whatsappUrl,receiptFile,downloadFile,printDocument,receiptTable,monthShift,stamp} from './emi-views.mjs?v=16office';
-import {agreementCode,agreementData,printAgreement,deliveryAddress,deliveryAccountId,isoDay} from './emi-agreement.mjs?v=17.1';
+import {agreementCode,agreementData,printAgreement,deliveryAddress,deliveryAccountId,isoDay} from './emi-agreement.mjs?v=17.2';
 import {DEMANDS,DEMAND_STATES as DS,demandOffer,estimateFromRecord} from './emi-demand-model.mjs?v=emi4';
 import {onAuthStateChanged,getAuth,setPersistence,browserSessionPersistence,signOut,signInWithEmailAndPassword} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
 import {getApps,initializeApp} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js';
@@ -216,7 +216,7 @@ function agreementExtras(){
 function clearAgreementFields(){for(const id of ['agrBill','agrBillDate','agrBank','agrCheque','agrChequeAmount','agrChequeDate','agrWarranty'])if($(id))$(id).value='';for(const id of ['agrDate'])if($(id))$(id).value=isoDay(day());for(const id of ['check0','check1','check2','check3','delivered'])if($(id))$(id).checked=false;}
 function currentDocs(){return Object.fromEntries(['identity','cheque','photos','agreement'].map((k,i)=>[k,!!$('check'+i)?.checked]));}
 function wireAgreementPrint(build, options={}){
- bind('prepareAgreement',busy(async()=>{if(role!=='admin'||!profile)throw Error('सक्रिय Owner Admin आवश्यक है।');const a=await build(),data=agreementData(a,{...agreementExtras(),...options.extraDefaults},{...options,customerCode:customerCode(a.customerUid)});$('modalError').textContent='';
+ bind('prepareAgreement',busy(async()=>{if(role!=='admin'||!profile)throw Error('सक्रिय Owner Admin आवश्यक है।');if(!$('agrDate')?.value)throw Error('हस्ताक्षरित प्रति से समझौते की तारीख भरें।');const a=await build(),data=agreementData(a,{...agreementExtras(),...options.extraDefaults},{...options,customerCode:customerCode(a.customerUid)});$('modalError').textContent='';
  if(!options.isNew&&!loadPrint(a.id).agreementDate&&!savePrint(a.id,agreementExtras()))$('modalError').textContent='इस ब्राउज़र में विवरण सेव नहीं हुआ।';
  printAgreement(data);}));
  // Once the facts in an agreement change, require the owner to confirm the fresh signature again.
