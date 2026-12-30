@@ -1012,6 +1012,13 @@ match /memberOffers/{id} {
      get(/databases/$(database)/documents/eventTeam/$(t.uid)).data.active==true
      && get(/databases/$(database)/documents/eventTeam/$(t.uid)).data.name==t.name);
   }
+  function ownerTaskNote(d,o){
+   let t=d.tasks[d.last];
+   let p=o.tasks[d.last];
+   return eventAdmin() && d.diff(o).affectedKeys().hasOnly(['tasks','last'])
+    && t.diff(p).affectedKeys().hasOnly(['note','by','byName','at','rev'])
+    && t.rev==p.rev+1 && validTask(t,d.last);
+  }
   function transition(d,o){
    let t=d.tasks[d.last];
    let p=o.tasks[d.last];
@@ -1030,6 +1037,7 @@ match /memberOffers/{id} {
   allow update: if validPrep(request.resource.data) && v18Open(bid)
     && request.resource.data.tasks.diff(resource.data.tasks).affectedKeys().hasOnly([request.resource.data.last])
     && ((eventAdmin() && !(request.resource.data.last in resource.data.tasks) && assigned(request.resource.data))
+     || ownerTaskNote(request.resource.data,resource.data)
      || transition(request.resource.data,resource.data));
  }
  match /eventPrep/{bid}/receipts/{key} {
