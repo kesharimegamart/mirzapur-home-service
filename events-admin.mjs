@@ -1,5 +1,5 @@
 import {normal,balance,total,selectRows,displayDate,receiptText,sameBill,collectible} from './team-desk.mjs?v=1';
-import {startWork} from './party-work21.mjs?v=47mobile';
+import {startWork} from './party-work21.mjs?v=49cost';
 import {startDutyVoice} from './duty-voice30.mjs?v=30';
 let endWork=null,dutyVoice30=null;
 import {serviceDays,datesOf,spanTime,rangeLabel,splitMenus,joinMenus} from './event-days.mjs?v=1';
@@ -379,9 +379,32 @@ function bookedBy(b){
 }
 const state45=b=>({confirmed:'पक्की',pending:'पूछताछ',completed:'पूरी',cancelled:'रद्द'})[b.status]||b.status;
 const period45=b=>displayDate(b.date)+(b.days?.length>1?' – '+displayDate(b.days.at(-1)):'');
+function refreshCosts(){
+ if(!owner)return;
+ if($('booking29').open){
+  const b=rows.find(x=>x.id===$('booking29').dataset.id),box=$('partyCost');
+  if(b&&box){
+   const expanded=box.querySelector('details')?.open;
+   box.innerHTML=costCard(b);
+   const detail=box.querySelector('details');if(detail&&expanded)detail.open=true;
+  }
+ }
+ if($('expenseModal').open)updateExpenseTotals();
+}
+function costCard(b){
+ if(!owner)return '';
+ const ledger=endWork?.costs?.(b.id);
+ if(!ledger?.ready)return ledger?.error?'कुल खर्च नहीं मिला। पेज दोबारा खोलें।':'खर्च जुड़ रहा है…';
+ const report=expenseReport(b),base=Number(b.cost||0),cost=base+ledger.spent;
+ const rows=report.items.map(x=>[x.name==='Previous recorded cost'?'पहले दर्ज खर्च':x.name,x.amount]);
+ for(const x of ledger.items)rows.push([(x.note?.startsWith('[अन्य] ')?x.note.slice(7):x.title||'खर्च')+' · '+(x.name==='Owner'?'ऑफिस':x.name||'टीम'),x.amount]);
+ const net=total(b)-cost,final=ledger.closed||(!ledger.items.length&&report.finalized);
+ const profit=b.status==='cancelled'||(!cost&&!final)?'':'<div>'+(final?'अंतिम':'अनुमानित')+(net<0?' घाटा ':' मुनाफा ')+money(Math.abs(net))+'</div>';
+ return '<div class="costLine"><b>कुल खर्च</b><strong>'+money(cost)+'</strong></div>'+profit+
+  (rows.length?'<details><summary>खर्च का विवरण ('+rows.length+')</summary>'+rows.map(([name,n])=>'<div class="costLine"><span>'+E(name)+'</span><b>'+money(n)+'</b></div>').join('')+'</details>':'<small>कोई खर्च दर्ज नहीं है।</small>');
+}
 function rec(b){
- const report=owner?expenseReport(b):null,due=balance(b),id=E(b.id),cancelled=b.status==='cancelled';
- const expenseLabel=!owner?'':report.finalized?'मुनाफा '+money(total(b)-b.cost):report.recorded?'दर्ज खर्च '+money(b.cost):'खर्च दर्ज करना बाकी है';
+ const due=balance(b),id=E(b.id),cancelled=b.status==='cancelled';
  const menu=String(b.menu||'').replace(/^Pricing:.*$/gmi,'').trim();
  const work=!cancelled&&endWork?.canWork?.(b.id);
  return '<article class="booking-record"><header><div><b>'+E(b.name)+'</b><small>'+E(b.venueName)+(isOffsite(b)&&b.address?' · '+E(b.address):'')+'</small></div><span class="tag '+(b.status==='pending'?'wait':cancelled?'busy':'')+'">'+E(state45(b))+'</span></header>'+
@@ -389,7 +412,7 @@ function rec(b){
  (/^[6-9]\d{9}$/.test(b.mobile)?'<a href="tel:+91'+b.mobile+'">कॉल करें · '+b.mobile+'</a> &nbsp; <a href="https://wa.me/91'+b.mobile+'" target="_blank" rel="noopener noreferrer">WhatsApp</a>':E(b.mobile))+'</div>'+
  '<div class="booking-record-money"><div><small>तय रकम</small><strong>'+money(total(b))+'</strong></div><div><small>जमा</small><strong>'+money(b.advance)+'</strong></div><div><small>'+(cancelled?'स्थिति':b.status==='pending'?'अंतर':'बकाया')+'</small><strong>'+(cancelled?'रद्द':money(due))+'</strong></div></div>'+
  (b.dueDate&&collectible(b)?'<p class="booking-record-due">भुगतान की तारीख '+E(displayDate(b.dueDate))+'</p>':'')+bookedBy(b)+
- (owner?'<p class="expense-card-note">'+E(expenseLabel)+'</p>':'')+
+ (owner?'<div id="partyCost" aria-live="polite">'+costCard(b)+'</div>':'')+
  '<div class="actions">'+(due>0&&!cancelled?'<button data-action="payment" data-booking="'+id+'">＋ पेमेंट लें</button>':'')+
  (work?'<button data-work="'+id+'">'+(owner?'तैयारी':'मेरे काम')+'</button>':'')+
  (owner?'<button class="secondary" data-booking="'+id+'" data-action="edit">बदलें</button>':'')+
@@ -550,7 +573,7 @@ async function reload(){
  const live=vs.docs.map(d=>({...d.data(),id:d.id}));
  venues=isOwner?[...live,...VENUES.filter(v=>!live.some(x=>x.id===v.id))]:live.filter(v=>v.ready);
  rows=bs.docs.map(d=>({...d.data(),id:d.id}));settings=cfg.data();
- watchDesk(uid,isOwner,session);setupDuty(uid,session);endWork?.();endWork=startWork({db,f,uid,owner:isOwner,name:isOwner?'Owner':teamRole.name,home:$('workHome'),records:null,metrics:$('metrics'),walletRoot:$('walletHome'),toolsRoot:$('workTools'),expenseButton:$('quickExpenses'),onSection:openDeskSection,bookings:()=>rows,today,onPending:keys=>dutyVoice30?.update(keys)});
+ watchDesk(uid,isOwner,session);setupDuty(uid,session);endWork?.();endWork=startWork({db,f,uid,owner:isOwner,name:isOwner?'Owner':teamRole.name,home:$('workHome'),records:null,metrics:$('metrics'),walletRoot:$('walletHome'),toolsRoot:$('workTools'),expenseButton:$('quickExpenses'),onSection:openDeskSection,onCosts:refreshCosts,bookings:()=>rows,today,onPending:keys=>dutyVoice30?.update(keys)});
  set('waNumber',settings?.serviceWhatsApp||'');$('waEnabled').checked=settings?.whatsappEnabled===true;
  setSelectors();
  // Render only the visible view; the hidden panels are rendered when opened.
@@ -732,11 +755,13 @@ function updateExpenseTotals(){
  const b=activeExpense,items=expenseItems();
  const r=items.filter(x=>Number.isSafeInteger(x.amount)&&x.amount>=0).reduce((sum,x)=>sum+x.amount,0);
  const extras=N('expenseExtra'),billing=b.amount+extras,balance=billing-b.advance;
- $('expenseCost').textContent=money(r);$('expenseBilling').textContent=money(billing);$('expenseBalance').textContent=money(balance);
+ const ledger=endWork?.costs?.(b.id),combined=r+(ledger?.spent||0);
+ $('expenseSplit').textContent=ledger?.ready?'इस फॉर्म में '+money(r)+' · तैयारी में '+money(ledger.spent)+' (दोबारा न जोड़ें)':ledger?.error?'तैयारी का खर्च उपलब्ध नहीं है।':'तैयारी का खर्च जुड़ रहा है…';
+ $('expenseCost').textContent=ledger?.ready?money(combined):'—';$('expenseBilling').textContent=money(billing);$('expenseBalance').textContent=money(balance);
  const complete=items.every(x=>x.name.trim()&&Number.isSafeInteger(x.amount)&&x.amount>=0);
  const finalized=$('expenseFinal').checked;
- $('expenseProfitLabel').textContent=finalized?'Actual Profit':'Profit (recorded costs)';
- $('expenseProfit').textContent=(items.length||finalized)&&complete&&balance>=0?money(billing-r):'Pending';
+ $('expenseProfitLabel').textContent=ledger?.closed||(finalized&&!ledger?.items?.length)?'अंतिम मुनाफा':'अनुमानित मुनाफा';
+ $('expenseProfit').textContent=ledger?.ready&&(items.length||ledger.items.length||finalized||ledger.closed)&&complete&&balance>=0?money(billing-combined):'—';
 }
 function openExpenses(b){
  activeExpense=b;const report=expenseReport(b);$('expenseBooking').textContent=b.name+' · '+b.venueName+' · '+rangeLabel(b);

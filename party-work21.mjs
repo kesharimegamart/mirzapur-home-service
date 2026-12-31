@@ -38,7 +38,7 @@ const label=v=>(v<0?'देना है ':'शेष ')+rupees(Math.abs(v));
 export function partyList({briefs,bookings,boards,uid,owner,allBookings=false}){
  return [...new Map([...briefs,...bookings].map(b=>[b.id,b])).values()].filter(b=>b.status!=='cancelled'&&(allBookings||Object.values(boards[b.id]?.tasks||{}).some(t=>owner||t.uid===uid))).sort((a,b)=>a.date.localeCompare(b.date));
 }
-export function startWork({db,f,uid,owner,name,home,records,bookings,today,metrics,walletRoot,toolsRoot,expenseButton,onSection,onPending}){
+export function startWork({db,f,uid,owner,name,home,records,bookings,today,metrics,walletRoot,toolsRoot,expenseButton,onSection,onCosts,onPending}){
  let alive=true,briefs=[],boards={},stops=[],closeBoard=()=>{};
  const col=n=>f.collection(db,'event'+n),ref=(n,id)=>f.doc(col(n),id),stamp=f.serverTimestamp;
  const tasks=b=>Object.values(boards[b.id]?.tasks||{});
@@ -519,12 +519,17 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
  stops.push(()=>{for(const v of reminders.values())v.notice?.close()});
  let lastMinute=Math.floor(Date.now()/60000);
  const ticker=setInterval(()=>{remind();const now=Math.floor(Date.now()/60000);if(alive&&now!==lastMinute){lastMinute=now;if(owner&&Object.values(boards).some(b=>Object.values(b.tasks||{}).some(t=>t.state==='pending')))cards()}},15000);
- stops.push(()=>clearInterval(ticker),watch(col('Closing'),s=>{closedIds=new Set(s.docs.filter(d=>d.data().closed).map(d=>d.id));closingReady=true;cards();remind()},()=>{closingReady=false;onPending?.([])}));
+ stops.push(()=>clearInterval(ticker),watch(col('Closing'),s=>{closedIds=new Set(s.docs.filter(d=>d.data().closed).map(d=>d.id));closingReady=true;cards();remind();onCosts?.()},()=>{closingReady=false;onPending?.([]);onCosts?.()}));
  stops.push(watch(col('Brief'),s=>{briefs=s.docs.map(d=>({...d.data(),id:d.id}));cards()}));
  stops.push(watch(col('Prep'),s=>{boards=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));prepReady=true;prepError=false;cards();remind()},()=>{prepReady=false;prepError=true;onPending?.([]);cards()}));cards();
- if(f.where)stops.push(watch(owner?col('Ledger'):f.query(col('Ledger'),f.where('who','==',uid)),s=>{accounts=s.docs.map(d=>d.data());ledgerReady=true;ledgerError=false;cards()},()=>{ledgerReady=false;ledgerError=true;accounts=[];cards()}));
+ if(f.where)stops.push(watch(owner?col('Ledger'):f.query(col('Ledger'),f.where('who','==',uid)),s=>{accounts=s.docs.map(d=>d.data());ledgerReady=true;ledgerError=false;cards();onCosts?.()},()=>{ledgerReady=false;ledgerError=true;accounts=[];cards();onCosts?.()}));
  const click=e=>{const id=e.target.closest('[data-work]')?.dataset.work,b=bookings().find(x=>x.id===id);if(b&&alive)open(b)};
  document.addEventListener('click',click);
- const cleanup=()=>{alive=false;document.removeEventListener('click',click);stops.forEach(stop=>stop());closeBoard();document.querySelectorAll('dialog.work20').forEach(w=>w.remove());home.replaceChildren();records?.replaceChildren();metrics?.replaceChildren();walletRoot?.replaceChildren();toolsRoot?.replaceChildren();if(expenseButton)expenseButton.onclick=null};cleanup.refresh=cards;cleanup.canWork=id=>alive&&(owner||tasks({id}).some(t=>t.uid===uid));return cleanup;
+ const cleanup=()=>{alive=false;document.removeEventListener('click',click);stops.forEach(stop=>stop());closeBoard();document.querySelectorAll('dialog.work20').forEach(w=>w.remove());home.replaceChildren();records?.replaceChildren();metrics?.replaceChildren();walletRoot?.replaceChildren();toolsRoot?.replaceChildren();if(expenseButton)expenseButton.onclick=null};if(owner)cleanup.costs=id=>{
+  if(!alive||!ledgerReady)return {error:ledgerError};
+  const items=accounts.filter(r=>r.bid===id&&!r.void&&r.kind==='खर्च');
+  return {ready:true,items,spent:cash(items).spent,closed:closingReady&&closedIds.has(id)};
+ };
+ cleanup.refresh=cards;cleanup.canWork=id=>alive&&(owner||tasks({id}).some(t=>t.uid===uid));return cleanup;
 }
 
