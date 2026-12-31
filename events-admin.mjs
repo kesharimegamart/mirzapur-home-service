@@ -820,13 +820,16 @@ $('teamForm').onsubmit=async e=>{
 
 // Separate post-booking accounting; expense writes never modify date/slot/payment or share private line items.
 let activeExpense=null,expenseSaving=false;
-const expenseVersion=b=>JSON.stringify([b.cost,b.extras,b.extraReason,expenseReport(b)]);
+function expenseVersion(b){
+ const report=expenseReport(b);
+ return JSON.stringify([b.cost??0,b.extras??0,b.extraReason||'',report.finalized,report.items.map(x=>[x.name,x.amount])]);
+}
 const expenseFeedback=(message='',bad=false)=>{$('expenseFeedback').textContent=message;$('expenseFeedback').classList.toggle('error',bad)};
 $('expenseCategory').innerHTML=opts(EXPENSE_CATEGORIES.map(x=>[x,x]),EXPENSE_CATEGORIES[0]);
 function addExpenseRow(item={name:'',amount:''}){
- if($('expenseRows').children.length>=60){expenseFeedback('Maximum 60 expenses.',true);return}
+ if($('expenseRows').children.length>=60){expenseFeedback('एक बुकिंग में 60 खर्च तक जोड़ सकते हैं।',true);return}
  const row=document.createElement('div');row.className='expense-row';
- row.innerHTML='<label>Expense<input data-expense-name maxlength="100" value="'+E(item.name)+'" placeholder="Expense name" required></label><label>Amount ₹<input data-expense-amount type="number" min="0" step="1" inputmode="numeric" value="'+E(item.amount)+'" placeholder="0" required></label><button type="button" class="secondary" data-expense-remove aria-label="Remove expense">×</button>';
+ row.innerHTML='<label>खर्च का नाम<input data-expense-name maxlength="100" value="'+E(item.name)+'" placeholder="जैसे बर्फ" required></label><label>Amount ₹<input data-expense-amount type="number" min="0" step="1" inputmode="numeric" value="'+E(item.amount)+'" placeholder="0" required></label><button type="button" class="secondary" data-expense-remove aria-label="Remove expense">×</button>';
  $('expenseRows').append(row);return row;
 }
 function expenseItems(){return [...$('expenseRows').children].map(row=>{const amount=row.querySelector('[data-expense-amount]').value;return {name:row.querySelector('[data-expense-name]').value,amount:amount===''?NaN:Number(amount)}})}
@@ -847,9 +850,27 @@ function openExpenses(b){
  activeExpense=b;const report=expenseReport(b);$('expenseBooking').textContent=b.name+' · '+b.venueName+' · '+rangeLabel(b);
  $('expenseAgreed').textContent=money(b.amount);$('expenseRows').replaceChildren();for(const item of report.items)addExpenseRow(item);
  set('expenseExtra',b.extras||0);set('expenseReason',b.extraReason||'');$('expenseExtraDetails').open=!!b.extras;$('expenseFinal').checked=report.finalized;
- expenseFeedback();updateExpenseTotals();$('expenseModal').showModal();
+ set('expenseCategory','Halwai');
+ expenseFeedback();updateExpenseTotals();$('expenseModal').showModal();$('expenseModal').scrollTop=0;
 }
-$('addExpense').onclick=()=>{const name=V('expenseCategory');const row=addExpenseRow({name:name==='Other'?'':name,amount:''});$('expenseFinal').checked=false;updateExpenseTotals();row?.querySelector(name==='Other'?'[data-expense-name]':'[data-expense-amount]').focus()};
+function newExpense(){
+ const name=V('expenseCategory'),custom=name==='Other';
+ let row=$('expenseRows').lastElementChild;
+ if(!row||row.dataset.draft!=='1'||row.querySelector('[data-expense-amount]').value!==''||row.querySelector('[data-expense-name]').value!==(custom?'':name)){
+  row=addExpenseRow({name:custom?'':name,amount:''});
+  if(!row)return;
+  row.dataset.draft='1';
+ }
+ $('expenseFinal').checked=false;expenseFeedback();updateExpenseTotals();
+ const input=row.querySelector(custom?'[data-expense-name]':'[data-expense-amount]');
+ input.focus({preventScroll:true});row.scrollIntoView({block:'center'});
+}
+$('addExpense').onclick=newExpense;
+$('expenseCategory').onchange=()=>{if(V('expenseCategory')==='Other')newExpense()};
+$('expenseForm').addEventListener('invalid',e=>{
+ if(e.target.closest('details'))e.target.closest('details').open=true;
+ expenseFeedback('हर खर्च का नाम और रकम चेक करें। खाली लाइन को × से हटाएँ।',true);
+},true);
 $('expenseRows').onclick=e=>{if(e.target.hasAttribute('data-expense-remove')){e.target.closest('.expense-row').remove();$('expenseFinal').checked=false;updateExpenseTotals()}};
 $('expenseRows').oninput=()=>{$('expenseFinal').checked=false;updateExpenseTotals()};
 $('expenseExtra').oninput=()=>{$('expenseFinal').checked=false;updateExpenseTotals()};
@@ -857,26 +878,73 @@ $('expenseFinal').onchange=updateExpenseTotals;
 $('closeExpense').onclick=()=>{if(!expenseSaving)$('expenseModal').close()};
 $('expenseModal').oncancel=e=>{if(expenseSaving)e.preventDefault()};
 $('expenseForm').onsubmit=async e=>{
- e.preventDefault();if(expenseSaving||!activeExpense)return;
- expenseSaving=true;$('saveExpenses').disabled=$('closeExpense').disabled=true;expenseFeedback('खर्च सेव हो रहा है…');
- let saved=false;
+ e.preventDefault();
+ if(expenseSaving||!activeExpense||!owner||!user)return;
+ const b=activeExpense,uid=user.uid,session=epoch;
+ const items=expenseItems(),extras=N('expenseExtra'),reason=V('expenseReason'),finalized=$('expenseFinal').checked;
+ const bad=items.findIndex(x=>!x.name.trim()||!Number.isSafeInteger(x.amount)||x.amount<0);
+ if(bad>=0){
+  expenseFeedback('खर्च का नाम और पूरी रकम भरें।',true);
+  $('expenseRows').children[bad].querySelector(items[bad].name.trim()?'[data-expense-amount]':'[data-expense-name]').focus();return;
+ }
+ if(extras>0&&!reason.trim()){
+  $('expenseExtraDetails').open=true;$('expenseReason').focus();expenseFeedback('एक्स्ट्रा बिल का कारण भरें।',true);return;
+ }
+ const controls=[...$('expenseForm').elements,$('closeExpense')].filter(el=>!el.disabled);
+ expenseSaving=true;controls.forEach(el=>el.disabled=true);
+ expenseFeedback('खर्च सेव हो रहा है…');
+ let committed=false;
  try{
-  const b=activeExpense,items=expenseItems(),extras=N('expenseExtra'),reason=V('expenseReason'),finalized=$('expenseFinal').checked;
-  expenseUpdate(b,items,extras,reason,finalized,new Date().toISOString());
+  const stamp=new Date().toISOString(),expected=expenseVersion(expenseUpdate(b,items,extras,reason,finalized,stamp));
+  const initial=expenseVersion(b);
+  if(initial===expected)throw Error('कोई नया बदलाव नहीं मिला। नया खर्च जोड़ने के लिए ＋ खर्च जोड़ें दबाएँ।');
   const ref=f.doc(db,'eventBookings',b.id);
-  let updated;
   await f.runTransaction(db,async tx=>{
    const snap=await tx.get(ref),old=snap.data();
-   if(!snap.exists())throw Error('Booking not found.');
+   if(!snap.exists()||session!==epoch||!owner||auth.currentUser?.uid!==uid)throw Error('बुकिंग या लॉगिन चेक करें।');
+   if(expenseVersion(old)===expected)return;
    if((await tx.get(f.doc(db,'eventClosing',b.id))).data()?.closed)throw Error('पहले हिसाब Unlock करें।');
-   if(expenseVersion(old)!==expenseVersion(b))throw Error('खर्च बदल गया है। दोबारा खोलें।');
-   updated=expenseUpdate(old,items,extras,reason,finalized,new Date().toISOString());
-   const fields={...updated,updatedAt:f.serverTimestamp(),updatedBy:user.uid};tx.update(ref,fields);tx.set(f.doc(db,'eventStaffBookings',b.id),staffProjection({...old,...fields}));
+   if(expenseVersion(old)!==initial)throw Error('खर्च पहले ही बदल चुका है। डिटेल दोबारा खोलकर चेक करें।');
+   const updated=expenseUpdate(old,items,extras,reason,finalized,stamp);
+   const fields={...updated,updatedAt:f.serverTimestamp(),updatedBy:uid};
+   tx.update(ref,fields);
+   tx.set(f.doc(db,'eventStaffBookings',b.id),staffProjection({...old,...fields}));
   });
-  saved=true;Object.assign(b,updated);$('expenseModal').close();renderRecords();renderCalendar();renderHome();status('खर्च सेव हो गया।');
-  try{await reload()}catch{status('खर्च सेव हो गया। Refresh to update records.',true)}
- }catch(err){expenseFeedback(saved?'Saved. Refresh the page.':err.message||'Expenses not saved.',true)}
- finally{expenseSaving=false;$('saveExpenses').disabled=$('closeExpense').disabled=false}
+  committed=true;
+  if(session!==epoch)return;
+  expenseFeedback('सेव की गई एंट्री चेक हो रही है…');
+  const snap=await f.getDocFromServer(ref);
+  if(session!==epoch||!owner||auth.currentUser?.uid!==uid)return;
+  const verified=snap.data();
+  if(!snap.exists()||expenseVersion(verified)!==expected){
+   expenseFeedback('सर्वर का हिसाब अलग है। दोबारा एंट्री न डालें। बुकिंग की डिटेल चेक करें।',true);return;
+  }
+  const fresh={...verified,id:b.id},index=rows.findIndex(x=>x.id===b.id);
+  if(index>=0)rows[index]=fresh;
+  const detail=rec(fresh);
+  $('expenseModal').close();activeExpense=null;
+  refreshBookings();
+  $('booking29').dataset.id=b.id;
+  $('bookingDetail29').innerHTML=detail;
+  const costs=$('partyCost'),list=costs?.querySelector('details');
+  if(list)list.open=true;
+  const message=document.createElement('p');
+  message.setAttribute('role','status');message.style.cssText='background:#e5f6ec;color:#116546;padding:12px;border-radius:10px;font-weight:700';
+  message.textContent='✓ खर्च सेव हो गया · '+money(fresh.cost)+' इस फॉर्म में';
+  const changed=expenseReport(fresh).items.filter((item,i)=>{
+   const prev=expenseReport(b).items[i];return !prev||prev.name!==item.name||prev.amount!==item.amount;
+  });
+  if(changed.length===1)message.textContent+=' · '+changed[0].name+' '+money(changed[0].amount);
+  message.style.overflowWrap='anywhere';
+  if(costs)costs.before(message);else $('bookingDetail29').prepend(message);
+  if(!$('booking29').open)$('booking29').showModal();
+  message.scrollIntoView({block:'center'});
+ }catch(err){
+  if(session!==epoch)return;
+  const msg=committed?'सेव की पुष्टि नहीं मिली। नई लाइन न जोड़ें। उसी फॉर्म में फिर Save दबाकर चेक करें।':
+   err.code==='permission-denied'?'खर्च सेव करने की परमिशन नहीं मिली। Admin लॉगिन चेक करें।':err.message||'खर्च सेव नहीं हुआ।';
+  if($('expenseModal').open)expenseFeedback(msg,true);else status(msg,true);
+ }finally{expenseSaving=false;controls.forEach(el=>el.disabled=false)}
 };
 
 let paymentBooking=null,paymentSaving=false;
@@ -934,7 +1002,12 @@ function refreshBookings(){
  else{endWork?.refresh?.();if(currentPage==='records')renderRecords();if(currentPage==='calendar')renderCalendar()}
  if($('booking29').open){
   const b=rows.find(b=>b.id===$('booking29').dataset.id);
-  if(b)$('bookingDetail29').innerHTML=rec(b);else $('booking29').close()
+  if(b){
+   const expanded=$('partyCost')?.querySelector('details')?.open;
+   $('bookingDetail29').innerHTML=rec(b);
+   const list=$('partyCost')?.querySelector('details');
+   if(expanded&&list)list.open=true;
+  }else $('booking29').close()
  }
 }
 $('paymentForm').onsubmit=async e=>{
