@@ -280,11 +280,11 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
    const bar=add(root,'progress');bar.max=shown.length||1;bar.value=done;
    const total=sum(ledger)+(owner?Number(b.cost||0):0);
    const info=add(root,'div','','taskline');
-   add(info,'strong',(owner?'खर्च ':'मेरा खर्च ')+rupees(total)+(owner?(closed?' · अंतिम मुनाफा ':' · अनुमानित मुनाफा ')+rupees(b.amount+(b.extras||0)-total):''));
+   add(info,'strong',(owner?'खर्च ':'मेरा खर्च ')+rupees(total)+(owner?(closed?' · फाइनल मुनाफा ':' · अभी तक का मुनाफा ')+rupees(b.amount+(b.extras||0)-total):''));
    btn(info,'हिसाब',()=>history());
    if(owner&&!closed){const tools=add(root,'div','','taskline');btn(tools,'＋ खर्च',()=>entry());btn(tools,'पैसा दें',()=>transfer());btn(tools,'वापसी',()=>transfer(true));btn(tools,'उधार चुकाएँ',()=>transfer(false,true));}
    if(!owner&&!closed&&shown.length)btn(info,'＋ अन्य खर्च',()=>entry(shown[0],null,'खर्च',true));
-   if(owner)btn(info,closed?'हिसाब फिर खोलें':'हिसाब बंद करें',async()=>{if(confirm(closed?'फिर खोलें?':'खर्च, बकाया और एजेंट की रकम जाँच ली?'))await f.setDoc(lock,{closed:!closed,at:stamp(),by:uid})});
+   if(owner)btn(info,closed?'हिसाब Unlock करें':'हिसाब Lock करें',async()=>{if(confirm(closed?'फिर खोलें?':'खर्च, बकाया और एजेंट की रकम जाँच ली?'))await f.setDoc(lock,{closed:!closed,at:stamp(),by:uid})});
    const groups=new Map();
    for(const t of [...shown].sort((a,b)=>Number(b.uid===uid)-Number(a.uid===uid)||Number(a.state==='done')-Number(b.state==='done'))){
     if(!groups.has(t.uid))groups.set(t.uid,[]);groups.get(t.uid).push(t);
@@ -532,14 +532,21 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
  const ticker=setInterval(()=>{remind();const now=Math.floor(Date.now()/60000);if(alive&&now!==lastMinute){lastMinute=now;if(owner&&Object.values(boards).some(b=>Object.values(b.tasks||{}).some(t=>t.state==='pending')))cards()}},15000);
  stops.push(()=>clearInterval(ticker),watch(col('Closing'),s=>{closedIds=new Set(s.docs.filter(d=>d.data().closed).map(d=>d.id));closingReady=true;cards();remind();onCosts?.()},()=>{closingReady=false;onPending?.([]);onCosts?.()}));
  stops.push(watch(col('Brief'),s=>{briefs=s.docs.map(d=>({...d.data(),id:d.id}));cards()}));
- stops.push(watch(col('Prep'),s=>{boards=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));prepReady=true;prepError=false;cards();remind()},()=>{prepReady=false;prepError=true;onPending?.([]);cards()}));cards();
+ stops.push(watch(col('Prep'),s=>{boards=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));prepReady=true;prepError=false;cards();remind();onCosts?.()},()=>{prepReady=false;prepError=true;onPending?.([]);cards()}));cards();
  if(f.where)stops.push(watch(owner?col('Ledger'):f.query(col('Ledger'),f.where('who','==',uid)),s=>{const all=s.docs.map(d=>d.data());accounts=owner?all:agentLedger(all,uid);ledgerReady=true;ledgerError=false;cards();onCosts?.()},()=>{ledgerReady=false;ledgerError=true;accounts=[];cards();onCosts?.()}));
  const click=e=>{const id=e.target.closest('[data-work]')?.dataset.work,b=bookings().find(x=>x.id===id);if(b&&alive)open(b)};
  document.addEventListener('click',click);
  const cleanup=()=>{alive=false;document.removeEventListener('click',click);stops.forEach(stop=>stop());closeBoard();document.querySelectorAll('dialog.work20').forEach(w=>w.remove());home.replaceChildren();records?.replaceChildren();metrics?.replaceChildren();walletRoot?.replaceChildren();toolsRoot?.replaceChildren();if(expenseButton)expenseButton.onclick=null};if(owner)cleanup.costs=id=>{
   if(!alive||!ledgerReady)return {error:ledgerError};
-  const items=accounts.filter(r=>r.bid===id&&!r.void&&r.kind==='खर्च');
-  return {ready:true,items,spent:cash(items).spent,closed:closingReady&&closedIds.has(id)};
+  const party=accounts.filter(r=>r.bid===id&&!r.void);
+  const items=party.filter(r=>r.kind==='खर्च');
+  const jobs=Object.values(boards[id]?.tasks||{});
+  const people=new Map();
+  for(const job of jobs)if(job.uid!==uid)people.set(job.uid,job.name);
+  for(const r of party)if(r.who&&r.who!==uid&&r.name!=='Owner'&&!officeExpense(r))people.set(r.who,r.name);
+  const agents=Array.from(people,([person,name])=>({name,...cash(agentLedger(party,person))}));
+  const pending=prepReady?jobs.filter(job=>job.state!=='done').length:null;
+  return {ready:true,items,agents,pending,closingReady,spent:cash(items).spent,closed:closingReady&&closedIds.has(id)};
  };
  cleanup.refresh=cards;cleanup.canWork=id=>alive&&(owner||tasks({id}).some(t=>t.uid===uid));return cleanup;
 }
