@@ -23,6 +23,16 @@ async function jpeg(file){
  throw Error('छोटी फोटो चुनें');
 }
 const incidental=r=>r.note?.startsWith('[अन्य] ');
+// A task assignee is not necessarily the person paying the bill.
+export function officeExpense(r){
+ return r.kind==='खर्च'&&(r.mode==='Owner'||r.name==='Owner');
+}
+export function agentLedger(rows,uid){
+ return rows.filter(r=>r.who===uid&&!officeExpense(r));
+}
+export function enteredSpend(rows,uid){
+ return cash(agentLedger(rows,uid).filter(r=>r.actor?r.actor===uid:r.author!=='Owner')).spent;
+}
 export function cash(rows){
  const x={given:0,returned:0,spent:0,left:0};
  for(const r of rows){
@@ -118,7 +128,7 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
   });
   const members=new Map(),memberNames=new Map();
   if(prepReady&&ledgerReady)for(const board of Object.values(boards))for(const task of Object.values(board.tasks||{}))if(task.uid!==uid&&owner||!owner&&task.uid===uid){members.set(task.uid,[]);memberNames.set(task.uid,task.name)}
-  for(const r of accounts)if(!r.void&&r.name!=='Owner'&&(owner||r.who===uid)){
+  for(const r of accounts)if(!r.void&&!officeExpense(r)&&r.name!=='Owner'&&(owner||r.who===uid)){
    if(!members.has(r.who))members.set(r.who,[]);members.get(r.who).push(r);memberNames.set(r.who,r.name);
   }
   if(walletRoot||members.size){
@@ -144,12 +154,12 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
   const list=partyList({briefs,bookings:bookings(),boards,uid,owner});
   const current=list.filter(active),pendingCount=current.reduce((n,b)=>n+tasks(b).filter(t=>(owner||t.uid===uid)&&t.state!=='done').length,0);
   if(metrics){
-   const bs=bookings().filter(b=>b.status!=='cancelled'),num=(b,k)=>Number(b[k]||0),sum=k=>bs.reduce((n,b)=>n+num(b,k),0),mine=cash(accounts.filter(r=>r.who===uid));
+   const bs=bookings().filter(b=>b.status!=='cancelled'),num=(b,k)=>Number(b[k]||0),sum=k=>bs.reduce((n,b)=>n+num(b,k),0),mine=cash(agentLedger(accounts,uid));
    const due=bs.filter(b=>['confirmed','completed'].includes(b.status)).reduce((n,b)=>n+Math.max(0,num(b,'amount')+num(b,'extras')-num(b,'advance')),0);
    const todayN=bs.filter(b=>b.status==='confirmed'&&b.date<=today()&&lastDay(b)>=today()).length;
    const data=owner?[
     ['जमा रकम',rupees(sum('advance'))],['बकाया',rupees(due)],['पक्की / पूरी',bs.filter(b=>['confirmed','completed'].includes(b.status)).length],['दर्ज खर्च',ledgerReady?rupees(sum('cost')+cash(accounts).spent):'—']
-   ]:[ [mine.left<0?'मुझे मिलना है':'मेरे पास शेष',ledgerReady?rupees(Math.abs(mine.left)):'—'],['मेरे बाकी काम',prepReady?pendingCount:'—'],['मेरा दर्ज खर्च',ledgerReady?rupees(mine.spent):'—'],['आज की बुकिंग',todayN]];
+   ]:[ [mine.left<0?'मुझे मिलना है':'मेरे पास शेष',ledgerReady?rupees(Math.abs(mine.left)):'—'],['मेरे बाकी काम',prepReady?pendingCount:'—'],['मेरा दर्ज खर्च',ledgerReady?rupees(enteredSpend(accounts,uid)):'—'],['आज की बुकिंग',todayN]];
    metrics.replaceChildren();
    for(const [i,[t,v]] of data.entries()){
     const dest=(owner?['','due','','walletHome']:['walletHome','workHome','walletHome','today'])[i];
@@ -255,7 +265,7 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
   });
   const root=add(d,'div','तैयारी लोड हो रही है…'),opened=new Set([uid]);let ledger,closed,ts,archive=[];
   const bills=f.query(col('Ledger'),f.where('bid','==',id),...(owner?[]:[f.where('who','==',uid)]));
-  const off=[watch(board,s=>{ts=Object.values(s.data()?.tasks||{});paint()}),watch(lock,s=>{closed=!!s.data()?.closed;paint()}),watch(bills,s=>{archive=s.docs.map(x=>({...x.data(),id:x.id}));ledger=archive.filter(x=>!x.void);paint()})];
+  const off=[watch(board,s=>{ts=Object.values(s.data()?.tasks||{});paint()}),watch(lock,s=>{closed=!!s.data()?.closed;paint()}),watch(bills,s=>{const all=s.docs.map(x=>({...x.data(),id:x.id}));archive=owner?all:agentLedger(all,uid);ledger=archive.filter(x=>!x.void);paint()})];
   closeBoard=()=>{off.forEach(stop=>stop());if(d.open)d.close()};d.onclose=()=>{off.forEach(stop=>stop());d.remove()};
   function sum(rows,k='खर्च'){return rows.reduce((n,r)=>n+(r.kind===k?r.amount:0),0)}
   function paint(){
@@ -284,7 +294,7 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
     add(g,'summary',list[0].name+(who===uid?' · मेरे काम':'')+'   '+list.filter(t=>t.state==='done').length+'/'+list.length+' पूरे');
     const allow=owner||uid===who;
     if(allow){
-     const rows=ledger.filter(r=>r.who===who),adv=sum(rows,'एडवांस'),bal=adv-rows.reduce((n,r)=>n+(!['बजट','एडवांस'].includes(r.kind)&&!['Owner','उधार'].includes(r.mode)&&r.name!=='Owner'?r.amount:0),0);
+     const rows=who===uid&&owner?ledger.filter(r=>r.who===who):agentLedger(ledger,who),adv=sum(rows,'एडवांस'),bal=adv-rows.reduce((n,r)=>n+(!['बजट','एडवांस'].includes(r.kind)&&!['Owner','उधार'].includes(r.mode)&&r.name!=='Owner'?r.amount:0),0);
      add(g,'small','खर्च '+rupees(sum(rows))+' · एडवांस '+rupees(adv)+(bal<0?' · देना ':' · शेष ')+rupees(Math.abs(bal)));
     }
     for(const t of list){
@@ -430,10 +440,11 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
    const w=box(other?'अन्य खर्च':(t?.title||person?.name||'पार्टी')+' · '+kind);
    w.classList.add('expense-entry');
    add(w,'small',(b.name||b.venueName)+' · '+b.date.split('-').reverse().join('/'));
+   if(owner&&!person)add(w,'small','ऑफिस का खर्च · एजेंट के हिसाब से नहीं कटेगा।');
    const amount=field(w,'रकम ₹','number');amount.inputMode='numeric';amount.focus();
    const title=!t&&!person?field(w,'काम का नाम'):null;
    const mode=add(w,'select');mode.setAttribute('aria-label','भुगतान का तरीका');
-   for(const m of person?['कैश','ऑनलाइन']:[...(owner?['Owner']:[]),'कैश','ऑनलाइन','उधार'])add(mode,'option',m);
+   for(const m of person?['कैश','ऑनलाइन']:[...(owner?['Owner']:[]),'कैश','ऑनलाइन','उधार'])add(mode,'option',m==='Owner'?'ऑफिस':m).value=m;
    const note=field(w,other?'खर्च का नाम':'विवरण (वैकल्पिक)');note.maxLength=other?120:200;
    const photo=person?null:field(add(w,'label','बिल फोटो (वैकल्पिक)'),'फोटो','file');if(photo)photo.accept='image/*';
    const done=!other&&t&&t.state!=='done'&&(owner||t.state==='working')?check(w,'काम भी पूरा हुआ'):null;
@@ -443,7 +454,7 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
     if(!Number.isSafeInteger(n)||n<1||n>100000000)throw Error('सही रकम भरें');
     if(!person&&(!label||label.length>80))throw Error('काम का नाम भरें (80 अक्षर तक)');
     if(other&&!note.value.trim())throw Error('खर्च का नाम लिखें');const file=photo?.files[0];
-    await update(t,done?.checked?true:null,{ref:row,data:{bid:id,key:t?.key||'',title:person?kind:label,who:person?.id||t?.uid||uid,name:person?.name||t?.name||name,actor:uid,author:name,kind,mode:mode.value,amount:n,note:(other?'[अन्य] ':'')+note.value.trim(),at:stamp(),photo:!!file,void:false}});
+    await update(t,done?.checked?true:null,{ref:row,data:{bid:id,key:t?.key||'',title:person?kind:label,who:person?.id||uid,name:person?.name||name,actor:uid,author:name,kind,mode:mode.value,amount:n,note:(other?'[अन्य] ':'')+note.value.trim(),at:stamp(),photo:!!file,void:false}});
     w.close();
     if(file)try{await attach(row,file)}catch{alert('रकम सेव है। हिसाब में बिल फिर जोड़ें।')}
    });
@@ -453,7 +464,7 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
    add(w,'p',r.name+' · पहले '+rupees(r.amount));
    const amt=field(add(w,'label','सही रकम ₹'),'सही रकम','number');amt.value=r.amount;
    const mode=add(add(w,'label','भुगतान का तरीका'),'select');
-   for(const m of ['Owner','कैश','ऑनलाइन','उधार'])add(mode,'option',m);
+   for(const m of ['Owner','कैश','ऑनलाइन','उधार'])add(mode,'option',m==='Owner'?'ऑफिस':m).value=m;
    mode.value=r.mode;
    const note=field(add(w,'label','विवरण'),'विवरण');note.value=r.note||'';note.maxLength=200;
    const file=field(add(w,'label','नया बिल (वैकल्पिक)'),'बिल','file');file.accept='image/*';
@@ -468,7 +479,7 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
      const current=(await tx.get(old)).data();
      if(!current||current.void||!owner||current.kind!=='खर्च'||current.bid!==id||current.amount!==r.amount||(await tx.get(lock)).data()?.closed)throw Error('हिसाब बदल गया या बंद है।');
      tx.update(old,{void:true,voidAt:stamp(),voidBy:uid});
-     tx.set(next,{...current,void:false,amount:n,mode:mode.value,note:memo,actor:uid,author:name,photo:!!photo,at:stamp()});
+     tx.set(next,{...current,...(mode.value==='Owner'?{who:uid,name}:{}),void:false,amount:n,mode:mode.value,note:memo,actor:uid,author:name,photo:!!photo,at:stamp()});
     });
     w.close();if(photo)try{await attach(next,photo)}catch{alert('रकम सेव है। हिसाब में बिल फिर जोड़ें।')}
    });
@@ -479,7 +490,7 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
     const line=add(w,'div','','taskline');const text=add(line,'div',(incidental(r)?'अन्य खर्च':r.title)+' · '+r.kind+' '+rupees(r.amount));
     if(r.void)add(text,'small','रद्द · कुल में शामिल नहीं · '+clock(r.voidAt)+' · Admin');
     if(!closed&&owner&&!r.void&&r.kind==='खर्च')btn(line,'खर्च सुधारें',()=>{w.close();correct(r)});
-    add(text,'small',r.name+' · '+r.mode+' · दर्ज '+r.author+' · '+(r.at?.toDate().toLocaleString('hi-IN')||'')+' '+r.note);
+    add(text,'small',(officeExpense(r)?'ऑफिस':r.name)+' · '+r.mode+' · दर्ज '+r.author+' · '+(r.at?.toDate().toLocaleString('hi-IN')||'')+' '+r.note);
     if(r.photo&&(owner||(!r.void&&r.actor===uid)))btn(line,'बिल',async()=>{
      const snap=await f.getDocFromServer(f.doc(ref('Ledger',r.id),'receipts','bill'));
      if(!alive||!w.open)return;
@@ -522,7 +533,7 @@ export function startWork({db,f,uid,owner,name,home,records,bookings,today,metri
  stops.push(()=>clearInterval(ticker),watch(col('Closing'),s=>{closedIds=new Set(s.docs.filter(d=>d.data().closed).map(d=>d.id));closingReady=true;cards();remind();onCosts?.()},()=>{closingReady=false;onPending?.([]);onCosts?.()}));
  stops.push(watch(col('Brief'),s=>{briefs=s.docs.map(d=>({...d.data(),id:d.id}));cards()}));
  stops.push(watch(col('Prep'),s=>{boards=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));prepReady=true;prepError=false;cards();remind()},()=>{prepReady=false;prepError=true;onPending?.([]);cards()}));cards();
- if(f.where)stops.push(watch(owner?col('Ledger'):f.query(col('Ledger'),f.where('who','==',uid)),s=>{accounts=s.docs.map(d=>d.data());ledgerReady=true;ledgerError=false;cards();onCosts?.()},()=>{ledgerReady=false;ledgerError=true;accounts=[];cards();onCosts?.()}));
+ if(f.where)stops.push(watch(owner?col('Ledger'):f.query(col('Ledger'),f.where('who','==',uid)),s=>{const all=s.docs.map(d=>d.data());accounts=owner?all:agentLedger(all,uid);ledgerReady=true;ledgerError=false;cards();onCosts?.()},()=>{ledgerReady=false;ledgerError=true;accounts=[];cards();onCosts?.()}));
  const click=e=>{const id=e.target.closest('[data-work]')?.dataset.work,b=bookings().find(x=>x.id===id);if(b&&alive)open(b)};
  document.addEventListener('click',click);
  const cleanup=()=>{alive=false;document.removeEventListener('click',click);stops.forEach(stop=>stop());closeBoard();document.querySelectorAll('dialog.work20').forEach(w=>w.remove());home.replaceChildren();records?.replaceChildren();metrics?.replaceChildren();walletRoot?.replaceChildren();toolsRoot?.replaceChildren();if(expenseButton)expenseButton.onclick=null};if(owner)cleanup.costs=id=>{

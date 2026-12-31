@@ -1,5 +1,5 @@
 import {normal,balance,total,selectRows,displayDate,receiptText,sameBill,collectible} from './team-desk.mjs?v=1';
-import {startWork} from './party-work21.mjs?v=49cost';
+import {startWork,officeExpense} from './party-work21.mjs?v=50office';
 import {startDutyVoice} from './duty-voice30.mjs?v=30';
 let endWork=null,dutyVoice30=null;
 import {serviceDays,datesOf,spanTime,rangeLabel,splitMenus,joinMenus} from './event-days.mjs?v=1';
@@ -397,7 +397,7 @@ function costCard(b){
  if(!ledger?.ready)return ledger?.error?'कुल खर्च नहीं मिला। पेज दोबारा खोलें।':'खर्च जुड़ रहा है…';
  const report=expenseReport(b),base=Number(b.cost||0),cost=base+ledger.spent;
  const rows=report.items.map(x=>[x.name==='Previous recorded cost'?'पहले दर्ज खर्च':x.name,x.amount]);
- for(const x of ledger.items)rows.push([(x.note?.startsWith('[अन्य] ')?x.note.slice(7):x.title||'खर्च')+' · '+(x.name==='Owner'?'ऑफिस':x.name||'टीम'),x.amount]);
+ for(const x of ledger.items)rows.push([(x.note?.startsWith('[अन्य] ')?x.note.slice(7):x.title||'खर्च')+' · '+(officeExpense(x)?'ऑफिस':x.name||'टीम'),x.amount]);
  const net=total(b)-cost,final=ledger.closed||(!ledger.items.length&&report.finalized);
  const profit=b.status==='cancelled'||(!cost&&!final)?'':'<div>'+(final?'अंतिम':'अनुमानित')+(net<0?' घाटा ':' मुनाफा ')+money(Math.abs(net))+'</div>';
  return '<div class="costLine"><b>कुल खर्च</b><strong>'+money(cost)+'</strong></div>'+profit+
