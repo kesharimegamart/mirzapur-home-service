@@ -243,3 +243,31 @@ dialog.expense-entry :is(input:not([type=checkbox]),select){min-height:46px;font
  #admin .switch47{position:static}
  #bookingForm:focus-within .booking-save{position:static}
 }
+
+/* Keep both team entry points above the phone browser controls. */
+.gate-site{display:none}
+@media screen and (max-width:699px),screen and (max-height:600px){
+ body.admin-shell:has(#gate:not([hidden])) .admin-top{display:none}
+ body.admin-shell:has(#gate:not([hidden])) main.wrap{padding:clamp(10px,3svh,28px) 12px max(16px,env(safe-area-inset-bottom))}
+ .admin-shell #gate.panel{margin:0 auto;padding:16px 18px 10px;border-radius:18px}
+ #gate .gate-top{gap:10px;font-size:19px;letter-spacing:1.4px;margin-bottom:13px;padding-bottom:12px}
+ #gate .gate-top small{font-size:9px;letter-spacing:1.1px}
+ #gate .gate-top img{width:44px;height:44px}
+ #gate .gate-site{display:inline-flex;align-items:center;justify-content:center;margin-left:auto;min-height:44px;padding:0 6px;font:650 13px system-ui,sans-serif;color:var(--wine);letter-spacing:0;text-decoration:none}
+ .admin-shell #gate #loginTitle{font-size:21px;margin:0}
+ #gate #gateText{font-size:13px;line-height:1.45;margin:3px 0 13px}
+ #eventLogin{gap:12px}
+ #eventLogin input{margin-top:4px;min-height:46px;padding-block:8px}
+ #eventLogin #reveal45{top:5px}
+ #eventLogin #loginSubmit{min-height:47px}
+ #gate .install46{margin:9px 0 0;gap:0}
+ #gate .install46 button{min-height:44px;margin:0}
+ #gate input{scroll-margin-block:14px}
+}
+@media screen and (max-width:350px),screen and (max-height:550px){
+ .admin-shell #gate.panel{padding:12px 13px 5px}
+ #gate .gate-top{gap:7px;font-size:17px;letter-spacing:1px;padding-bottom:8px;margin-bottom:9px}
+ #gate .gate-top small{font-size:8px;letter-spacing:.8px}
+ #gate .gate-top img{width:38px;height:38px}
+ #eventLogin{gap:9px}
+}
