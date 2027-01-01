@@ -17,3 +17,26 @@ firebase.initializeApp({
   measurementId: "G-CN05SM258B"
 });
 firebase.messaging();
+
+// Network only. Never store account data or queue payment requests.
+const mhsPages = new Set(['/', '/index.html', '/app.html', '/event-admin.html',
+  '/catering.html', '/event-booking.html', '/catering-admin.html',
+  '/installment-request.html', '/installments.html', '/installment-admin.html',
+  '/installment-staff.html', '/customer-account.html', '/login.html',
+  '/orders.html', '/admin.html', '/notifications.html']);
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (request.method !== 'GET' || request.mode !== 'navigate') return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin || !mhsPages.has(url.pathname)) return;
+  event.respondWith(fetch(request).catch(() => new Response(
+    `<!doctype html><html lang="hi"><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Mirzapur Home Service</title>
+    <body style="background:#fff9ef;color:#64162a;text-align:center;font:16px system-ui;padding:18vh 5%">
+    <strong>MIRZAPUR HOME SERVICE</strong><h2>इंटरनेट कनेक्शन चेक करें</h2>
+    <p>पेमेंट या बुकिंग दोबारा करने से पहले उसका स्टेटस चेक करें।</p>
+    <a style="display:inline-block;padding:12px 22px;color:white;background:#891c34;border-radius:30px" href="">फिर कोशिश करें</a></body></html>`,
+    {status:503, headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}}
+  )));
+});

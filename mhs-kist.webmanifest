@@ -1,0 +1,23 @@
+{
+  "id": "/installment-request.html",
+  "start_url": "/installment-request.html",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#851630",
+  "background_color": "#fff9ef",
+  "lang": "hi",
+  "name": "Mirzapur Kist",
+  "short_name": "MHS Kist",
+  "icons": [
+    {
+      "src": "/mhs-kist-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/mhs-kist-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
